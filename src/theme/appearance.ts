@@ -1,4 +1,6 @@
 import { Platform, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Circle, Ellipse, G, Line, Path, Polygon, Polyline, Rect, Svg, Text as SvgText } from 'react-native-svg';
 
 /*
  * Light / dark appearance.
@@ -242,17 +244,26 @@ function darkProps(type: any, props: any): any {
   if (typeof props.color === 'string') set('color', darkColor('color', props.color));
   if (typeof props.placeholderTextColor === 'string') set('placeholderTextColor', darkColor('color', props.placeholderTextColor));
   // Gradients are almost always backgrounds
-  if (Array.isArray(props.colors) && props.colors.every((c: any) => typeof c === 'string') && isGradient(type)) {
+  if (type === LinearGradient && Array.isArray(props.colors) && props.colors.every((c: any) => typeof c === 'string')) {
     set('colors', props.colors.map((c: string) => darkColor('backgroundColor', c)));
+  }
+  // Hand-drawn icons: dark ink strokes and fills turn light (brand colours stay)
+  if (SHAPES.has(type)) {
+    if (typeof props.stroke === 'string') set('stroke', inkToLight(props.stroke));
+    if (typeof props.fill === 'string') set('fill', inkToLight(props.fill));
   }
   if (props.style) set('style', darkInline(props.style));
   if (props.contentContainerStyle) set('contentContainerStyle', darkInline(props.contentContainerStyle));
   return next ?? props;
 }
 
-function isGradient(type: any) {
-  const name = type && (type.displayName || type.name);
-  return typeof name === 'string' && /Gradient/.test(name);
+const SHAPES = new Set<any>([Svg, G, Path, Circle, Rect, Line, Polyline, Polygon, Ellipse, SvgText]);
+
+/** Only neutral dark colours (ink, greys); anything colourful or light is kept */
+function inkToLight(value: string): string {
+  const c = parse(value);
+  if (!c || chroma(c) >= 24 || toHsl(c).l >= 0.5) return value;
+  return darkColor('color', value);
 }
 
 let installed = false;
@@ -301,8 +312,13 @@ export function installAppearance() {
   // Every element goes through these; in light mode they pass straight through.
   // Only components are converted: the DOM/native elements they render
   // underneath (string types) already receive converted values.
+  // An element marked data-keep-colors has colours picked per mode by hand.
   const wrap = (fn: any) =>
     function (this: any, type: any, props: any, ...rest: any[]) {
+      if (props && props['data-keep-colors'] !== undefined) {
+        const { ['data-keep-colors']: _keep, ...clean } = props;
+        return fn.call(this, type, clean, ...rest);
+      }
       return fn.call(this, type, mode === 'dark' && typeof type !== 'string' ? darkProps(type, props) : props, ...rest);
     };
   /* eslint-disable @typescript-eslint/no-var-requires */
