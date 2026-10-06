@@ -67,6 +67,7 @@ import { IS_WEB_APP, useBreakpoint, useWebSidebar } from './src/hooks/useBreakpo
 import { MobileWebBar } from './src/components/web/MobileWebBar';
 import { GlassBackdrop } from './src/components/glass/GlassBackdrop';
 import { UserPersona } from './src/components/HeaderDualModePills';
+import { isDark, kept } from './src/theme/appearance';
 
 type Screen =
   | 'welcome'
@@ -110,9 +111,10 @@ export default function App() {
     // without ?start it opens on sign-in
     return start === 'signup' ? 'niche' : 'signin';
   })();
-  const [showSplash, setShowSplash] = useState(!webStart);
-  const [currentScreen, setCurrentScreen] = useState<Screen>(webStart ?? 'welcome');
-  const [previousScreen, setPreviousScreen] = useState<Screen>('welcome');
+  // Switching light/dark redraws the app; `kept` brings you back to the same place
+  const [showSplash, setShowSplash] = useState(kept.showSplash ?? !webStart);
+  const [currentScreen, setCurrentScreen] = useState<Screen>(kept.currentScreen ?? webStart ?? 'welcome');
+  const [previousScreen, setPreviousScreen] = useState<Screen>(kept.previousScreen ?? 'welcome');
 
   // Lock horizontal shift/pan on web/mobile browsers to keep layout fixed and centralized
   React.useEffect(() => {
@@ -131,8 +133,8 @@ export default function App() {
   }, []);
 
   // Creator Onboarding Data State
-  const [selectedNiches, setSelectedNiches] = useState<string[]>([]);
-  const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>([]);
+  const [selectedNiches, setSelectedNiches] = useState<string[]>(kept.selectedNiches ?? []);
+  const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>(kept.connectedPlatforms ?? []);
   const [authEmail, setAuthEmail] = useState('');
   const [authUsername, setAuthUsername] = useState('');
   const [verifyMode, setVerifyMode] = useState<'signup' | 'signin'>('signup');
@@ -195,7 +197,7 @@ export default function App() {
     }
     navigateTo('composer');
   };
-  const [userPersona, setUserPersona] = useState<UserPersona>('new');
+  const [userPersona, setUserPersona] = useState<UserPersona>(kept.userPersona ?? 'new');
 
   const handleTogglePersona = () => {
     setUserPersona((prev) => {
@@ -213,7 +215,7 @@ export default function App() {
     });
   };
 
-  const [userProfile, setUserProfile] = useState<UserProfileData>({
+  const [userProfile, setUserProfile] = useState<UserProfileData>(kept.userProfile ?? {
     name: 'Pablo',
     handle: '@pablocreates',
     bio: 'Consistency is my superpower. Building my creator streak with Jarvis AI.',
@@ -605,6 +607,8 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentScreen]);
 
+  Object.assign(kept, { showSplash, currentScreen, previousScreen, selectedNiches, connectedPlatforms, userPersona, userProfile });
+
   // Hold on the brand background for the split second fonts take to load,
   // so text never flashes in the system font. On error, fall back gracefully.
   if (!fontsLoaded && !fontError) {
@@ -614,7 +618,7 @@ export default function App() {
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <View style={styles.container} onStartShouldSetResponderCapture={() => { if (Platform.OS !== 'web') mascotActivity(); return false; }}>
-        <StatusBar style="dark" />
+        <StatusBar style={isDark() ? 'light' : 'dark'} />
 
         <View style={showSidebar ? styles.desktopRow : styles.fill}>
           {showSidebar && renderMenu()}
