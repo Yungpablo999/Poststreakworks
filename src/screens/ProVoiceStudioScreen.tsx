@@ -23,6 +23,7 @@ import { UserProfileModal, UserProfileData } from '../components/UserProfileModa
 import { AnimatedCompletionModal } from '../components/AnimatedCompletionModal';
 import { TinyGoldCheck } from '../components/CreatorStoryModal';
 import { sFont, isNarrowScreen } from '../utils/responsive';
+import { DESIGN_MODE } from '../config/designMode';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -1455,13 +1456,16 @@ export const ProVoiceStudioScreen: React.FC<ProVoiceStudioScreenProps> = ({
                 You have {remainingMinutes} of {totalAllowanceMinutes} minutes remaining. Refill an extra minute pack to ensure uninterrupted studio voice generation.
               </Text>
               <Pressable
-                style={({ pressed }) => [styles.buyMoreBtn, pressed && styles.btnPressed]}
+                style={({ pressed }) => [styles.buyMoreBtn, pressed && DESIGN_MODE && styles.btnPressed, !DESIGN_MODE && { opacity: 0.6 }]}
+                disabled={!DESIGN_MODE}
                 onPress={() => {
                   triggerModalPop();
                   setShowRefillMinutesModal(true);
                 }}
               >
-                <Text style={styles.buyMoreBtnText}>⚡ Buy Extra Minute Packs ➔</Text>
+                <Text style={styles.buyMoreBtnText}>
+                  {DESIGN_MODE ? '⚡ Buy Extra Minute Packs ➔' : 'Extra minute packs open soon'}
+                </Text>
               </Pressable>
             </LinearGradient>
           ) : (

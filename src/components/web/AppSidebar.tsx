@@ -11,6 +11,7 @@ import { HomeNavIcon, CreateNavIcon, QuestsNavIcon, GrowthNavIcon } from '../Flo
 import type { UserProfileData } from '../UserProfileModal';
 import { ds, goldTokens } from '../../theme/colors';
 import { SIDEBAR_W } from '../../hooks/useBreakpoint';
+import { DESIGN_MODE } from '../../config/designMode';
 
 // Desktop side menu (the web app on big screens). Replaces the bottom tab
 // bar: the four main pages, the studios, a Pro card for free creators and
@@ -212,13 +213,15 @@ export function AppSidebar({
         <TourTarget id="ghost" style={styles.buddy}>
           <LiveMascot size={64} bubble="top" bubbleWidth={220} />
         </TourTarget>
-        <View style={[styles.preview, styles.flex]}>
-          <Text style={styles.previewLabel}>Preview as</Text>
-          <View style={styles.previewRow}>
-            <Segment options={['Free', 'Pro']} value={isPro ? 1 : 0} onChange={onToggleTier} />
-            <Segment options={['New', 'Returning']} value={persona === 'returning' ? 1 : 0} onChange={onTogglePersona} />
+        {DESIGN_MODE ? (
+          <View style={[styles.preview, styles.flex]}>
+            <Text style={styles.previewLabel}>Preview as</Text>
+            <View style={styles.previewRow}>
+              <Segment options={['Free', 'Pro']} value={isPro ? 1 : 0} onChange={onToggleTier} />
+              <Segment options={['New', 'Returning']} value={persona === 'returning' ? 1 : 0} onChange={onTogglePersona} />
+            </View>
           </View>
-        </View>
+        ) : null}
       </View>
 
       <Pressable onPress={onOpenProfile} accessibilityRole="button" accessibilityLabel="Your profile" style={({ pressed }) => [styles.me, pointer, pressed && { opacity: 0.85 }]}>

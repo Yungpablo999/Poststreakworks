@@ -25,6 +25,7 @@ import { FreeAppHeader } from '../components/FreeAppHeader';
 import { FloatingTabBar, TabType } from '../components/FloatingTabBar';
 import { UserProfileModal, UserProfileData } from '../components/UserProfileModal';
 import { AnimatedCompletionModal } from '../components/AnimatedCompletionModal';
+import { DESIGN_MODE } from '../config/designMode';
 import { ds, goldTokens } from '../theme/colors';
 
 // Jarvis Pro, for free creators. Light glass like the rest of the app; gold
@@ -189,12 +190,15 @@ export const JarvisProScreen: React.FC<JarvisProScreenProps> = ({ onLogout, onNa
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [view, setView] = useState<'free' | 'pro'>('pro');
   const [welcome, setWelcome] = useState(false);
+  const [soon, setSoon] = useState(false);
 
   const enter = (d: number) => FadeInUp.delay(d).duration(500).easing(Easing.out(Easing.cubic));
 
   const start = () => {
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setWelcome(true);
+    // Real payments are not connected yet: only design mode pretends to unlock Pro.
+    if (DESIGN_MODE) setWelcome(true);
+    else setSoon(true);
   };
 
   return (
@@ -390,6 +394,14 @@ export const JarvisProScreen: React.FC<JarvisProScreenProps> = ({ onLogout, onNa
           onUpgraded?.();
           react('pro');
         }}
+      />
+      <AnimatedCompletionModal
+        visible={soon}
+        title="Pro opens soon"
+        subtitle="Paid plans aren't on sale yet. We'll let you know the moment Jarvis Pro opens."
+        badgeText="COMING SOON"
+        actionText="Got it"
+        onDismiss={() => setSoon(false)}
       />
       <UserProfileModal visible={showProfile} onClose={() => setShowProfile(false)} onLogout={onLogout} initialProfile={userProfile} onSaveProfile={onSaveProfile} />
     </View>

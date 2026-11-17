@@ -20,6 +20,7 @@ import { Text } from '../ui/AppText';
 import { AppButton } from '../ui/AppButton';
 import { JarvisOrb } from '../JarvisOrb';
 import { ds, goldTokens } from '../../theme/colors';
+import { DESIGN_MODE } from '../../config/designMode';
 
 // Voice Studio sheets: the voice library (browse, filter, preview, pick) and
 // buying extra minutes. Both glide up from the bottom, no bounce.
@@ -326,10 +327,10 @@ export function BuyMinutesSheet({ visible, onClose, minutesLeft, onBuy }: { visi
       footer={
         <>
           <AppButton
-            title={buying ? 'Adding minutes…' : `Buy ${pack.minutes} minutes · ${pack.price}`}
+            title={!DESIGN_MODE ? 'Minute packs open soon' : buying ? 'Adding minutes…' : `Buy ${pack.minutes} minutes · ${pack.price}`}
             variant="gold"
             size="lg"
-            disabled={buying}
+            disabled={buying || !DESIGN_MODE}
             onPress={() => {
               if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               setBuying(true);
