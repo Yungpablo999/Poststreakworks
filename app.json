@@ -30,6 +30,15 @@
             "enableSceneSupport": true
           }
         }
+      ],
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://de.sentry.io/",
+          "note": "Use SENTRY_AUTH_TOKEN env to authenticate with Sentry.",
+          "project": "poststreak-app",
+          "organization": "polykoe"
+        }
       ]
     ],
     "ios": {
