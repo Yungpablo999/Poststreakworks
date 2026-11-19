@@ -20,6 +20,7 @@ import { UserProfileModal, UserProfileData } from '../components/UserProfileModa
 import { FILM_STYLES, getDefaultFilmStyle, getSavedHooks, isHookSaved, subscribeToSavedHooks, toggleSavedHook, type FilmStyle } from '../data';
 import { AppToast } from '../components/ui/AppToast';
 import { ReportAIButton } from '../components/ai/ReportAIButton';
+import { withAIConsent } from '../config/consent';
 import { ds, goldTokens } from '../theme/colors';
 
 // Hook Studio (Pro): the first 3 seconds. Pick the kind of video and the kind
@@ -315,7 +316,7 @@ export const HookStudioScreen: React.FC<HookStudioScreenProps> = ({
             {/* Hooks */}
             <View style={styles.hooksHead}>
               <Text style={[styles.section, styles.sectionInline]}>3 hooks to try</Text>
-              <Pressable onPress={() => { tick(); setRound((r) => r + 1); }} accessibilityRole="button" style={({ pressed }) => [styles.newBtn, pressed && styles.pressed, pointer]}>
+              <Pressable onPress={() => { tick(); withAIConsent(() => setRound((r) => r + 1)); }} accessibilityRole="button" style={({ pressed }) => [styles.newBtn, pressed && styles.pressed, pointer]}>
                 <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
                   <Path d="M4 12a8 8 0 0113.7-5.7L20 8M20 3v5h-5M20 12a8 8 0 01-13.7 5.7L4 16M4 21v-5h5" stroke={ds.purple} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
                 </Svg>

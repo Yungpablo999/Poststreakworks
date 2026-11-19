@@ -36,6 +36,7 @@ import { CaptionOptionCard } from '../components/caption/CaptionBlocks';
 import { ComposerToast } from '../components/composer/ComposerBlocks';
 import { getCaptionOptions, describeCaptionShape, saveDraft, removeDraft, IDEA_GOALS, CAPTION_TONES, type IdeaGoal } from '../data';
 import { ds } from '../theme/colors';
+import { withAIConsent } from '../config/consent';
 
 interface CaptionScreenProps {
   ideaTitle?: string;
@@ -388,7 +389,7 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [round]);
 
-  const newOptions = () => {
+  const newOptions = () => withAIConsent(() => {
     if (thinking) return;
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     spin.value = withTiming(spin.value + 1, { duration: 500, easing: Easing.out(Easing.cubic) });
@@ -397,7 +398,7 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
       setRound((r) => r + 1);
       setThinking(false);
     }, 650);
-  };
+  });
 
   // Quick Jarvis touches on the caption, with a short thinking beat
   const touch = (kind: 'short' | 'personal' | 'opening') => {

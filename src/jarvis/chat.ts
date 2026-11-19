@@ -10,6 +10,7 @@ import { useSyncExternalStore } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import { checkInToday, getGoalCaption, getIdeaFeed, getTopicIdeas, saveDraft, type FeedIdea, type Persona } from '../data';
 import { express, react } from '../mascot/mascot';
+import { withAIConsent } from '../config/consent';
 
 // ─── Ghost's jobs ───────────────────────────────────────────────────────────
 /** Pages Ghost can take you to. App.tsx decides how to get there. */
@@ -89,8 +90,11 @@ export function useJarvisChat() {
 }
 
 export function openJarvis(question?: string) {
-  set({ open: true });
-  if (question) ask(question);
+  // Jarvis is AI: ask for consent the first time (see config/consent)
+  withAIConsent(() => {
+    set({ open: true });
+    if (question) ask(question);
+  });
 }
 export function closeJarvis() {
   set({ open: false });

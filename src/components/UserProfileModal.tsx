@@ -23,6 +23,7 @@ import { PlatformRow } from './onboarding/PlatformRow';
 import { PlatformLogo, type PlatformLogoType } from './onboarding/PlatformLogo';
 import { ds, goldTokens } from '../theme/colors';
 import { STAGE_2_ENABLED } from '../config/features';
+import { setAIConsent, setAnalyticsConsent, useConsent } from '../config/consent';
 
 // "Your profile": one glass sheet for every creator (free or Pro, new or
 // returning). Tabs: Profile (photo, name, what you make, topics), Accounts
@@ -328,6 +329,7 @@ const toTab = (t?: UserProfileModalProps['initialSubTab']): Tab => {
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onClose, onLogout, initialProfile, initialSubTab, onSaveProfile }) => {
   const isPro = initialProfile?.tier === 'pro' || initialProfile?.tier === 'founding';
   const isNew = (initialProfile?.userPersona ?? 'new') === 'new';
+  const consent = useConsent();
   const tabs: Tab[] = STAGE_2_ENABLED ? ['profile', 'accounts', 'badge', 'settings'] : ['profile', 'accounts', 'settings'];
 
   const [tab, setTab] = useState<Tab>(toTab(initialSubTab));
@@ -671,6 +673,18 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
           </GlassCard>
         </>
       ) : null}
+
+      <Text style={styles.section}>Privacy</Text>
+      <GlassCard strong radius={22} padding={0}>
+        <SettingRow
+          title="AI features"
+          body="Send the content you choose to our AI partners to write, voice and edit"
+          value={consent.ai === 'granted'}
+          onChange={(v) => setAIConsent(v)}
+        />
+        <View style={styles.setLine} />
+        <SettingRow title="Help improve PostStreak" body="Share anonymous usage stats" value={consent.analytics} onChange={(v) => setAnalyticsConsent(v)} />
+      </GlassCard>
 
       <Text style={styles.section}>Your plan</Text>
       <GlassCard strong radius={22} padding={14}>
