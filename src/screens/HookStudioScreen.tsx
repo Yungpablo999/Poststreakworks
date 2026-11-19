@@ -19,6 +19,7 @@ import { FloatingTabBar, TabType } from '../components/FloatingTabBar';
 import { UserProfileModal, UserProfileData } from '../components/UserProfileModal';
 import { FILM_STYLES, getDefaultFilmStyle, getSavedHooks, isHookSaved, subscribeToSavedHooks, toggleSavedHook, type FilmStyle } from '../data';
 import { AppToast } from '../components/ui/AppToast';
+import { ReportAIButton } from '../components/ai/ReportAIButton';
 import { ds, goldTokens } from '../theme/colors';
 
 // Hook Studio (Pro): the first 3 seconds. Pick the kind of video and the kind
@@ -146,6 +147,8 @@ function HookCard({
           <View style={styles.hookTag}>
             <Text style={styles.hookTagText}>{ANGLES.find((a) => a.id === hook.angle)?.label}</Text>
           </View>
+          <View style={{ flex: 1 }} />
+          <ReportAIButton surface="hook" content={hook.line} inline />
           <Pressable
             onPress={() => {
               tick();
@@ -419,7 +422,7 @@ const styles = StyleSheet.create({
   savedUse: { paddingHorizontal: 12, height: 32, borderRadius: 999, justifyContent: 'center', backgroundColor: ds.lavender },
   savedUseText: { fontSize: 12.5, fontWeight: '800', color: ds.purple },
 
-  hookTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  hookTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   hookTag: { paddingHorizontal: 8, height: 22, borderRadius: 999, justifyContent: 'center', backgroundColor: ds.lavender },
   hookTagText: { fontSize: 11, fontWeight: '800', color: ds.purple },
   hookLine: { fontSize: 17, lineHeight: 23, fontWeight: '800', color: ds.ink, marginTop: 10 },

@@ -9,6 +9,7 @@ import { Text } from '../ui/AppText';
 import { GlassCard } from '../glass/GlassCard';
 import { PlatformLogo, type PlatformLogoType } from '../onboarding/PlatformLogo';
 import { ds, goldTokens } from '../../theme/colors';
+import { ReportAIButton } from '../ai/ReportAIButton';
 
 // Pro: the caption reshaped for each platform's habits and limits.
 // TikTok: short and punchy, a few tags. Instagram: full caption, tags at the
@@ -163,6 +164,7 @@ export function PlatformFitCard({ body, ending, tags, onCopied }: { body: string
         </Svg>
         <Text style={styles.copyText}>Copy for {meta.name}</Text>
       </Pressable>
+      <ReportAIButton surface="caption" content={out.extra ? `${out.main}\n\n${out.extra}` : out.main} />
     </GlassCard>
   );
 }
