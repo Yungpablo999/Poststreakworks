@@ -21,7 +21,7 @@ export function ThemeSwitch() {
       >
         <View style={[styles.track, dark && styles.trackDark]}>
           <View style={[styles.knob, dark && styles.knobDark]}>
-            {dark ? <Moon size={11} color="#5B3EE8" fill="#5B3EE8" /> : <Sun size={11} color="#F59E0B" strokeWidth={2.6} />}
+            {dark ? <Moon size={11} color="#5B3EE8" fill="#5B3EE8" /> : <Sun size={11} color="#F2C14E" strokeWidth={2.6} />}
           </View>
         </View>
         <Text style={[styles.label, dark && styles.labelDark]}>{dark ? 'Dark' : 'Light'}</Text>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useFonts } from 'expo-font';
 import { fontAssets } from './src/theme/fonts';
@@ -46,6 +47,13 @@ import { ProVoiceStudioScreen } from './src/screens/ProVoiceStudioScreen';
 import { VoiceStudioScreen } from './src/screens/VoiceStudioScreen';
 import { ProHookStudioScreen } from './src/screens/ProHookStudioScreen';
 import { HookStudioScreen } from './src/screens/HookStudioScreen';
+import { VideoLabScreen } from './src/screens/VideoLabScreen';
+import { ClipMakerScreen } from './src/screens/ClipMakerScreen';
+import { VideoEditorScreen } from './src/screens/VideoEditorScreen';
+import { StudioSoundScreen } from './src/screens/StudioSoundScreen';
+import { VideoPacksScreen } from './src/screens/VideoPacksScreen';
+import { ViralCoachScreen } from './src/screens/ViralCoachScreen';
+import type { LabScreen, LabScreenProps } from './src/components/videolab/LabKit';
 import { ScreenTransitionContainer, ScreenTransitionType } from './src/components/ScreenTransitionContainer';
 import { EdgeSwipeBackWrapper } from './src/components/EdgeSwipeBackWrapper';
 import { TabType } from './src/components/FloatingTabBar';
@@ -96,7 +104,13 @@ type Screen =
   | 'post-performance'
   | 'platform-growth'
   | 'voice-studio'
-  | 'hook-studio';
+  | 'hook-studio'
+  | 'video-lab'
+  | 'clip-maker'
+  | 'video-editor'
+  | 'studio-sound'
+  | 'video-packs'
+  | 'viral-coach';
 
 export default function App() {
   // Brand fonts (Plus Jakarta Sans + Playfair Display italic for "Earn.").
@@ -140,6 +154,12 @@ export default function App() {
   const [verifyMode, setVerifyMode] = useState<'signup' | 'signin'>('signup');
   // Brand-new sign-ups (free) get Ghost's tour when they first reach Home.
   // On web, ?tour=1 shows it any time (to preview it).
+  // The last screen change came from swiping the page away, so the earlier
+  // page should just fade up rather than slide in again
+  const swipedBack = React.useRef(false);
+  React.useEffect(() => {
+    swipedBack.current = false;
+  }, [currentScreen]);
   const justSignedUp = React.useRef(
     Platform.OS === 'web' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tour') === '1'
   );
@@ -412,7 +432,8 @@ export default function App() {
     ) {
       return 'push';
     }
-    return 'modal';
+    // Every other page opens like an iPhone page: in from the right
+    return 'push';
   };
 
   const getBackScreen = (screen: Screen): Screen | null => {
@@ -457,6 +478,16 @@ export default function App() {
         return 'create';
       case 'hook-studio':
         return 'create';
+      case 'video-lab':
+        return 'create';
+      case 'clip-maker':
+      case 'video-editor':
+      case 'video-packs':
+        return 'video-lab';
+      case 'studio-sound':
+        return 'video-editor';
+      case 'viral-coach':
+        return 'growth';
       case 'schedule':
         return 'dashboard';
       default:
@@ -472,10 +503,13 @@ export default function App() {
     quests: 'quests', 'challenge-detail': 'quests',
     growth: 'growth', 'audience-breakdown': 'growth', 'post-performance': 'growth', 'platform-growth': 'growth',
     schedule: 'schedule', repurpose: 'repurpose', 'hook-studio': 'hook-studio', 'voice-studio': 'voice-studio',
+    'video-lab': 'video-lab', 'clip-maker': 'video-lab', 'video-editor': 'video-lab', 'studio-sound': 'video-lab', 'video-packs': 'video-lab',
+    'viral-coach': 'viral-coach',
   };
   const SCREEN_FOR: Record<SidebarId, Screen> = {
     home: 'dashboard', create: 'create', quests: 'quests', growth: 'growth',
     schedule: 'schedule', repurpose: 'repurpose', 'hook-studio': 'hook-studio', 'voice-studio': 'voice-studio',
+    'video-lab': 'video-lab', 'viral-coach': 'viral-coach',
   };
   const inApp = currentScreen in SIDEBAR_FOR;
   // Side menu: desktop, and tablets in a browser. Phones in a browser get the
@@ -497,7 +531,7 @@ export default function App() {
   // Desktop web app: a top bar on every signed-in page, and the Today panel
   // on the right of the main pages when the window is wide enough
   const { width: windowW } = useWindowDimensions();
-  const MAIN_PAGES: Screen[] = ['dashboard', 'create', 'quests', 'growth', 'schedule', 'repurpose', 'hook-studio', 'voice-studio'];
+  const MAIN_PAGES: Screen[] = ['dashboard', 'create', 'quests', 'growth', 'schedule', 'repurpose', 'hook-studio', 'voice-studio', 'video-lab', 'viral-coach'];
   // Every signed-in page except the studios (they have their own panel) gets the Today panel
   const RAIL_PAGES: Screen[] = [
     'dashboard', 'create', 'quests', 'growth', 'schedule',
@@ -512,8 +546,14 @@ export default function App() {
     composer: 'New post', 'idea-detail': 'Idea', 'content-angle': 'Ideas', script: 'Script', caption: 'Caption',
     'mission-detail': 'Today’s quest', 'challenge-detail': 'Weekly challenge', 'jarvis-pro': 'Jarvis Pro',
     'audience-breakdown': 'Your audience', 'post-performance': 'Post performance', 'platform-growth': 'Platform growth',
+    'clip-maker': 'Clip Maker', 'video-editor': 'Edit & Captions', 'studio-sound': 'Studio Sound', 'video-packs': 'Dub & Avatar',
   };
   const innerBack = MAIN_PAGES.includes(currentScreen) ? null : getBackScreen(currentScreen);
+  // Going back (to the parent page, or from an inner page to a main one)
+  // plays the slide the other way
+  const goingBack =
+    getBackScreen(previousScreen) === currentScreen ||
+    (previousScreen in SIDEBAR_FOR && !MAIN_PAGES.includes(previousScreen) && MAIN_PAGES.includes(currentScreen));
   const desktopTier: 'free' | 'pro' = userProfile?.tier === 'pro' || userProfile?.tier === 'founding' ? 'pro' : 'free';
   const desktopPersona: 'new' | 'returning' = (userPersona || userProfile?.userPersona) === 'returning' ? 'returning' : 'new';
   const openBlankComposer = (title?: string) => {
@@ -527,6 +567,30 @@ export default function App() {
     navigateTo('composer');
   };
   setComposerOpener(openBlankComposer);
+
+  // Video Lab + Viral Coach screens share one set of props
+  const LAB_SCREENS: Screen[] = ['video-lab', 'clip-maker', 'video-editor', 'studio-sound', 'video-packs', 'viral-coach'];
+  const labProps: LabScreenProps = {
+    tier: desktopTier,
+    persona: desktopPersona,
+    onBack: () => {
+      // Back to where you came from, unless that was a page inside this one
+      const back = getBackScreen(currentScreen) ?? 'create';
+      const prevIsChild = getBackScreen(previousScreen) === currentScreen;
+      navigateTo(!prevIsChild && previousScreen && previousScreen !== 'composer' && previousScreen !== currentScreen ? previousScreen : back);
+    },
+    onOpen: (screen) => {
+      if (screen === 'composer') openBlankComposer();
+      else navigateTo(screen);
+    },
+    onNavigateTab: handleTabNavigation,
+    onLogout: handleLogout,
+    userProfile,
+    onSaveProfile: (updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' })),
+    onTogglePersona: handleTogglePersona,
+    onSwitchToPro: () => setUserProfile(prev => ({ ...prev, tier: 'pro' })),
+    onSwitchToFree: () => setUserProfile(prev => ({ ...prev, tier: 'free' })),
+  };
 
   // The side menu (desktop/tablet), also shown in the phone menu drawer
   const renderMenu = (close?: () => void) => (
@@ -551,6 +615,7 @@ export default function App() {
     quests: 'determined', 'mission-detail': 'determined', 'challenge-detail': 'determined',
     growth: 'happy', 'audience-breakdown': 'happy', 'post-performance': 'love', 'platform-growth': 'happy',
     schedule: 'calm', repurpose: 'idea', 'hook-studio': 'idea', 'voice-studio': 'happy', 'jarvis-pro': 'cool',
+    'video-lab': 'excited', 'clip-maker': 'idea', 'video-editor': 'working', 'studio-sound': 'calm', 'video-packs': 'excited', 'viral-coach': 'cool',
   };
   // Jarvis chat: the button shows on every signed-in page on wide screens, and
   // on the main pages on phones (inner pages have their own bottom buttons).
@@ -615,63 +680,10 @@ export default function App() {
     return <View style={styles.container} />;
   }
 
-  return (
-    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <View style={styles.container} onStartShouldSetResponderCapture={() => { if (Platform.OS !== 'web') mascotActivity(); return false; }}>
-        <StatusBar style={isDark() ? 'light' : 'dark'} />
-
-        <View style={showSidebar ? styles.desktopRow : styles.fill}>
-          {showSidebar && renderMenu()}
-          <View style={styles.fill}>
-            {showAuthHeader && (
-              <WebAuthHeader
-                step={authStep}
-                onBack={authBack ? () => navigateTo(authBack) : undefined}
-                switchLabel={signingUp ? 'Already have an account?' : 'New here?'}
-                switchAction={signingUp ? 'Sign in' : 'Create an account'}
-                onSwitch={() => navigateTo(signingUp ? 'signin' : 'niche')}
-              />
-            )}
-            {/* Tablet: the page sits in a centred column over the brand glows.
-                Desktop: the page fills the space beside the side menu, under a
-                top bar, with the Today panel on the right of the main pages. */}
-            {inApp && breakpoint !== 'phone' && <GlassBackdrop />}
-            {showSidebar && (
-              <WebTopBar
-                profile={userProfile}
-                persona={desktopPersona}
-                tier={desktopTier}
-                title={innerBack ? PAGE_TITLE[currentScreen] : undefined}
-                onBack={innerBack ? () => navigateTo(innerBack) : undefined}
-                onNewPost={currentScreen === 'composer' ? undefined : () => openBlankComposer()}
-              />
-            )}
-            {showMobileBar && (
-              <MobileWebBar
-                persona={desktopPersona}
-                tier={desktopTier}
-                title={innerBack ? PAGE_TITLE[currentScreen] : undefined}
-                onBack={innerBack ? () => navigateTo(innerBack) : undefined}
-                onNewPost={currentScreen === 'composer' ? undefined : () => openBlankComposer()}
-                menu={(close) => renderMenu(close)}
-              />
-            )}
-            <View style={showSidebar ? styles.desktopRow : styles.fill}>
-            <View style={inApp && breakpoint === 'tablet' && !showSidebar ? [styles.column, { maxWidth: 720 }] : styles.fill}>
-        <EdgeSwipeBackWrapper
-          enabled={Boolean(getBackScreen(currentScreen))}
-          onSwipeBack={() => {
-            const backTarget = getBackScreen(currentScreen);
-            if (backTarget) {
-              navigateTo(backTarget);
-            }
-          }}
-        >
-          <ScreenTransitionContainer
-            screenKey={currentScreen}
-            previousScreenKey={previousScreen}
-            transitionType={getTransitionType(currentScreen)}
-          >
+  // Draws one screen. Used for the screen on show, and for the earlier
+  // page underneath while you swipe back.
+  const renderScreen = (currentScreen: Screen) => (
+    <>
           {currentScreen === 'welcome' && (
             <WelcomeScreen
               onGetStarted={handleGetStarted}
@@ -802,6 +814,8 @@ export default function App() {
                 navigateTo('voice-studio');
               }}
               onOpenHookStudio={() => navigateTo('hook-studio')}
+              onOpenVideoLab={() => navigateTo('video-lab')}
+              onOpenViralCoach={() => navigateTo('viral-coach')}
               onLogout={handleLogout}
               onOpenSchedule={() => navigateTo('schedule')}
               onOpenJarvisPro={() => navigateTo('jarvis-pro')}
@@ -884,6 +898,7 @@ export default function App() {
               onTogglePersona={handleTogglePersona}
               onOpenAudienceBreakdown={() => navigateTo('audience-breakdown')}
               onOpenPostPerformance={() => navigateTo('post-performance')}
+              onOpenViralCoach={() => navigateTo('viral-coach')}
               onOpenPlatformGrowth={() => navigateTo('platform-growth')}
               onNavigateTab={handleTabNavigation}
               onOpenSchedule={() => navigateTo('schedule')}
@@ -1000,6 +1015,7 @@ export default function App() {
             onBack={() => navigateTo(previousScreen ? previousScreen : 'create')}
             onLogout={handleLogout}
             onOpenSchedule={() => navigateTo('schedule')}
+            onOpenViralCoach={() => navigateTo('viral-coach')}
             onOpenJarvisPro={() => navigateTo('jarvis-pro')}
             onNavigateTab={handleTabNavigation}
             userProfile={userProfile}
@@ -1093,6 +1109,7 @@ export default function App() {
               onNavigateTab={handleTabNavigation}
               onOpenJarvisPro={() => navigateTo('jarvis-pro')}
               initialVideo={studioVideo}
+              onOpenClipMaker={() => navigateTo('clip-maker')}
               onFilmIdea={(title, style) => {
                 handleUseIdea(title, 'short video');
                 setComposerFilmStyle(style);
@@ -1132,6 +1149,26 @@ export default function App() {
             onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
           />
         )}
+
+        {LAB_SCREENS.includes(currentScreen) && (() => {
+          const Lab = {
+            'video-lab': VideoLabScreen, 'clip-maker': ClipMakerScreen, 'video-editor': VideoEditorScreen,
+            'studio-sound': StudioSoundScreen, 'video-packs': VideoPacksScreen, 'viral-coach': ViralCoachScreen,
+          }[currentScreen as Exclude<LabScreen, 'composer' | 'jarvis-pro'>];
+          // Free: the Video Lab tools are locked, so any way into one shows the
+          // locked Lab with that tool's peek open
+          const lockedTool = desktopTier === 'free' && currentScreen !== 'video-lab' && currentScreen !== 'viral-coach';
+          // Switching Free/Pro or New/Returning starts the page fresh, like a different person
+          if (lockedTool)
+            return (
+              <VideoLabScreen
+                key={`${currentScreen}-locked-${desktopPersona}`}
+                {...labProps}
+                initialPreview={currentScreen as 'clip-maker' | 'video-editor' | 'studio-sound' | 'video-packs'}
+              />
+            );
+          return <Lab key={`${currentScreen}-${desktopTier}-${desktopPersona}`} {...labProps} />;
+        })()}
 
         {currentScreen === 'hook-studio' && (
           <HookStudioScreen
@@ -1247,6 +1284,75 @@ export default function App() {
             onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
           />
         )}
+    </>
+  );
+
+  return (
+    <GestureHandlerRootView style={styles.fill}>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <View style={styles.container} onStartShouldSetResponderCapture={() => { if (Platform.OS !== 'web') mascotActivity(); return false; }}>
+        <StatusBar style={isDark() ? 'light' : 'dark'} />
+
+        <View style={showSidebar ? styles.desktopRow : styles.fill}>
+          {showSidebar && renderMenu()}
+          <View style={styles.fill}>
+            {showAuthHeader && (
+              <WebAuthHeader
+                step={authStep}
+                onBack={authBack ? () => navigateTo(authBack) : undefined}
+                switchLabel={signingUp ? 'Already have an account?' : 'New here?'}
+                switchAction={signingUp ? 'Sign in' : 'Create an account'}
+                onSwitch={() => navigateTo(signingUp ? 'signin' : 'niche')}
+              />
+            )}
+            {/* Tablet: the page sits in a centred column over the brand glows.
+                Desktop: the page fills the space beside the side menu, under a
+                top bar, with the Today panel on the right of the main pages. */}
+            {inApp && breakpoint !== 'phone' && <GlassBackdrop />}
+            {showSidebar && (
+              <WebTopBar
+                profile={userProfile}
+                persona={desktopPersona}
+                tier={desktopTier}
+                title={innerBack ? PAGE_TITLE[currentScreen] : undefined}
+                onBack={innerBack ? () => navigateTo(innerBack) : undefined}
+                onNewPost={currentScreen === 'composer' ? undefined : () => openBlankComposer()}
+              />
+            )}
+            {showMobileBar && (
+              <MobileWebBar
+                persona={desktopPersona}
+                tier={desktopTier}
+                title={innerBack ? PAGE_TITLE[currentScreen] : undefined}
+                onBack={innerBack ? () => navigateTo(innerBack) : undefined}
+                onNewPost={currentScreen === 'composer' ? undefined : () => openBlankComposer()}
+                menu={(close) => renderMenu(close)}
+              />
+            )}
+            <View style={showSidebar ? styles.desktopRow : styles.fill}>
+            <View style={inApp && breakpoint === 'tablet' && !showSidebar ? [styles.column, { maxWidth: 720 }] : styles.fill}>
+        <EdgeSwipeBackWrapper
+          enabled={Boolean(getBackScreen(currentScreen))}
+          screenKey={currentScreen}
+          renderUnderlay={() => {
+            const backTarget = getBackScreen(currentScreen);
+            return backTarget ? renderScreen(backTarget) : null;
+          }}
+          onSwipeBack={(bySwipe) => {
+            const backTarget = getBackScreen(currentScreen);
+            if (backTarget) {
+              swipedBack.current = bySwipe;
+              navigateTo(backTarget);
+            }
+          }}
+        >
+          <ScreenTransitionContainer
+            screenKey={currentScreen}
+            previousScreenKey={previousScreen}
+            transitionType={getTransitionType(currentScreen)}
+            direction={swipedBack.current ? 'swipe' : goingBack ? 'back' : 'forward'}
+          >
+          {renderScreen(currentScreen)}
           </ScreenTransitionContainer>
         </EdgeSwipeBackWrapper>
             </View>
@@ -1293,6 +1399,7 @@ export default function App() {
         {/* Global Animated Ghost Page Transition Loader */}
       </View>
     </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 

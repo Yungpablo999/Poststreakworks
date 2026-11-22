@@ -1,7 +1,8 @@
 import React, { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { LabEntryCard } from '../components/videolab/LabKit';
 import { usePageWidth } from '../hooks/useBreakpoint';
 import { View, ScrollView, Pressable, StyleSheet, Platform, KeyboardAvoidingView, Image } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import Animated, { Easing, FadeIn, FadeInUp } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
@@ -84,6 +85,8 @@ interface RepurposeScreenProps {
   tier?: 'free' | 'pro';
   onSwitchToFree?: () => void;
   onFilmIdea?: (title: string, style: FilmStyle) => void;
+  /** Long videos go to Clip Maker in Video Lab */
+  onOpenClipMaker?: () => void;
 }
 
 function VersionCard({
@@ -216,6 +219,7 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
   onFilmIdea,
   tier = 'free',
   onSwitchToFree,
+  onOpenClipMaker,
 }) => {
   const pageWidth = usePageWidth();
   const isPro = tier === 'pro';
@@ -576,6 +580,18 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
                   />
                 )}
               </Animated.View>
+            )}
+
+            {/* Long video → Clip Maker */}
+            {source === 'video' && (
+              <LabEntryCard
+                icon="clip"
+                title="Long video? Make clips"
+                chip="VIDEO LAB"
+                body="Podcasts, streams, vlogs: we find the best moments and tell you why."
+                onPress={onOpenClipMaker}
+                style={{ marginTop: 14 }}
+              />
             )}
 
             {/* Link */}
@@ -948,7 +964,7 @@ const styles = StyleSheet.create({
   webIcon: { width: 28, height: 28, borderRadius: 8, backgroundColor: ds.lavender, alignItems: 'center', justifyContent: 'center' },
   detectedTitle: { fontSize: 14.5, fontWeight: '800', color: ds.ink },
   detectedSub: { fontSize: 12, fontWeight: '600', color: ds.text3, marginTop: 1 },
-  linkError: { fontSize: 12.5, fontWeight: '700', color: '#B45309', marginTop: 8 },
+  linkError: { fontSize: 12.5, fontWeight: '700', color: '#946B0F', marginTop: 8 },
   ownerQ: { fontSize: 13.5, fontWeight: '800', color: ds.ink, marginTop: 16, marginBottom: 8 },
   ownerRow: { flexDirection: 'row', gap: 8 },
   ownerChip: { flex: 1, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255, 255, 255, 0.85)', borderWidth: 1.5, borderColor: 'rgba(255, 255, 255, 0.95)' },

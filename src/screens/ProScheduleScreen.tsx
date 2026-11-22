@@ -3,7 +3,6 @@ import {
   StyleSheet,
   View,
   ScrollView,
-  SafeAreaView,
   StatusBar,
   Pressable,
   Animated,
@@ -13,6 +12,7 @@ import {
   Dimensions,
   Switch,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { BrandLogo } from '../components/BrandLogo';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
@@ -599,7 +599,7 @@ export const ProScheduleScreen: React.FC<ProScheduleScreenProps> = ({
               hitSlop={8}
             >
               <LinearGradient
-                colors={['#F59E0B', '#F59E0B', '#F59E0B']}
+                colors={['#F2C14E', '#F2C14E', '#F2C14E']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.proHeaderBadge}
@@ -668,7 +668,7 @@ export const ProScheduleScreen: React.FC<ProScheduleScreenProps> = ({
                 <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
                   <Path
                     d="M20 21V19C20 17.9 19.5 16.9 18.7 16.2C17.9 15.5 16.9 15 15.8 15H8.2C7.1 15 6.1 15.5 5.3 16.2C4.5 16.9 4 17.9 4 19V21"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -677,7 +677,7 @@ export const ProScheduleScreen: React.FC<ProScheduleScreenProps> = ({
                     cx="12"
                     cy="7"
                     r="4"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -1020,7 +1020,7 @@ export const ProScheduleScreen: React.FC<ProScheduleScreenProps> = ({
                         hitSlop={6}
                       >
                         <Text style={styles.audienceFitInlinePillText}>
-                          ⚡ {item.score} <Text style={{ fontSize: 9.5, color: '#92400E' }}>ⓘ</Text>
+                          ⚡ {item.score} <Text style={{ fontSize: 9.5, color: '#7A570C' }}>ⓘ</Text>
                         </Text>
                       </Pressable>
                     </View>
@@ -1408,7 +1408,7 @@ export const ProScheduleScreen: React.FC<ProScheduleScreenProps> = ({
                 }}
               >
                 <LinearGradient
-                  colors={['#F59E0B', '#F59E0B', '#D97706']}
+                  colors={['#F2C14E', '#F2C14E', '#D9A532']}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.goldBtnGradient}
@@ -1468,7 +1468,7 @@ export const ProScheduleScreen: React.FC<ProScheduleScreenProps> = ({
               }}
             >
               <LinearGradient
-                colors={['#F59E0B', '#F59E0B', '#D97706']}
+                colors={['#F2C14E', '#F2C14E', '#D9A532']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.modalGoldBtnGradient}
@@ -1946,7 +1946,7 @@ export const ProScheduleScreen: React.FC<ProScheduleScreenProps> = ({
                       }}
                     >
                       <LinearGradient
-                        colors={['#F59E0B', '#F59E0B', '#D97706']}
+                        colors={['#F2C14E', '#F2C14E', '#D9A532']}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 1 }}
                         style={styles.modalGoldBtnGradient}
@@ -2258,7 +2258,7 @@ export const ProScheduleScreen: React.FC<ProScheduleScreenProps> = ({
                                   hitSlop={6}
                                 >
                                   <Text style={styles.audienceFitInlinePillText}>
-                                    ⚡ {item.score} <Text style={{ fontSize: 9.5, color: '#92400E' }}>ⓘ</Text>
+                                    ⚡ {item.score} <Text style={{ fontSize: 9.5, color: '#7A570C' }}>ⓘ</Text>
                                   </Text>
                                 </Pressable>
                               </View>
@@ -2714,7 +2714,7 @@ export const ProScheduleScreen: React.FC<ProScheduleScreenProps> = ({
                   }}
                 >
                   <LinearGradient
-                    colors={['#F59E0B', '#F59E0B', '#D97706']}
+                    colors={['#F2C14E', '#F2C14E', '#D9A532']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.modalGoldBtnGradient}
@@ -2882,14 +2882,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     justifyContent: 'center',
     alignItems: 'center',
   },
   proHeaderBadgeText: {
     fontSize: 10,
     fontWeight: '900',
-    color: '#78350F',
+    color: '#5E430A',
     letterSpacing: 0.4,
   },
   headerRightGroup: {
@@ -2918,7 +2918,7 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 20,
     borderWidth: 2,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
@@ -2946,9 +2946,9 @@ const styles = StyleSheet.create({
   },
   contentScheduleTagBox: {
     alignSelf: 'flex-start',
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     paddingHorizontal: 8,
     paddingVertical: 3.5,
     borderRadius: 6,
@@ -2957,7 +2957,7 @@ const styles = StyleSheet.create({
   contentScheduleTagText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.6,
   },
   mainTitleText: {
@@ -3028,7 +3028,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   fillGapsOutlineBtnText: {
-    color: '#B45309',
+    color: '#946B0F',
     fontSize: 13,
     fontWeight: '700',
   },
@@ -3052,7 +3052,7 @@ const styles = StyleSheet.create({
   },
   metricGridTileOpenSlots: {
     backgroundColor: '#FFFDF7',
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   metricGridLabel: {
     fontSize: 10,
@@ -3062,7 +3062,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   metricGridLabelOpenSlots: {
-    color: '#B45309',
+    color: '#946B0F',
   },
   metricGridVal: {
     fontSize: 20,
@@ -3070,7 +3070,7 @@ const styles = StyleSheet.create({
     color: '#171420',
   },
   metricGridValOpenSlots: {
-    color: '#B45309',
+    color: '#946B0F',
   },
   planCompletionHeaderRow: {
     flexDirection: 'row',
@@ -3124,7 +3124,7 @@ const styles = StyleSheet.create({
     borderColor: '#EFECE6',
   },
   dayPillCardToday: {
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     borderWidth: 1.2,
   },
   dayPillCardSelected: {
@@ -3167,7 +3167,7 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
   },
 
   // SECTION 3: TODAY'S SCHEDULE
@@ -3199,7 +3199,7 @@ const styles = StyleSheet.create({
   },
   scheduleItemCardGoldBorder: {
     borderLeftWidth: 3,
-    borderLeftColor: '#F59E0B',
+    borderLeftColor: '#F2C14E',
   },
   timeBoxPurple: {
     width: 52,
@@ -3223,21 +3223,21 @@ const styles = StyleSheet.create({
     width: 52,
     height: 48,
     borderRadius: 12,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#FBBF24',
+    borderColor: '#F6D27A',
     justifyContent: 'center',
     alignItems: 'center',
   },
   timeBoxGoldText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
   },
   timeBoxGoldSub: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   scheduleItemTitle: {
     fontSize: 14,
@@ -3265,9 +3265,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   recommendedPillBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#FBBF24',
+    borderColor: '#F6D27A',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -3277,7 +3277,7 @@ const styles = StyleSheet.create({
   recommendedPillBadgeText: {
     fontSize: sFont(8.5),
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.2,
   },
   emptyScheduleBox: {
@@ -3721,7 +3721,7 @@ const styles = StyleSheet.create({
   gapWarningSub: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.5,
   },
   gapWarningTitle: {
@@ -3734,7 +3734,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 14,
     overflow: 'hidden',
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.16,
     shadowRadius: 10,
@@ -3828,9 +3828,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   modalGoldTagBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     paddingHorizontal: 8,
     paddingVertical: 3.5,
     borderRadius: 6,
@@ -3838,7 +3838,7 @@ const styles = StyleSheet.create({
   modalGoldTagBadgeText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.5,
   },
   modalTagBadge: {
@@ -3990,7 +3990,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: 'hidden',
     marginTop: 8,
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.16,
     shadowRadius: 10,
@@ -4048,9 +4048,9 @@ const styles = StyleSheet.create({
 
   // GAP MODAL SPECIFIC (JARVIS 3-HOOK PICKER SHEET)
   gapSlotDetectedBanner: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     borderRadius: 14,
     padding: 12,
     marginBottom: 14,
@@ -4058,11 +4058,11 @@ const styles = StyleSheet.create({
   gapSlotDetectedTitle: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#92400E',
+    color: '#7A570C',
     letterSpacing: 0.2,
   },
   gapSlotAudienceBadge: {
-    backgroundColor: '#FDE68A',
+    backgroundColor: '#F6DC94',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -4070,11 +4070,11 @@ const styles = StyleSheet.create({
   gapSlotAudienceBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#92400E',
+    color: '#7A570C',
   },
   gapSlotDetectedSub: {
     fontSize: 11,
-    color: '#B45309',
+    color: '#946B0F',
     marginTop: 2,
     lineHeight: 15,
   },
@@ -4114,9 +4114,9 @@ const styles = StyleSheet.create({
     color: '#582CDB',
   },
   gapSugScoreBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -4124,12 +4124,12 @@ const styles = StyleSheet.create({
   gapSugScoreText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   gapSugReasoningBox: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     borderRadius: 10,
     padding: 9,
     marginTop: 4,
@@ -4138,14 +4138,14 @@ const styles = StyleSheet.create({
   gapSugReasoningTitle: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#92400E',
+    color: '#7A570C',
     letterSpacing: 0.5,
     marginBottom: 2,
   },
   gapSugReasoningText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#78350F',
+    color: '#5E430A',
     lineHeight: 15,
   },
   gapSugTitleText: {
@@ -4206,9 +4206,9 @@ const styles = StyleSheet.create({
 
   // AUDIENCE FIT MODAL & PILL STYLES
   audienceFitInlinePill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     paddingHorizontal: 6,
     paddingVertical: 1.5,
     borderRadius: 6,
@@ -4216,7 +4216,7 @@ const styles = StyleSheet.create({
   audienceFitInlinePillText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#92400E',
+    color: '#7A570C',
   },
   audienceFitDefinitionBanner: {
     backgroundColor: '#EDE9FE',

@@ -8,10 +8,10 @@ import {
   Animated,
   Modal,
   Image,
-  SafeAreaView,
   StatusBar,
   KeyboardAvoidingView,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -96,8 +96,8 @@ const NOTIFICATIONS: NotificationItem[] = [
     time: '2h ago',
     unread: true,
     iconEmoji: '🔥',
-    badgeBg: '#FEF3C7',
-    badgeBorder: '#FDE68A',
+    badgeBg: '#FEF6E0',
+    badgeBorder: '#F6DC94',
   },
 ];
 
@@ -1391,7 +1391,7 @@ const styles = StyleSheet.create({
   selectedIdeaDuration: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#D97706',
+    color: '#D9A532',
   },
   selectedIdeaTitle: {
     fontSize: 16,
@@ -1863,10 +1863,10 @@ const styles = StyleSheet.create({
 
   // Streak Impact Card
   streakImpactCard: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     padding: 14,
     marginBottom: 14,
   },
@@ -1879,30 +1879,30 @@ const styles = StyleSheet.create({
   streakImpactLabel: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.6,
   },
   streakImpactSub: {
     fontSize: 12.5,
-    color: '#B45309',
+    color: '#946B0F',
     fontWeight: '600',
     marginTop: 2,
   },
   streakImpactXp: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
   },
   streakProgressBarTrack: {
     height: 6,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderRadius: 3,
     overflow: 'hidden',
   },
   streakProgressBarFill: {
     width: '75%',
     height: '100%',
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     borderRadius: 3,
   },
 
@@ -2437,17 +2437,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   profileModalLevelPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 100,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   profileModalLevelText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   chatCard: {
     backgroundColor: '#FAF8F5',

@@ -190,7 +190,7 @@ function HeroAvatar({ source, pro }: { source: any; pro: boolean }) {
   const tint = pro ? ds.gold : ds.purple;
   return (
     <View style={styles.heroAvatarWrap}>
-      <Animated.View pointerEvents="none" style={[styles.heroGlow, { backgroundColor: pro ? 'rgba(245, 158, 11, 0.35)' : 'rgba(91, 62, 232, 0.28)' }, glowStyle]} />
+      <Animated.View pointerEvents="none" style={[styles.heroGlow, { backgroundColor: pro ? 'rgba(242, 193, 78, 0.35)' : 'rgba(91, 62, 232, 0.28)' }, glowStyle]} />
       <View style={[styles.heroRing, { borderColor: tint }]}>
         {source ? (
           <Animated.Image key={typeof source === 'object' && 'uri' in source ? source.uri : String(source)} entering={FadeIn.duration(260)} source={source} style={styles.heroImg} resizeMode="cover" />

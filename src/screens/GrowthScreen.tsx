@@ -9,12 +9,12 @@ import {
   ScrollView,
   Platform,
   Image,
-  SafeAreaView,
   StatusBar,
   Animated,
   Modal,
   Dimensions,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { isStage1Platform } from '../config/features';
 import type { StudioVideo } from '../data';
@@ -41,6 +41,7 @@ import { ProUpsellCard } from '../components/home/ProUpsellCard';
 import { PressableCard } from '../components/ui/PressableCard';
 import { AudienceEmptyHero, ComingUpCard, JarvisStrategyCard, FirstReportCard } from '../components/growth/GrowthBlocks';
 import { ds } from '../theme/colors';
+import { LabEntryCard } from '../components/videolab/LabKit';
 
 
 // AUTHENTIC BRAND SVG ICONS
@@ -194,6 +195,8 @@ const INITIAL_GROWTH_PLATFORMS: GrowthPlatformAccount[] = [
 interface GrowthScreenProps {
   onBackToDashboard?: () => void;
   onOpenPostPerformance?: () => void;
+  /** Viral Coach: a check before posting, receipts after */
+  onOpenViralCoach?: () => void;
   onOpenPlatformGrowth?: () => void;
   onOpenSchedule?: () => void;
   /** Pro members: no upgrade card, Pro rows in "What you'll see here". */
@@ -234,6 +237,7 @@ const AUDIENCE_CHART_POINTS: AudienceChartPoint[] = [
 export const GrowthScreen: React.FC<GrowthScreenProps> = ({
   onBackToDashboard,
   onOpenPostPerformance,
+  onOpenViralCoach,
   onOpenPlatformGrowth,
   onMakeMoreLikeThis,
   onOpenSchedule,
@@ -535,6 +539,17 @@ export const GrowthScreen: React.FC<GrowthScreenProps> = ({
               <ComingUpCard pro={tier === 'pro'} />
             </Reanimated.View>
           )}
+
+          {/* VIRAL COACH */}
+          <Reanimated.View entering={FadeInUp.delay(280).duration(550)} style={styles.section}>
+            <LabEntryCard
+              icon="flame"
+              title="Viral Coach"
+              chip={isNewUser || tier !== 'pro' ? 'NEW' : '2.1× YOUR USUAL'}
+              body={isNewUser || tier !== 'pro' ? 'Score your video before you post, then see how it did.' : 'Your last post beat your usual. See why, and check the next one.'}
+              onPress={onOpenViralCoach}
+            />
+          </Reanimated.View>
 
           {/* 3. BEST POST + WHAT'S WORKING (returning) */}
           {!isNewUser && (
@@ -1832,7 +1847,7 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 100,
     overflow: 'hidden',
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 8,
@@ -2323,7 +2338,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     flexShrink: 0,
   },
   earningsHubStatsRow: {

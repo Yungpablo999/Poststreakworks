@@ -6,10 +6,10 @@ import {
   ScrollView,
   Platform,
   Image,
-  SafeAreaView,
   Modal,
   Animated,
 } from 'react-native';
+import { SafeAreaView } from './SafeArea';
 import { Text } from './ui/AppText';
 import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
@@ -610,7 +610,7 @@ const styles = StyleSheet.create({
   detailStatValGold: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#D97706',
+    color: '#D9A532',
     letterSpacing: -0.3,
   },
   detailStatValPurple: {
@@ -719,7 +719,7 @@ const styles = StyleSheet.create({
   whyScoreToggleText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#FDE68A',
+    color: '#F6DC94',
     letterSpacing: 0.2,
   },
   correlationExpandedBox: {

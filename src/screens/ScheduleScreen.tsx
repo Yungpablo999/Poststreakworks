@@ -4,7 +4,6 @@ import {
   StyleSheet,
   View,
   ScrollView,
-  SafeAreaView,
   StatusBar,
   Pressable,
   Animated,
@@ -13,6 +12,7 @@ import {
   Platform,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
@@ -749,7 +749,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
 
                 <Pressable style={styles.modalPrimaryBtn} onPress={handleSaveDraft}>
                   <LinearGradient
-                    colors={['#F59E0B', '#D97706']}
+                    colors={['#F2C14E', '#D9A532']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.modalPrimaryGradient}
@@ -974,7 +974,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
                                 style={[
                                   styles.compactPostStatusText,
                                   p.status === 'scheduled' && { color: '#6D28D9' },
-                                  p.status === 'draft' && { color: '#D97706' },
+                                  p.status === 'draft' && { color: '#D9A532' },
                                   p.status === 'published' && { color: '#15803D' },
                                 ]}
                               >
@@ -1266,7 +1266,7 @@ const styles = StyleSheet.create({
     color: '#6D28D9',
   },
   draftStatusPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 100,
@@ -1274,7 +1274,7 @@ const styles = StyleSheet.create({
   draftStatusPillText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#D97706',
+    color: '#D9A532',
   },
   postsPlannedBig: {
     fontSize: 20,
@@ -1502,7 +1502,7 @@ const styles = StyleSheet.create({
     color: '#6D28D9',
   },
   postStatusTagYellow: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 1.5,
     paddingHorizontal: 5,
     borderRadius: 4,
@@ -1511,7 +1511,7 @@ const styles = StyleSheet.create({
   postStatusTagYellowText: {
     fontSize: sFont(9.5),
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
   },
   viewPostBtn: {
     backgroundColor: '#FFFFFF',
@@ -1528,7 +1528,7 @@ const styles = StyleSheet.create({
     color: '#582CDB',
   },
   finishDraftBtn: {
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     paddingVertical: 5.5,
     paddingHorizontal: 10,
     borderRadius: 8,
@@ -1640,7 +1640,7 @@ const styles = StyleSheet.create({
   fillTomorrowBtn: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     paddingVertical: 10,
     borderRadius: 12,
     alignItems: 'center',
@@ -1648,7 +1648,7 @@ const styles = StyleSheet.create({
   fillTomorrowBtnText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#D97706',
+    color: '#D9A532',
   },
 
   // 6. JARVIS RECOMMENDATION
@@ -2236,7 +2236,7 @@ const styles = StyleSheet.create({
     width: 3,
     height: 3,
     borderRadius: 1.5,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
   },
   dotPublished: {
     width: 3,
@@ -2337,7 +2337,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EDE9FE',
   },
   statusBadgeDraft: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
   },
   statusBadgePublished: {
     backgroundColor: '#DCFCE7',

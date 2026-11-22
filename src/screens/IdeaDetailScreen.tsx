@@ -9,9 +9,9 @@ import {
   Modal,
   Image,
   Dimensions,
-  SafeAreaView,
   StatusBar,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -63,8 +63,8 @@ const NOTIFICATIONS: NotificationItem[] = [
     time: '2h ago',
     unread: true,
     iconEmoji: '🔥',
-    badgeBg: '#FEF3C7',
-    badgeBorder: '#FDE68A',
+    badgeBg: '#FEF6E0',
+    badgeBorder: '#F6DC94',
   },
 ];
 
@@ -1142,10 +1142,10 @@ const styles = StyleSheet.create({
   streakRibbonBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     paddingVertical: 7,
     paddingHorizontal: 10,
     gap: 6,
@@ -1155,7 +1155,7 @@ const styles = StyleSheet.create({
   },
   streakRibbonText: {
     fontSize: 11,
-    color: '#B45309',
+    color: '#946B0F',
     flex: 1,
   },
 
@@ -1218,17 +1218,17 @@ const styles = StyleSheet.create({
     color: '#171420',
   },
   recBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 2,
     paddingHorizontal: 6,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   recBadgeText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
   },
   formatSubtitle: {
     fontSize: 12,
@@ -1574,18 +1574,18 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   jarvisScorePill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 3.5,
     paddingHorizontal: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     flexShrink: 0,
   },
   jarvisScoreText: {
     fontSize: sFont(10.5),
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   jarvisBodyText: {
     fontSize: 13,
@@ -1716,7 +1716,7 @@ const styles = StyleSheet.create({
   },
   missionProgressBarFill: {
     height: '100%',
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     borderRadius: 3,
   },
 
@@ -1980,17 +1980,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   profileModalLevelPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 100,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   profileModalLevelText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   chatCard: {
     backgroundColor: '#FAF8F5',

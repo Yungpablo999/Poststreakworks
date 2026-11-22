@@ -9,9 +9,9 @@ import {
   Animated,
   Modal,
   Image,
-  SafeAreaView,
   StatusBar,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text } from '../components/ui/AppText';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -116,8 +116,8 @@ const NOTIFICATIONS: NotificationItem[] = [
     time: '2h ago',
     unread: true,
     iconEmoji: '🔥',
-    badgeBg: '#FEF3C7',
-    badgeBorder: '#FDE68A',
+    badgeBg: '#FEF6E0',
+    badgeBorder: '#F6DC94',
   },
 ];
 
@@ -1000,7 +1000,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
   },
   freeIdeasPillText: {
     fontSize: 11,
@@ -1080,9 +1080,9 @@ const styles = StyleSheet.create({
   streakSaverPickBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 8,
@@ -1094,7 +1094,7 @@ const styles = StyleSheet.create({
   streakSaverPickText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.5,
   },
   heroIdeaTitle: {
@@ -1370,9 +1370,9 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   quotaCardReached: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   quotaProgressTrack: {
     height: 8,
@@ -1383,11 +1383,11 @@ const styles = StyleSheet.create({
   },
   quotaProgressFill: {
     height: '100%',
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     borderRadius: 4,
   },
   quotaProgressFillMax: {
-    backgroundColor: '#D97706',
+    backgroundColor: '#D9A532',
   },
   quotaGenerateBtn: {
     height: 42,
@@ -1408,7 +1408,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 8,
@@ -1416,7 +1416,7 @@ const styles = StyleSheet.create({
   quotaReachedBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
 
   // 6. Jarvis Insight Card
@@ -1712,17 +1712,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   profileModalLevelPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 100,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   profileModalLevelText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   chatCard: {
     backgroundColor: '#FAF8F5',

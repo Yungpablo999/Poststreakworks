@@ -18,7 +18,7 @@ import { DESIGN_MODE } from '../../config/designMode';
 // the creator's profile at the bottom. Frosted glass like the rest of the
 // app; the highlight glides between items (no bounce).
 
-export type SidebarId = 'home' | 'create' | 'quests' | 'growth' | 'schedule' | 'repurpose' | 'hook-studio' | 'voice-studio';
+export type SidebarId = 'home' | 'create' | 'quests' | 'growth' | 'schedule' | 'repurpose' | 'hook-studio' | 'voice-studio' | 'video-lab' | 'viral-coach';
 
 type Item = { id: SidebarId; label: string; icon: (c: string) => React.ReactNode; pro?: boolean };
 
@@ -49,6 +49,26 @@ const STUDIOS: Item[] = [
       <Svg width={20} height={20} viewBox="0 0 24 24">
         <Path d="M4 9a7 7 0 0112.5-3.5L19 8M20 15a7 7 0 01-12.5 3.5L5 16" {...stroke(c)} />
         <Path d="M19 3.5V8h-4.5M5 20.5V16h4.5" {...stroke(c)} />
+      </Svg>
+    ),
+  },
+  {
+    id: 'video-lab',
+    label: 'Video Lab',
+    icon: (c) => (
+      <Svg width={20} height={20} viewBox="0 0 24 24">
+        <Rect x="3" y="5" width="13" height="14" rx="3" {...stroke(c)} />
+        <Path d="M16 10l5-3v10l-5-3" {...stroke(c)} />
+        <Path d="M7.5 9.5l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2z" {...stroke(c)} />
+      </Svg>
+    ),
+  },
+  {
+    id: 'viral-coach',
+    label: 'Viral Coach',
+    icon: (c) => (
+      <Svg width={20} height={20} viewBox="0 0 24 24">
+        <Path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 01-10 0c0-2.2 1.2-3.6 2.4-4.6.3 1.6 1 2.6 2 3 0-3.2.2-5.8.6-8.4z" {...stroke(c)} />
       </Svg>
     ),
   },

@@ -307,7 +307,7 @@ export const AdjustWeeklyGoalModal: React.FC<AdjustWeeklyGoalModalProps> = ({
 
             {/* 4. REWARD BOUNTY PREVIEW */}
             <LinearGradient
-              colors={['#FEF3C7', '#FDE68A']}
+              colors={['#FEF6E0', '#F6DC94']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.bountyCard}
@@ -394,9 +394,9 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   hostBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
   hostBadgeText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   modalSubtitle: {
     fontSize: 12,
@@ -463,7 +463,7 @@ const styles = StyleSheet.create({
     color: '#582CDB',
   },
   progressBadgeGold: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 8,
@@ -472,7 +472,7 @@ const styles = StyleSheet.create({
   progressBadgeGoldText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
   },
   stepperContainer: {
     flexDirection: 'row',
@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
   stepperValueNumberGold: {
     fontSize: 30,
     fontWeight: '900',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: -0.5,
   },
   stepperValueUnit: {
@@ -544,7 +544,7 @@ const styles = StyleSheet.create({
     color: '#6B21A8',
   },
   remainingPillRowGold: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderRadius: 8,
     paddingVertical: 5,
     paddingHorizontal: 10,
@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
   remainingPillTextGold: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: '#92400E',
+    color: '#7A570C',
   },
   presetsRow: {
     flexDirection: 'row',
@@ -579,8 +579,8 @@ const styles = StyleSheet.create({
     borderColor: '#784DF0',
   },
   presetChipActiveGold: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#F59E0B',
+    backgroundColor: '#FEF6E0',
+    borderColor: '#F2C14E',
   },
   presetChipText: {
     fontSize: 11,
@@ -591,7 +591,7 @@ const styles = StyleSheet.create({
     color: '#582CDB',
   },
   presetChipTextActiveGold: {
-    color: '#B45309',
+    color: '#946B0F',
   },
   squadAverageHint: {
     fontSize: 11,
@@ -650,21 +650,21 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   bountyTitle: {
     fontSize: 12.5,
     fontWeight: '800',
-    color: '#92400E',
+    color: '#7A570C',
   },
   bountySub: {
     fontSize: 10.5,
-    color: '#B45309',
+    color: '#946B0F',
     marginTop: 1,
     lineHeight: 14,
   },
   xpPill: {
-    backgroundColor: '#B45309',
+    backgroundColor: '#946B0F',
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,

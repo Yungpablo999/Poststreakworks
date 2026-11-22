@@ -6,12 +6,12 @@ import {
   ScrollView,
   Platform,
   Image,
-  SafeAreaView,
   StatusBar,
   Animated,
   Modal,
   Dimensions,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { getScheduleSummary } from '../data';
 import { BrandLogo } from '../components/BrandLogo';
@@ -31,12 +31,12 @@ export const TinyGoldCheck = ({ size = 13 }: { size?: number }) => (
       width: size,
       height: size,
       borderRadius: size / 2,
-      backgroundColor: '#F59E0B',
+      backgroundColor: '#F2C14E',
       borderWidth: 1.5,
       borderColor: '#FFFFFF',
       justifyContent: 'center',
       alignItems: 'center',
-      shadowColor: '#F59E0B',
+      shadowColor: '#F2C14E',
       shadowOffset: { width: 0, height: 1 },
       shadowOpacity: 0.12,
       shadowRadius: 2,
@@ -117,8 +117,8 @@ const RETURNING_DRAFTS = [
     platform: 'YouTube',
     platformType: 'youtube',
     typeBadge: 'IDEA OUTLINE',
-    typeColor: '#FEF3C7',
-    typeTextColor: '#D97706',
+    typeColor: '#FEF6E0',
+    typeTextColor: '#D9A532',
     time: 'Edited yesterday',
     actionText: 'Open Composer',
     actionTarget: 'composer',
@@ -421,7 +421,7 @@ export const ProCreateScreen: React.FC<ProCreateScreenProps> = ({
                 <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
                   <Path
                     d="M20 21V19C20 17.9 19.5 16.9 18.7 16.2C17.9 15.5 16.9 15 15.8 15H8.2C7.1 15 6.1 15.5 5.3 16.2C4.5 16.9 4 17.9 4 19V21"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -430,7 +430,7 @@ export const ProCreateScreen: React.FC<ProCreateScreenProps> = ({
                     cx="12"
                     cy="7"
                     r="4"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                   />
                 </Svg>
@@ -784,7 +784,7 @@ export const ProCreateScreen: React.FC<ProCreateScreenProps> = ({
                       styles.wavelengthBarDenseCreate,
                       {
                         height: h * 0.85,
-                        backgroundColor: i % 3 === 0 ? '#F59E0B' : '#8B5CF6',
+                        backgroundColor: i % 3 === 0 ? '#F2C14E' : '#8B5CF6',
                       },
                     ]}
                   />
@@ -1402,12 +1402,12 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FBBF24',
+    borderColor: '#F6D27A',
   },
   proHeaderBadgeText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.3,
   },
   headerRightGroup: {
@@ -1457,7 +1457,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   profilePhotoBtnPro: {
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     borderWidth: 2,
   },
   headerCustomAvatarImage: {
@@ -1509,7 +1509,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   proAccessPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 8,
     paddingVertical: 3.5,
     borderRadius: 6,
@@ -1517,7 +1517,7 @@ const styles = StyleSheet.create({
   proAccessPillText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
   },
   mainTitleText: {
     fontSize: Platform.OS === 'web' ? ('clamp(15px, 3.8vw, 17px)' as any) : sFont(16),
@@ -1689,17 +1689,17 @@ const styles = StyleSheet.create({
     color: '#171420',
   },
   powerPillBadge: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: '#FEF3C7',
+    borderColor: '#FEF6E0',
   },
   powerPillText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
   },
   proToolsGrid: {
     flexDirection: 'row',
@@ -1742,17 +1742,17 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   unlockedPill: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     paddingHorizontal: 5,
     paddingVertical: 2,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: '#FEF3C7',
+    borderColor: '#FEF6E0',
   },
   unlockedPillText: {
     fontSize: 8.5,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
   },
   proToolBadgePill: {
     backgroundColor: '#F4F0FF',
@@ -2015,7 +2015,7 @@ const styles = StyleSheet.create({
   voiceDraftTag: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
     marginTop: 2,
   },
   draftChevron: {

@@ -173,7 +173,7 @@ export const GhostLoadingScreen: React.FC<GhostLoadingScreenProps> = ({
             <View style={styles.progressTrackBg}>
               <Animated.View style={[styles.progressFillBar, { width: progressWidth }]}>
                 <LinearGradient
-                  colors={['#784DF0', '#582CDB', '#F59E0B']}
+                  colors={['#784DF0', '#582CDB', '#F2C14E']}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={StyleSheet.absoluteFill}

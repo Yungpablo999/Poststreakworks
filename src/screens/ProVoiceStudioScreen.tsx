@@ -6,12 +6,12 @@ import {
   ScrollView,
   Platform,
   Image,
-  SafeAreaView,
   StatusBar,
   Animated,
   Modal,
   Dimensions,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { BrandLogo } from '../components/BrandLogo';
 import Svg, { Path, Circle, Rect, G } from 'react-native-svg';
@@ -593,7 +593,7 @@ export const ProVoiceStudioScreen: React.FC<ProVoiceStudioScreenProps> = ({
               hitSlop={8}
             >
               <LinearGradient
-                colors={['#F59E0B', '#F59E0B', '#F59E0B']}
+                colors={['#F2C14E', '#F2C14E', '#F2C14E']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.proHeaderBadge}
@@ -663,7 +663,7 @@ export const ProVoiceStudioScreen: React.FC<ProVoiceStudioScreenProps> = ({
                 <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
                   <Path
                     d="M20 21V19C20 17.9 19.5 16.9 18.7 16.2C17.9 15.5 16.9 15 15.8 15H8.2C7.1 15 6.1 15.5 5.3 16.2C4.5 16.9 4 17.9 4 19V21"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -672,7 +672,7 @@ export const ProVoiceStudioScreen: React.FC<ProVoiceStudioScreenProps> = ({
                     cx="12"
                     cy="7"
                     r="4"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                   />
                 </Svg>
@@ -1271,9 +1271,9 @@ export const ProVoiceStudioScreen: React.FC<ProVoiceStudioScreenProps> = ({
                             ? Math.max(6, Math.min(54, h * (0.7 + Math.sin(i * 0.4 + playbackSeconds * 2.5) * 0.35)))
                             : Math.max(6, h * 0.75),
                           backgroundColor: isCurrentPlayhead
-                            ? '#D97706'
+                            ? '#D9A532'
                             : isPlayed
-                            ? (i % 3 === 0 ? '#F59E0B' : '#582CDB')
+                            ? (i % 3 === 0 ? '#F2C14E' : '#582CDB')
                             : '#DDD6FE',
                           opacity: isPlayed ? 1 : 0.65,
                         },
@@ -1438,7 +1438,7 @@ export const ProVoiceStudioScreen: React.FC<ProVoiceStudioScreenProps> = ({
           ) : remainingMinutes >= 20 ? (
             /* 🟠 20-49 min: Prominent refill card */
             <LinearGradient
-              colors={['#FEF3C7', '#FEF3C7', '#FDE68A']}
+              colors={['#FEF6E0', '#FEF6E0', '#F6DC94']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.needMinutesCard}
@@ -2450,14 +2450,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     justifyContent: 'center',
     alignItems: 'center',
   },
   proHeaderBadgeText: {
     fontSize: sFont(10),
     fontWeight: '900',
-    color: '#78350F',
+    color: '#5E430A',
     letterSpacing: 0.4,
   },
   headerIconBtn: {
@@ -2491,7 +2491,7 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     borderWidth: 2,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
@@ -2513,9 +2513,9 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   heroPillGold: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     paddingHorizontal: 7.5,
     paddingVertical: 2.5,
     borderRadius: 6,
@@ -2523,7 +2523,7 @@ const styles = StyleSheet.create({
   heroPillGoldText: {
     fontSize: 9.5,
     fontWeight: '700',
-    color: '#92400E',
+    color: '#7A570C',
     letterSpacing: 0.3,
   },
   heroPillPurple: {
@@ -2609,7 +2609,7 @@ const styles = StyleSheet.create({
   },
   minutesResetText: {
     fontSize: 10.8,
-    color: '#D97706',
+    color: '#D9A532',
     marginTop: 6,
     fontWeight: '700',
     letterSpacing: -0.1,
@@ -3345,7 +3345,7 @@ const styles = StyleSheet.create({
     color: '#171420',
   },
   moderateBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 5,
@@ -3353,7 +3353,7 @@ const styles = StyleSheet.create({
   moderateBadgeText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#D97706',
+    color: '#D9A532',
   },
   moderateRefillSub: {
     fontSize: 11.5,
@@ -3378,16 +3378,16 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     marginBottom: 10,
   },
   needMinutesTitle: {
     fontSize: 14.5,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
   },
   lowWarningBadge: {
-    backgroundColor: '#FDE68A',
+    backgroundColor: '#F6DC94',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 5,
@@ -3395,11 +3395,11 @@ const styles = StyleSheet.create({
   lowWarningBadgeText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#92400E',
+    color: '#7A570C',
   },
   needMinutesSub: {
     fontSize: 12,
-    color: '#B45309',
+    color: '#946B0F',
     marginTop: 3,
     lineHeight: 16,
   },
@@ -3615,7 +3615,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   tagPillMini: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 5,
     paddingVertical: 1.5,
     borderRadius: 4,
@@ -3624,7 +3624,7 @@ const styles = StyleSheet.create({
   tagPillMiniText: {
     fontSize: sFont(8),
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   minuteTagPill: {
     backgroundColor: '#FFFFFF',

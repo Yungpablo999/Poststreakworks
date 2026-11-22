@@ -10,10 +10,10 @@ import {
   Animated,
   Modal,
   Image,
-  SafeAreaView,
   StatusBar,
   KeyboardAvoidingView,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -82,8 +82,8 @@ const NOTIFICATIONS: NotificationItem[] = [
     time: '2h ago',
     unread: true,
     iconEmoji: '🔥',
-    badgeBg: '#FEF3C7',
-    badgeBorder: '#FDE68A',
+    badgeBg: '#FEF6E0',
+    badgeBorder: '#F6DC94',
   },
 ];
 
@@ -1131,10 +1131,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFDF9',
     borderRadius: 20,
     borderWidth: 1.5,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     padding: 16,
     marginBottom: 12,
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 10,
@@ -1146,7 +1146,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   recommendedBadge: {
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     paddingVertical: 3.5,
     paddingHorizontal: 9,
     borderRadius: 6,
@@ -1196,8 +1196,8 @@ const styles = StyleSheet.create({
     color: '#6D28D9',
   },
   strongCtaTagPill: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
+    backgroundColor: '#FEF6E0',
+    borderColor: '#F6DC94',
     paddingVertical: 4,
     paddingHorizontal: 9,
     borderRadius: 8,
@@ -1205,7 +1205,7 @@ const styles = StyleSheet.create({
   },
   strongCtaTagText: {
     fontSize: sFont(11),
-    color: '#B45309',
+    color: '#946B0F',
     fontWeight: '800',
   },
 
@@ -1741,17 +1741,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   profileModalLevelPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 100,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   profileModalLevelText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   chatCard: {
     backgroundColor: '#FAF8F5',

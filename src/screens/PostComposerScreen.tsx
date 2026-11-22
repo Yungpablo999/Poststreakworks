@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { LabEntryCard } from '../components/videolab/LabKit';
 import {
   StyleSheet,
   View,
@@ -9,10 +10,10 @@ import {
   Modal,
   Image,
   Dimensions,
-  SafeAreaView,
   StatusBar,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -91,6 +92,8 @@ interface PostComposerScreenProps {
   onBack: () => void;
   onLogout?: () => void;
   onOpenSchedule?: () => void;
+  /** Viral Coach: check the video before posting */
+  onOpenViralCoach?: () => void;
   onOpenJarvisPro?: () => void;
   onNavigateTab?: (tab: TabType) => void;
   userProfile?: UserProfileData;
@@ -137,8 +140,8 @@ const NOTIFICATIONS: NotificationItem[] = [
     time: '2h ago',
     unread: true,
     iconEmoji: '🔥',
-    badgeBg: '#FEF3C7',
-    badgeBorder: '#FDE68A',
+    badgeBg: '#FEF6E0',
+    badgeBorder: '#F6DC94',
   },
 ];
 
@@ -387,6 +390,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   onBack,
   onLogout,
   onOpenSchedule,
+  onOpenViralCoach,
   onOpenJarvisPro,
   onNavigateTab,
   userProfile,
@@ -1438,6 +1442,15 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
                 </Text>
               </Reanimated.View>
             )}
+            {publishMode !== 'draft' && onOpenViralCoach && (
+              <LabEntryCard
+                icon="flame"
+                title="Check it with Viral Coach"
+                body="Viral Coach rates your hook, pace and captions against your own usual."
+                onPress={onOpenViralCoach}
+                style={{ marginBottom: 12 }}
+              />
+            )}
             <AppButton
               title={
                 publishMode === 'draft'
@@ -1938,7 +1951,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4.5,
     paddingHorizontal: 12,
     borderRadius: 100,
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 6,
@@ -2306,17 +2319,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAF8FE',
   },
   formatBestFitPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 2,
     paddingHorizontal: 6,
     borderRadius: 6,
     borderWidth: 0.5,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   formatBestFitPillText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   formatsGrid: {
     flexDirection: 'row',
@@ -2396,16 +2409,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     padding: 10,
     marginBottom: 16,
   },
   formatIncompatibleText: {
     fontSize: 11,
-    color: '#92400E',
+    color: '#7A570C',
     lineHeight: 15,
     flex: 1,
   },
@@ -3090,10 +3103,10 @@ const styles = StyleSheet.create({
   streakBannerCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     padding: 14,
     gap: 10,
     marginBottom: 18,
@@ -3102,13 +3115,13 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     justifyContent: 'center',
     alignItems: 'center',
   },
   streakBannerTitle: {
     fontSize: 12.5,
-    color: '#B45309',
+    color: '#946B0F',
     lineHeight: 17,
     marginBottom: 6,
   },
@@ -3118,7 +3131,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   streakXpPill: {
-    backgroundColor: '#FDE68A',
+    backgroundColor: '#F6DC94',
     paddingVertical: 2.5,
     paddingHorizontal: 8,
     borderRadius: 6,
@@ -3126,13 +3139,13 @@ const styles = StyleSheet.create({
   streakXpText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.4,
   },
   streakMissionFraction: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.4,
   },
 
@@ -3197,18 +3210,18 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   jarvisScorePill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 3,
     paddingHorizontal: 8,
     borderRadius: 100,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     flexShrink: 0,
   },
   jarvisScoreText: {
     fontSize: sFont(10),
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.3,
   },
   jarvisWritingTitle: {
@@ -3271,14 +3284,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1.2,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     borderRadius: 14,
     paddingVertical: 10,
     paddingHorizontal: 14,
     marginBottom: 12,
-    shadowColor: '#B45309',
+    shadowColor: '#946B0F',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.08,
     shadowRadius: 6,
@@ -3290,7 +3303,7 @@ const styles = StyleSheet.create({
   composerToastText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#92400E',
+    color: '#7A570C',
     flex: 1,
   },
 
@@ -3547,17 +3560,17 @@ const styles = StyleSheet.create({
     color: '#582CDB',
   },
   smartSlotRecBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 2,
     paddingHorizontal: 7,
     borderRadius: 6,
     borderWidth: 0.5,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   smartSlotRecBadgeText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   smartSlotRadioCircle: {
     width: 18,
@@ -3707,7 +3720,7 @@ const styles = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
   },
   calSectionHeader: {
     fontSize: 11,
@@ -3906,17 +3919,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   profileModalLevelPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 100,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   profileModalLevelText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   chatCard: {
     backgroundColor: '#FAF8F5',

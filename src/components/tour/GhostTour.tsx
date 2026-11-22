@@ -375,7 +375,7 @@ function TextButton({ label, onPress }: { label: string; onPress: () => void }) 
 }
 
 // Ghost on the card: floats, hops on every new step, confetti for wins
-const CONFETTI = ['#5B3EE8', '#A99BFF', '#F472B6', '#38BDF8', '#34D399', '#FBBF24'];
+const CONFETTI = ['#5B3EE8', '#A99BFF', '#F472B6', '#38BDF8', '#34D399', '#F6D27A'];
 function TourGhost({ emotion, hopKey, burst }: { emotion: keyof typeof MASCOT_IMAGES; hopKey: string; burst: boolean }) {
   const reduce = useReducedMotion();
   const float = useSharedValue(0);

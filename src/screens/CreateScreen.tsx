@@ -8,11 +8,11 @@ import {
   ScrollView,
   Platform,
   Image,
-  SafeAreaView,
   StatusBar,
   Animated,
   Modal,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { getVoiceCloneSummary, getRepurposeAllowance, getScheduleSummary, getDrafts, subscribeToDrafts, draftAgo } from '../data';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
@@ -125,6 +125,9 @@ interface CreateScreenProps {
   tier?: 'free' | 'pro';
   onOpenVoiceStudio?: () => void;
   onOpenHookStudio?: () => void;
+  /** Video Lab (clips, editing, sound, dubbing) and Viral Coach */
+  onOpenVideoLab?: () => void;
+  onOpenViralCoach?: () => void;
   userProfile?: UserProfileData;
   onSaveProfile?: (updated: UserProfileData) => void;
 }
@@ -185,7 +188,7 @@ const NOTIFICATIONS: NotificationItem[] = [
     unread: true,
     iconEmoji: '🔥',
     badgeBg: 'rgba(254, 243, 199, 0.9)',
-    badgeBorder: '#FDE68A',
+    badgeBorder: '#F6DC94',
   },
   {
     id: 'notif_2',
@@ -228,6 +231,8 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
   tier = 'free',
   onOpenVoiceStudio,
   onOpenHookStudio,
+  onOpenVideoLab,
+  onOpenViralCoach,
   userProfile,
   onSaveProfile,
 }) => {
@@ -581,6 +586,28 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
               icon={
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
                   <Path d="M21 2v6h-6M3 12a9 9 0 0115-6.7L21 8M3 22v-6h6M21 12a9 9 0 01-15 6.7L3 16" stroke={ds.purple} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" />
+                </Svg>
+              }
+            />
+            <GlassRow
+              title="Video Lab"
+              subtitle="Clips from long videos, auto-editing, captions, studio sound"
+              onPress={() => onOpenVideoLab?.()}
+              extra={isPro ? <View style={{ marginTop: 8 }}><ProTag /></View> : undefined}
+              icon={
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                  <Rect x="3" y="5" width="13" height="14" rx="3" stroke={ds.purple} strokeWidth={2.1} />
+                  <Path d="M16 10l5-3v10l-5-3" stroke={ds.purple} strokeWidth={2.1} strokeLinejoin="round" />
+                </Svg>
+              }
+            />
+            <GlassRow
+              title="Viral Coach"
+              subtitle="Score your video before you post"
+              onPress={() => onOpenViralCoach?.()}
+              icon={
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                  <Path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 01-10 0c0-2.2 1.2-3.6 2.4-4.6.3 1.6 1 2.6 2 3 0-3.2.2-5.8.6-8.4z" stroke={ds.purple} strokeWidth={2.1} strokeLinejoin="round" />
                 </Svg>
               }
             />
@@ -1934,21 +1961,21 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     borderWidth: 1.5,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     borderStyle: 'dashed',
     paddingVertical: 14,
     paddingHorizontal: 16,
     alignItems: 'center',
     marginBottom: 8,
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.05,
     shadowRadius: 10,
   },
   voiceStudioProPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     paddingVertical: 2.5,
     paddingHorizontal: 9,
     borderRadius: 100,
@@ -1957,7 +1984,7 @@ const styles = StyleSheet.create({
   voiceStudioProPillText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.5,
   },
   voiceStudioTitle: {
@@ -1987,7 +2014,7 @@ const styles = StyleSheet.create({
     height: 30,
     borderRadius: 15,
     backgroundColor: 'rgba(234, 179, 8, 0.16)',
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.1,
     shadowRadius: 16,
@@ -2009,7 +2036,7 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 100,
     overflow: 'hidden',
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.12,
     shadowRadius: 6,

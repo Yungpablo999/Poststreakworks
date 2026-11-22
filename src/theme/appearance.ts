@@ -1,4 +1,5 @@
-import { Platform, StyleSheet } from 'react-native';
+import { Appearance, Platform, StatusBar, StyleSheet } from 'react-native';
+import { DESIGN_MODE } from '../config/designMode';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Circle, Ellipse, G, Line, Path, Polygon, Polyline, Rect, Svg, Text as SvgText } from 'react-native-svg';
 
@@ -16,24 +17,40 @@ import { Circle, Ellipse, G, Line, Path, Polygon, Polyline, Rect, Svg, Text as S
  * deep purple-black page, smoky cards, light text, lighter purple for purple
  * TEXT, brand colours (purple buttons, gold, green, red) kept as they are.
  *
- * TEMPORARY review switch: see ThemeSwitch. When dark mode ships for real,
- * keep this file but drive the mode from the user's setting / system.
+ * The app follows the phone's own light/dark setting. In design mode the
+ * ThemeSwitch can pin one for previewing.
  */
 
 export type Mode = 'light' | 'dark';
 
 const STORAGE_KEY = 'poststreak-theme';
-let mode: Mode = readSaved();
 const listeners = new Set<(m: Mode) => void>();
 
-function readSaved(): Mode {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') return 'light';
+/** The phone's (or browser's) own light/dark setting */
+const systemMode = (): Mode => (Appearance.getColorScheme() === 'dark' ? 'dark' : 'light');
+
+/**
+ * Design mode only: the preview switch can pin light or dark (saved on web).
+ * Real users always follow their phone's setting.
+ */
+function readOverride(): Mode | null {
+  if (!DESIGN_MODE || Platform.OS !== 'web' || typeof window === 'undefined') return null;
   try {
-    return window.localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+    const v = window.localStorage.getItem(STORAGE_KEY);
+    return v === 'dark' || v === 'light' ? v : null;
   } catch {
-    return 'light';
+    return null;
   }
 }
+
+let override: Mode | null = readOverride();
+let mode: Mode = override ?? systemMode();
+
+// Follow the phone when it switches between light and dark (e.g. at sunset)
+Appearance.addChangeListener(({ colorScheme }) => {
+  if (override) return;
+  setModeInternal(colorScheme === 'dark' ? 'dark' : 'light');
+});
 
 export const getMode = () => mode;
 
@@ -41,16 +58,22 @@ export const getMode = () => mode;
 export const kept: Record<string, any> = {};
 export const isDark = () => mode === 'dark';
 
-export function setMode(next: Mode) {
+function setModeInternal(next: Mode) {
   if (next === mode) return;
   mode = next;
+  applyWebPage();
+  listeners.forEach((l) => l(next));
+}
+
+/** Design preview switch: pin light or dark (real users follow the phone) */
+export function setMode(next: Mode) {
+  override = next;
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
     } catch {}
-    applyWebPage();
   }
-  listeners.forEach((l) => l(next));
+  setModeInternal(next);
 }
 
 export function subscribeMode(l: (m: Mode) => void) {
@@ -121,6 +144,9 @@ const CARD_DARK = { r: 26, g: 22, b: 38 };   // #1A1626, cards
 const SURFACE_DARK = '#13101C';              // tinted fills inside cards
 const INK_LIGHT = '#F5F3FA';
 
+/** PostStreak's Pro gold family (warm yellow hues with real colour) */
+const isGold = (h: number, s: number) => h >= 34 && h <= 52 && s >= 0.45;
+
 /** How coloured it really is (0–255). HSL saturation overstates it for near-whites. */
 const chroma = (c: RGBA) => Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
 
@@ -137,8 +163,10 @@ function darkSurface(c: RGBA): string {
     if (c.a < 1) return out({ ...CARD_DARK, a: c.a });
     return l > 0.955 ? PAGE_DARK : SURFACE_DARK; // the cream page, then grey fills
   }
+  // Gold cream (Pro badges, Pro cards) → deep warm gold, not muddy brown
+  if (l > 0.82 && isGold(h, s)) return fromHsl(42, 0.62, 0.15, c.a);
   if (l > 0.82) {
-    // Pastel tints (lavender, gold cream, mint) → deep tints of the same hue
+    // Pastel tints (lavender, mint) → deep tints of the same hue
     return fromHsl(h, Math.min(s, 0.5) * 0.9, 0.15 + (1 - l) * 0.3, c.a);
   }
   return out(c);
@@ -149,7 +177,9 @@ function darkText(c: RGBA): string {
   const { h, s, l } = toHsl(c);
   if (l > 0.8) return out(c);                         // already light (white on purple etc.)
   if (s < 0.3) return fromHsl(h, Math.min(s, 0.18), 0.97 - l * 0.62, c.a); // ink & greys
-  return fromHsl(h, Math.min(s, 0.9), Math.max(l, 0.74), c.a);              // purple, gold, green text
+  // Gold text → warm bright gold on dark (rich, not lemon-pale)
+  if (isGold(h, s)) return fromHsl(43, Math.min(Math.max(s, 0.75), 0.86), 0.72, c.a);
+  return fromHsl(h, Math.min(s, 0.9), Math.max(l, 0.74), c.a);              // purple, green text
 }
 
 /** Borders: light hairlines → faint white; pastel edges → deep tint */
@@ -157,6 +187,7 @@ function darkBorder(c: RGBA): string {
   const { h, s, l } = toHsl(c);
   if (l > 0.85 && chroma(c) < 20) return out({ r: 255, g: 255, b: 255, a: c.a < 1 ? Math.min(0.12, c.a * 0.15) : 0.09 });
   if (c.a < 0.4 && l < 0.2) return out({ r: 255, g: 255, b: 255, a: Math.min(0.14, c.a * 1.4) });
+  if (l > 0.75 && isGold(h, s)) return fromHsl(42, 0.62, 0.3, c.a);      // gold edges stay gold
   if (l > 0.75) return fromHsl(h, Math.min(s, 0.6) * 0.6, 0.26, c.a);
   return out(c);
 }
@@ -243,6 +274,8 @@ function darkProps(type: any, props: any): any {
   // Icons (lucide's color prop), spinners, text inputs
   if (typeof props.color === 'string') set('color', darkColor('color', props.color));
   if (typeof props.placeholderTextColor === 'string') set('placeholderTextColor', darkColor('color', props.placeholderTextColor));
+  // Status bar: screens written for light mode ask for dark text; flip it on dark
+  if (type === StatusBar && props.barStyle === 'dark-content') set('barStyle', 'light-content');
   // Gradients are almost always backgrounds
   if (type === LinearGradient && Array.isArray(props.colors) && props.colors.every((c: any) => typeof c === 'string')) {
     set('colors', props.colors.map((c: string) => darkColor('backgroundColor', c)));

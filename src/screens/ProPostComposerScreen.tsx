@@ -9,9 +9,9 @@ import {
   Modal,
   Image,
   Dimensions,
-  SafeAreaView,
   StatusBar,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { BrandLogo } from '../components/BrandLogo';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -380,7 +380,7 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
               hitSlop={8}
             >
               <LinearGradient
-                colors={['#F59E0B', '#F59E0B', '#F59E0B']}
+                colors={['#F2C14E', '#F2C14E', '#F2C14E']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.proHeaderBadge}
@@ -444,7 +444,7 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
                 <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
                   <Path
                     d="M20 21V19C20 17.9 19.5 16.9 18.7 16.2C17.9 15.5 16.9 15 15.8 15H8.2C7.1 15 6.1 15.5 5.3 16.2C4.5 16.9 4 17.9 4 19V21"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -453,7 +453,7 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
                     cx="12"
                     cy="7"
                     r="4"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                   />
                 </Svg>
@@ -820,7 +820,7 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
               onPress={handlePublishNow}
             >
               <LinearGradient
-                colors={['#FDE68A', '#F59E0B', '#D97706']}
+                colors={['#F6DC94', '#F2C14E', '#D9A532']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.publishGoldBtnGradient}
@@ -1052,14 +1052,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     justifyContent: 'center',
     alignItems: 'center',
   },
   proHeaderBadgeText: {
     fontSize: 10,
     fontWeight: '900',
-    color: '#78350F',
+    color: '#5E430A',
     letterSpacing: 0.4,
   },
   headerRightGroup: {
@@ -1098,7 +1098,7 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 20,
     borderWidth: 2,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
@@ -1123,7 +1123,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   createPostTagBox: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 9,
     paddingVertical: 3.5,
     borderRadius: 6,
@@ -1131,7 +1131,7 @@ const styles = StyleSheet.create({
   createPostTagText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
     letterSpacing: 0.3,
   },
   draftPill: {
@@ -1470,7 +1470,7 @@ const styles = StyleSheet.create({
   publishGoldBtn: {
     borderRadius: 14,
     overflow: 'hidden',
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 8,

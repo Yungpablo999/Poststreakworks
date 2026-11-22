@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   trackActive: {
-    backgroundColor: '#F59E0B', // Radiant 24K Gold (Clean iOS Apple style)
+    backgroundColor: '#F2C14E', // Radiant 24K Gold (Clean iOS Apple style)
   },
   trackInactive: {
     backgroundColor: '#E2E8F0', // Minimal Slate
