@@ -1,17 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { Text } from '../ui/AppText';
 import { AppButton } from '../ui/AppButton';
 import { GlassCard } from '../glass/GlassCard';
-import { IconBubble, LabIcon, LabPage, VideoFrame, enter, pointer, tick, useCheckout, type LabIconName, type LabScreenProps } from './LabKit';
+import { IconBubble, LabHero, LabIcon, LabPage, VideoFrame, enter, pointer, tick, useCheckout, type LabIconName, type LabScreenProps } from './LabKit';
 import { LabPreviewSheet, type PreviewTool } from './LabPreview';
 import { ds } from '../../theme/colors';
 
 // Video Lab on the Free plan: locked, but it should feel like a place you
-// want to get into, not a price list. A dark showreel up top, a slim list of
+// want to get into, not a price list. A calm header and a light showreel, a slim list of
 // what's inside, and one way in ("Take a peek").
 
 const TOOLS: { id: PreviewTool; icon: LabIconName; title: string; line: string }[] = [
@@ -28,14 +27,14 @@ function Glow() {
   useEffect(() => {
     if (!reduce) t.value = withRepeat(withTiming(1, { duration: 3200, easing: Easing.inOut(Easing.sin) }), -1, true);
   }, [reduce, t]);
-  const style = useAnimatedStyle(() => ({ opacity: 0.55 + 0.45 * t.value }));
+  const style = useAnimatedStyle(() => ({ opacity: 0.7 + 0.3 * t.value }));
   return (
     <Animated.View pointerEvents="none" style={[styles.glow, style]}>
       <Svg width={420} height={420}>
         <Defs>
           <RadialGradient id="vlGlow" cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor="#F2C14E" stopOpacity={0.35} />
-            <Stop offset="55%" stopColor="#7C5CFF" stopOpacity={0.18} />
+            <Stop offset="0%" stopColor="#7C5CFF" stopOpacity={0.16} />
+            <Stop offset="60%" stopColor="#7C5CFF" stopOpacity={0.06} />
             <Stop offset="100%" stopColor="#7C5CFF" stopOpacity={0} />
           </RadialGradient>
         </Defs>
@@ -98,35 +97,24 @@ export function LockedLab(props: LabScreenProps) {
         </>
       }
     >
-      {/* Showreel */}
-      <Animated.View entering={enter(0)}>
-        <View style={styles.reel} data-keep-colors>
-          <LinearGradient data-keep-colors colors={['#1B1530', '#120E20']} style={StyleSheet.absoluteFill} />
-          <Glow />
-          <Fan />
-          <View style={styles.reelText}>
-            <View style={styles.reelTop}>
-              <Text style={styles.kicker} data-keep-colors>
-                VIDEO LAB
-              </Text>
-              <View style={styles.lockPill} data-keep-colors>
-                <LabIcon name="lock" size={11} color="#F5D08A" />
-                <Text style={styles.lockPillText} data-keep-colors>
-                  Creator & up
-                </Text>
-              </View>
-            </View>
-            <Text style={styles.reelTitle} data-keep-colors>
-              {isNew ? 'Your videos, but better' : 'Make that Q&A into 6 clips'}
-            </Text>
-            <Text style={styles.reelBody} data-keep-colors>
-              Clips, edits, captions and studio sound. Done for you.
-            </Text>
+      <LabHero
+        kicker="Video Lab"
+        tag="Creator & up"
+        title={isNew ? 'Your videos, but better' : 'Make that Q&A into 6 clips'}
+        body="Clips, edits, captions and studio sound. Done for you."
+      />
+
+      {/* Showreel: three clips fanned out on a light card */}
+      <Animated.View entering={enter(1)} style={{ marginTop: 14 }}>
+        <GlassCard strong radius={28} padding={0}>
+          <View style={styles.reel}>
+            <Glow />
+            <Fan />
           </View>
-        </View>
+        </GlassCard>
       </Animated.View>
 
-      <Animated.View entering={enter(1)} style={{ marginTop: 14 }}>
+      <Animated.View entering={enter(2)} style={{ marginTop: 14 }}>
         <AppButton title="Take a peek" onPress={() => peek('clip-maker')} />
       </Animated.View>
 
@@ -174,19 +162,12 @@ export function LockedLab(props: LabScreenProps) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  reel: { height: 340, borderRadius: 28, overflow: 'hidden', backgroundColor: '#151024' },
-  glow: { position: 'absolute', top: -120, alignSelf: 'center' },
-  fan: { position: 'absolute', top: 26, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
-  card: { borderRadius: 20, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } },
-  cardSide: { width: 92, opacity: 0.8 },
+  reel: { height: 230, borderRadius: 28, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  glow: { position: 'absolute', top: -95, alignSelf: 'center' },
+  fan: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
+  card: { borderRadius: 20, shadowColor: '#2B1E6B', shadowOpacity: 0.16, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
+  cardSide: { width: 92, opacity: 0.9 },
   cardMid: { width: 108, zIndex: 2 },
-  reelText: { position: 'absolute', left: 20, right: 20, bottom: 20 },
-  reelTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  kicker: { fontSize: 11.5, fontWeight: '800', letterSpacing: 1.4, color: '#F5D08A' },
-  lockPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, height: 24, borderRadius: 999, backgroundColor: 'rgba(245, 208, 138, 0.12)', borderWidth: 1, borderColor: 'rgba(245, 208, 138, 0.3)' },
-  lockPillText: { fontSize: 11, fontWeight: '800', color: '#F5D08A' },
-  reelTitle: { fontSize: 26, lineHeight: 30, fontWeight: '800', letterSpacing: -0.7, color: '#FFFFFF', marginTop: 8 },
-  reelBody: { fontSize: 14, lineHeight: 20, color: 'rgba(255, 255, 255, 0.72)', marginTop: 4 },
   section: { fontSize: 12, fontWeight: '800', letterSpacing: 1, color: ds.text3, textTransform: 'uppercase', marginBottom: 10, marginLeft: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 12 },
   rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(23, 20, 32, 0.08)' },

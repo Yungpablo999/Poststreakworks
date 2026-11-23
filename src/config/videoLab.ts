@@ -38,7 +38,7 @@ export function usage(tier: 'free' | 'pro', persona: Persona) {
     : { clipUsed: 52, editUsed: 23, dubUsed: 2, scansUsed: 41, testsUsed: 6, plan };
 }
 
-// ─── Add-on packs (every plan) ──────────────────────────────────────────────
+// ─── Add-on packs (paid plans only, decided 23 Nov 2026) ────────────────────
 export type PackId = 'deep-clips' | 'dubbing' | 'avatar';
 export interface Pack {
   id: PackId;

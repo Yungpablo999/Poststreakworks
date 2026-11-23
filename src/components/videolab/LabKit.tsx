@@ -220,6 +220,7 @@ export function LabHero({
   title,
   body,
   pro,
+  tag,
   children,
 }: {
   kicker?: string;
@@ -228,6 +229,8 @@ export function LabHero({
   /** Kept for older calls; the header has no mascot */
   emotion?: Emotion;
   pro?: boolean;
+  /** Gold small caps beside the kicker, e.g. "Creator & up" (overrides "Pro") */
+  tag?: string;
   children?: React.ReactNode;
 }) {
   return (
@@ -235,7 +238,7 @@ export function LabHero({
       {kicker ? (
         <View style={styles.heroTop}>
           <Text style={styles.kicker}>{kicker}</Text>
-          {pro && <ProChip label="Pro" />}
+          {(pro || tag) && <ProChip label={tag ?? 'Pro'} />}
         </View>
       ) : null}
       <Text style={styles.heroTitle}>{title}</Text>

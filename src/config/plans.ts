@@ -71,7 +71,7 @@ export const FREE_SUMMARY = '3 apps of your choice, 1 post a day and 5 AI credit
 /** First 1,000 people on the waitlist keep Creator at this price */
 export const FOUNDING_PRICE = 6.99;
 
-export const PACKS_NOTE = 'Add-on packs any time: dubbing, AI avatars, Deep Clips and AI video clips.';
+export const PACKS_NOTE = 'On any paid plan, add packs when you need more: dubbing, AI avatars, Deep Clips and AI video clips.';
 
 /** 9.99 → "$9.99", 799 → "$799" */
 export const usd = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;

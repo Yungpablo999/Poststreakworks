@@ -13,7 +13,7 @@ import { react } from '../mascot/mascot';
 import { ds, goldTokens } from '../theme/colors';
 
 // Dub & Avatar: your video in other languages (with lip-sync), and an AI
-// avatar of you for days you can't film. Add-on packs on every plan;
+// avatar of you for days you can't film. Add-on packs on paid plans only (Free sees the locked preview);
 // Autopilot includes 5 dubbing minutes, Studio 20 dubbing + 5 avatar.
 
 const HELLO: Record<string, string> = {
