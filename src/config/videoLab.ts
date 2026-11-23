@@ -39,7 +39,7 @@ export function usage(tier: 'free' | 'pro', persona: Persona) {
 }
 
 // ─── Add-on packs (every plan) ──────────────────────────────────────────────
-export type PackId = 'pro-clips' | 'dubbing' | 'avatar';
+export type PackId = 'deep-clips' | 'dubbing' | 'avatar';
 export interface Pack {
   id: PackId;
   name: string;
@@ -51,10 +51,10 @@ export interface Pack {
 
 // Prices are placeholders for the design, to be set before launch.
 export const PACKS: Record<PackId, Pack> = {
-  'pro-clips': {
-    id: 'pro-clips',
-    name: 'Pro Clips',
-    line: 'Sharper picks for long podcasts and streams',
+  'deep-clips': {
+    id: 'deep-clips',
+    name: 'Deep Clips',
+    line: 'Extra clipping minutes with deeper picks',
     blurb: 'A second clip engine for long podcasts and streams. Extra-sharp picks, auto-framing on faces.',
     sizes: [
       { label: '60 min', price: '$6' },

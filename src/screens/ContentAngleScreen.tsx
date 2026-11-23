@@ -28,6 +28,7 @@ import { ChipRow, TopPickCard, IdeaRow, IdeaRowSkeleton, QuotaCard, SavedRow, To
 import { ComposerToast } from '../components/composer/ComposerBlocks';
 import { getIdeaFeed, getTopicIdeas, IDEA_GOALS, NICHE_LABELS, normalizeNiches, type IdeaGoal } from '../data';
 import { ds } from '../theme/colors';
+import { useStripPad } from '../components/glass/dialog';
 
 interface ContentAngleScreenProps {
   onBack: () => void;
@@ -192,6 +193,8 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
   onSaveProfile,
   tier = 'free',
   onSwitchToFree,}) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   const isDark = false;
   const [activeTab, setActiveTab] = useState<TabType>('create');
 
@@ -531,7 +534,7 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
   const displayedSavedIdeas = showAllSavedIdeas ? savedIdeasList : savedIdeasList.slice(0, 2);
 
   return (
-    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <View style={[styles.container, isDark && { backgroundColor: '#0C0A12' }]}>
         <GlassBackdrop />
@@ -695,7 +698,7 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowNotificationModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View>
@@ -756,7 +759,7 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowIdeaMenuModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.ideaMenuCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.ideaMenuHeaderRow}>
                 <View style={{ flex: 1, paddingRight: 10 }}>

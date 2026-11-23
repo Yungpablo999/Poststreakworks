@@ -1,6 +1,6 @@
 import { react } from '../../mascot/mascot';
 import React, { useEffect, useMemo, useState } from 'react';
-import { dialogStyles, useDialogMode } from '../glass/dialog';
+import { dialogStyles, useDialogMode, useSheetSides } from '../glass/dialog';
 import { Modal, View, Pressable, ScrollView, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInUp, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -133,6 +133,7 @@ export function ScheduleSheet({ visible, onClose, onConfirm, mode = 'schedule' }
   }, [visible]);
   const scrim = useAnimatedStyle(() => ({ opacity: progress.value }));
   const dialog = useDialogMode();
+  const sides = useSheetSides(dialog);
   const sheet = useAnimatedStyle(() =>
     dialog
       ? { opacity: progress.value, transform: [{ translateY: (1 - progress.value) * 24 }, { scale: 0.97 + progress.value * 0.03 }] }
@@ -154,7 +155,7 @@ export function ScheduleSheet({ visible, onClose, onConfirm, mode = 'schedule' }
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
         </Animated.View>
 
-        <Animated.View style={[styles.sheet, dialog && dialogStyles.sheet, { maxHeight: screenH * 0.9, paddingBottom: insets.bottom + 16 }, sheet]}>
+        <Animated.View style={[styles.sheet, dialog && dialogStyles.sheet, { maxHeight: screenH * 0.9, paddingBottom: insets.bottom + 16 }, sides, sheet]}>
           <BlurView intensity={50} tint="light" style={[StyleSheet.absoluteFill, styles.sheetBlur, dialog && dialogStyles.round]} />
           <View style={[StyleSheet.absoluteFill, styles.sheetFill]} />
           <View style={[styles.handle, dialog && dialogStyles.hidden]} />

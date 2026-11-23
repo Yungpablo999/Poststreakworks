@@ -56,7 +56,8 @@ import { ViralCoachScreen } from './src/screens/ViralCoachScreen';
 import type { LabScreen, LabScreenProps } from './src/components/videolab/LabKit';
 import { ScreenTransitionContainer, ScreenTransitionType } from './src/components/ScreenTransitionContainer';
 import { EdgeSwipeBackWrapper } from './src/components/EdgeSwipeBackWrapper';
-import { TabType } from './src/components/FloatingTabBar';
+import { FloatingTabRail, RAIL_WIDTH, TabType, type FloatingTabBarProps } from './src/components/FloatingTabBar';
+import { TabRailHostContext, UnderlayContext, type TabRailHost } from './src/components/TabRailHost';
 import { UserProfileData, UserProfileModal } from './src/components/UserProfileModal';
 import { setNotificationHandler, type NoteTarget } from './src/components/notifications/NotificationsSheet';
 import { AppSidebar, type SidebarId } from './src/components/web/AppSidebar';
@@ -73,7 +74,7 @@ import { setTourNavigator, startTour } from './src/tour/tour';
 import { closeJarvis, setGhostHands, setJarvisContext, type GhostPlace } from './src/jarvis/chat';
 import { IS_WEB_APP, useBreakpoint, useWebSidebar } from './src/hooks/useBreakpoint';
 import { MobileWebBar } from './src/components/web/MobileWebBar';
-import { GlassBackdrop } from './src/components/glass/GlassBackdrop';
+import { BleedContext, GlassBackdrop } from './src/components/glass/GlassBackdrop';
 import { UserPersona } from './src/components/HeaderDualModePills';
 import { isDark, kept } from './src/theme/appearance';
 
@@ -531,6 +532,24 @@ export default function App() {
   // Desktop web app: a top bar on every signed-in page, and the Today panel
   // on the right of the main pages when the window is wide enough
   const { width: windowW } = useWindowDimensions();
+  // The side tab bar for big screens: the page on show hands it up here
+  const railRef = React.useRef<{ owner: object; props: FloatingTabBarProps } | null>(null);
+  const [railTab, setRailTab] = useState<TabType | null>(null);
+  const railHost = React.useMemo<TabRailHost>(
+    () => ({
+      show: (owner, props) => {
+        if (props) {
+          railRef.current = { owner, props };
+          setRailTab(props.activeTab);
+        } else if (railRef.current?.owner === owner) {
+          railRef.current = null;
+          setRailTab(null);
+        }
+      },
+    }),
+    [],
+  );
+
   const MAIN_PAGES: Screen[] = ['dashboard', 'create', 'quests', 'growth', 'schedule', 'repurpose', 'hook-studio', 'voice-studio', 'video-lab', 'viral-coach'];
   // Every signed-in page except the studios (they have their own panel) gets the Today panel
   const RAIL_PAGES: Screen[] = [
@@ -1287,8 +1306,16 @@ export default function App() {
     </>
   );
 
+  // Big screens (tablet, the open iPhone Duo) show the page as a centred
+  // column. The swipe area still spans the full width so swipe back works from
+  // the real screen edge, and the page's glow and tab bar know the side space.
+  const pageColumn = inApp && breakpoint === 'tablet' && !showSidebar;
+  const sideGap = pageColumn ? Math.max(0, (windowW - 720) / 2) : 0;
+  // Plain object (not a hook): this runs after the app's early returns
+  const columnBleed = { top: 0, bottom: 0, left: sideGap, right: sideGap, gap: sideGap };
   return (
     <GestureHandlerRootView style={styles.fill}>
+    <TabRailHostContext.Provider value={railHost}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <View style={styles.container} onStartShouldSetResponderCapture={() => { if (Platform.OS !== 'web') mascotActivity(); return false; }}>
         <StatusBar style={isDark() ? 'light' : 'dark'} />
@@ -1330,13 +1357,17 @@ export default function App() {
               />
             )}
             <View style={showSidebar ? styles.desktopRow : styles.fill}>
-            <View style={inApp && breakpoint === 'tablet' && !showSidebar ? [styles.column, { maxWidth: 720 }] : styles.fill}>
         <EdgeSwipeBackWrapper
           enabled={Boolean(getBackScreen(currentScreen))}
           screenKey={currentScreen}
+          contentStyle={pageColumn ? [styles.column, { maxWidth: 720 }] : styles.fill}
           renderUnderlay={() => {
             const backTarget = getBackScreen(currentScreen);
-            return backTarget ? renderScreen(backTarget) : null;
+            return backTarget ? (
+              <UnderlayContext.Provider value>
+                <BleedContext.Provider value={columnBleed}>{renderScreen(backTarget)}</BleedContext.Provider>
+              </UnderlayContext.Provider>
+            ) : null;
           }}
           onSwipeBack={(bySwipe) => {
             const backTarget = getBackScreen(currentScreen);
@@ -1352,10 +1383,9 @@ export default function App() {
             transitionType={getTransitionType(currentScreen)}
             direction={swipedBack.current ? 'swipe' : goingBack ? 'back' : 'forward'}
           >
-          {renderScreen(currentScreen)}
+          <BleedContext.Provider value={columnBleed}>{renderScreen(currentScreen)}</BleedContext.Provider>
           </ScreenTransitionContainer>
         </EdgeSwipeBackWrapper>
-            </View>
             {studioRail && <StudioRail kind={studioRail} persona={desktopPersona} tier={desktopTier} />}
             {showRail && (
               <TodayRail
@@ -1368,6 +1398,14 @@ export default function App() {
             </View>
           </View>
         </View>
+
+        {railTab && pageColumn && sideGap >= RAIL_WIDTH + 24 && (
+          <FloatingTabRail
+            activeTab={railTab}
+            onTabPress={(t) => railRef.current?.props.onTabPress(t)}
+            left={(sideGap - RAIL_WIDTH) / 2}
+          />
+        )}
 
         <UserProfileModal
           visible={showAccountsFromNote}
@@ -1399,6 +1437,7 @@ export default function App() {
         {/* Global Animated Ghost Page Transition Loader */}
       </View>
     </SafeAreaProvider>
+    </TabRailHostContext.Provider>
     </GestureHandlerRootView>
   );
 }

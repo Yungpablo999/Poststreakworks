@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { dialogStyles, useDialogMode } from '../glass/dialog';
+import { dialogStyles, useDialogMode, useSheetSides } from '../glass/dialog';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -110,6 +110,7 @@ function Sheet({ visible, onClose, title, subtitle, children, footer }: { visibl
   }, [visible]);
   const scrim = useAnimatedStyle(() => ({ opacity: progress.value }));
   const dialog = useDialogMode();
+  const sides = useSheetSides(dialog);
   const sheet = useAnimatedStyle(() =>
     dialog
       ? { opacity: progress.value, transform: [{ translateY: (1 - progress.value) * 24 }, { scale: 0.97 + progress.value * 0.03 }] }
@@ -122,7 +123,7 @@ function Sheet({ visible, onClose, title, subtitle, children, footer }: { visibl
         <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrim]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
         </Animated.View>
-        <Animated.View style={[styles.sheet, dialog && dialogStyles.sheet, { maxHeight: screenH * 0.9, paddingBottom: insets.bottom + 16 }, sheet]}>
+        <Animated.View style={[styles.sheet, dialog && dialogStyles.sheet, { maxHeight: screenH * 0.9, paddingBottom: insets.bottom + 16 }, sides, sheet]}>
           <BlurView intensity={50} tint="light" style={[StyleSheet.absoluteFill, styles.sheetBlur, dialog && dialogStyles.round]} />
           <View style={[StyleSheet.absoluteFill, styles.sheetFill]} />
           <View style={[styles.handle, dialog && dialogStyles.hidden]} />

@@ -5,7 +5,7 @@ import { Text } from '../components/ui/AppText';
 import { AppButton } from '../components/ui/AppButton';
 import { GlassCard } from '../components/glass/GlassCard';
 import {
-  AllowanceRow, Chip, IconBubble, LabHero, LabIcon, LabPage, PackCard, SectionTitle, UpgradeCard, VideoFrame,
+  AllowanceRow, Chip, IconBubble, LabHero, LabIcon, LabPage, SectionTitle, UpgradeCard, VideoFrame,
   WorkingCard, enter, labStyles, pointer, tick, useCheckout, useFakeJob, yay, type LabScreenProps,
 } from '../components/videolab/LabKit';
 import { SAMPLE_CLIPS, SAMPLE_UPLOAD, usage, type SampleClip } from '../config/videoLab';
@@ -13,7 +13,7 @@ import { react } from '../mascot/mascot';
 import { ds } from '../theme/colors';
 
 // Clip Maker (auto-clipping): upload a long video, get short clips, each with
-// the reason that moment was picked. Pro Clips is an optional add-on pack.
+// the reason that moment was picked. Extra minutes (Deep Clips) live in Video Lab.
 
 const STEPS = ['Listening to every word', 'Finding the big moments', 'Framing your face for vertical', 'Writing why each one works'];
 
@@ -54,7 +54,7 @@ export function ClipMakerScreen(props: LabScreenProps) {
   const isNew = persona === 'new';
   const u = usage(tier, persona);
   const job = useFakeJob(STEPS.length);
-  const { buyPack, upgrade, modals } = useCheckout(props.onSwitchToPro);
+  const { upgrade, modals } = useCheckout(props.onSwitchToPro);
   const [filter, setFilter] = useState<'all' | 'strong'>('all');
   // Returning Pro creators land on their latest results
   const showResults = isPro && (job.done || (!isNew && job.step < 0));
@@ -168,12 +168,6 @@ export function ClipMakerScreen(props: LabScreenProps) {
           </View>
         </Animated.View>
       )}
-
-      {/* Pro Clips add-on */}
-      <Animated.View entering={enter(4)}>
-        <SectionTitle title="Need sharper picks?" />
-        <PackCard id="pro-clips" onBuy={buyPack} />
-      </Animated.View>
     </LabPage>
   );
 }

@@ -36,6 +36,7 @@ import { BrandToast } from '../components/BrandToast';
 import { sFont, sPadding, moderateScale, isNarrowScreen } from '../utils/responsive';
 import { HeaderDualModePills, UserPersona } from '../components/HeaderDualModePills';
 import { NotificationsSheet, useUnreadNotifications } from '../components/notifications/NotificationsSheet';
+import { useStripPad } from '../components/glass/dialog';
 
 interface DashboardScreenProps {
   onLogout?: () => void;
@@ -564,6 +565,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   onOpenVoiceStudio,
   onOpenHookStudio,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   // Lets Ghost's tour scroll this page
   const tourScroll = useTourScroll();
   const isDark = false;
@@ -945,7 +948,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const getTabColor = (tab: TabType) => (activeTab === tab ? '#582CDB' : '#1A1626');
 
   return (
-    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <View style={[styles.container, isDark && { backgroundColor: '#0C0A12' }]}>
         {!isDark && <GlassBackdrop />}
@@ -1081,7 +1084,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowNotificationModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View
               style={[
                 styles.notifModalCard,
@@ -1302,7 +1305,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowBrandQuestBriefModal(false)}
         >
-          <View style={styles.calendarModalOverlay}>
+          <View style={[styles.calendarModalOverlay, stripPad]}>
             <Animated.View
               style={[
                 styles.brandBriefModalCard,
@@ -1490,7 +1493,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowCalendarModal(false)}
         >
-          <View style={styles.calendarModalOverlay}>
+          <View style={[styles.calendarModalOverlay, stripPad]}>
             <Animated.View
               style={[
                 styles.calendarModalCard,
@@ -1790,7 +1793,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowMissionModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View
               style={[
                 styles.modalCard,
@@ -1838,7 +1841,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowProModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View
               style={[
                 styles.modalCard,

@@ -21,6 +21,7 @@ import { UserProfileModal, UserProfileData } from '../components/UserProfileModa
 import { AnimatedCompletionModal } from '../components/AnimatedCompletionModal';
 import { FreeAppHeader } from '../components/FreeAppHeader';
 import { sFont, sPadding, isNarrowScreen } from '../utils/responsive';
+import { useStripPad } from '../components/glass/dialog';
 
 interface IdeaDetailScreenProps {
   ideaTitle?: string;
@@ -92,6 +93,8 @@ export const IdeaDetailScreen: React.FC<IdeaDetailScreenProps> = ({
 
   userProfile,
   onSaveProfile,}) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   const isDark = false;
   const [activeTab, setActiveTab] = useState<TabType>('create');
   const [selectedHookIndex, setSelectedHookIndex] = useState(0);
@@ -257,7 +260,7 @@ export const IdeaDetailScreen: React.FC<IdeaDetailScreenProps> = ({
   const unreadNotifCount = notificationsList.filter((n) => n.unread).length;
 
   return (
-    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <View style={[styles.container, isDark && { backgroundColor: '#0C0A12' }]}>
         {/* 1. TOP AIRY HEADER BAR */}
@@ -717,7 +720,7 @@ export const IdeaDetailScreen: React.FC<IdeaDetailScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowScriptModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View>
@@ -776,7 +779,7 @@ export const IdeaDetailScreen: React.FC<IdeaDetailScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowScheduleModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View>
@@ -832,7 +835,7 @@ export const IdeaDetailScreen: React.FC<IdeaDetailScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowNotificationModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View>

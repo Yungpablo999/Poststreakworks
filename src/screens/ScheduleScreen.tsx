@@ -32,6 +32,7 @@ import { TodayCard, WeekStrip, PostRow, EmptyDay, PlatformMixCard, BestTimeCard,
 import { getWeekSchedule } from '../data';
 import type { UserPersona } from '../components/HeaderDualModePills';
 import { ds } from '../theme/colors';
+import { useStripPad } from '../components/glass/dialog';
 
 interface ScheduleScreenProps {
   onBack?: () => void;
@@ -220,6 +221,8 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
   onSwitchToPro,
   onSwitchToFree,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   // Lets Ghost's tour scroll this page
   const tourScroll = useTourScroll();
   const isDark = false;
@@ -377,7 +380,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <View style={[styles.container, isDark && { backgroundColor: '#0C0A12' }]}>
         <GlassBackdrop />
@@ -522,7 +525,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowScheduleModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View>
@@ -715,7 +718,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowFinishDraftModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View>
@@ -769,7 +772,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowViewPostModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, marginRight: 8 }}>
@@ -832,7 +835,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowCalendarModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.fullCalendarModalCard, { transform: [{ scale: modalPopScale }] }]}>
               {/* Header Row */}
               <View style={styles.modalHeaderRow}>
@@ -1020,7 +1023,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowNotificationModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View>

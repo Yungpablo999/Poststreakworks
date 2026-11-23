@@ -42,6 +42,7 @@ import { PressableCard } from '../components/ui/PressableCard';
 import { AudienceEmptyHero, ComingUpCard, JarvisStrategyCard, FirstReportCard } from '../components/growth/GrowthBlocks';
 import { ds } from '../theme/colors';
 import { LabEntryCard } from '../components/videolab/LabKit';
+import { useStripPad } from '../components/glass/dialog';
 
 
 // AUTHENTIC BRAND SVG ICONS
@@ -255,6 +256,8 @@ export const GrowthScreen: React.FC<GrowthScreenProps> = ({
   userProfile,
   onSaveProfile,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   // Lets Ghost's tour scroll this page
   const tourScroll = useTourScroll();
   const isDark = false;
@@ -451,7 +454,7 @@ export const GrowthScreen: React.FC<GrowthScreenProps> = ({
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <View style={[styles.container, isDark && { backgroundColor: '#0C0A12' }]}>
         <GlassBackdrop />
@@ -642,7 +645,7 @@ export const GrowthScreen: React.FC<GrowthScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowPostAnalysisModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View>
@@ -681,7 +684,7 @@ export const GrowthScreen: React.FC<GrowthScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowAudienceModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View>
@@ -777,7 +780,7 @@ export const GrowthScreen: React.FC<GrowthScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowNotificationModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View>

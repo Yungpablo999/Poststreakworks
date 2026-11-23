@@ -32,6 +32,7 @@ import { CalendarSheet } from '../components/home/CalendarSheet';
 import { ProUpsellCard } from '../components/home/ProUpsellCard';
 import { TodayQuestCard, QuestRow, LevelCard, ChallengeCard, JarvisTip } from '../components/quests/QuestBlocks';
 import { ds } from '../theme/colors';
+import { useStripPad } from '../components/glass/dialog';
 
 interface QuestsScreenProps {
   onBackToDashboard?: () => void;
@@ -71,6 +72,8 @@ export const QuestsScreen: React.FC<QuestsScreenProps> = ({
   userProfile,
   onSaveProfile,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   // Lets Ghost's tour scroll this page
   const tourScroll = useTourScroll();
   const isNewUser = (userPersona || userProfile?.userPersona) === 'new';
@@ -172,7 +175,7 @@ export const QuestsScreen: React.FC<QuestsScreenProps> = ({
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <View style={[styles.container, isDark && { backgroundColor: '#0C0A12' }]}>
         <GlassBackdrop />
@@ -363,7 +366,7 @@ export const QuestsScreen: React.FC<QuestsScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowNotificationModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View>

@@ -15,6 +15,7 @@ import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
+import { useStripPad } from '../components/glass/dialog';
 
 interface ResetPasswordScreenProps {
   onBack: () => void;
@@ -27,6 +28,8 @@ export const ResetPasswordScreen: React.FC<ResetPasswordScreenProps> = ({
   onBack,
   onSuccess,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   const [step, setStep] = useState<ResetStep>('email');
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
@@ -686,7 +689,7 @@ export const ResetPasswordScreen: React.FC<ResetPasswordScreenProps> = ({
           animationType="fade"
           onRequestClose={handleCloseJarvisModal}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View
               style={[
                 styles.modalCard,

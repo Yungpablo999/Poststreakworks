@@ -10,6 +10,7 @@ import {
 import { Text } from './ui/AppText';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { useStripPad } from './glass/dialog';
 
 export interface WeeklyGoalData {
   personalTarget: number;
@@ -60,6 +61,8 @@ export const AdjustWeeklyGoalModal: React.FC<AdjustWeeklyGoalModalProps> = ({
   focusCategory: initialFocusCategory = '⚡ Short-form Reels & TikTok',
   onSave,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   const [personalTarget, setPersonalTarget] = useState(initialPersonalTarget);
   const [squadTarget, setSquadTarget] = useState(initialSquadTarget);
   const [focusCategory, setFocusCategory] = useState(initialFocusCategory);
@@ -117,7 +120,7 @@ export const AdjustWeeklyGoalModal: React.FC<AdjustWeeklyGoalModalProps> = ({
       animationType="fade"
       onRequestClose={onClose}
     >
-      <View style={styles.modalOverlay}>
+      <View style={[styles.modalOverlay, stripPad]}>
         <View style={styles.modalCard}>
           {/* Header */}
           <View style={styles.headerRow}>

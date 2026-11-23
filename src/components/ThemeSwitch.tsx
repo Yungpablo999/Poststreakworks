@@ -1,7 +1,9 @@
-import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { useContext } from 'react';
+import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaInsetsContext, initialWindowMetrics } from 'react-native-safe-area-context';
 import { Moon, Sun } from 'lucide-react-native';
 import { asIs, getMode, setMode } from '../theme/appearance';
+import { useJarvisChat } from '../jarvis/chat';
 
 /*
  * TEMPORARY: a light/dark switch so the team can review both designs while
@@ -10,8 +12,23 @@ import { asIs, getMode, setMode } from '../theme/appearance';
  */
 export function ThemeSwitch() {
   const dark = getMode() === 'dark';
+  // Drawn above the app's SafeAreaProvider, so read the insets softly
+  const insets = useContext(SafeAreaInsetsContext) ?? initialWindowMetrics?.insets ?? { top: 0, right: 0, bottom: 0, left: 0 };
+  const { width } = useWindowDimensions();
+  // Wide screens (iPhone Duo open, tablets) use the side tab bar, so the
+  // bottom-left corner is free. Phones: in the strip between the tab bar and
+  // the home bar, which stays clear on every page (tab bar or not).
+  const wide = Platform.OS !== 'web' && width >= 700;
+  const place = wide
+    ? { bottom: insets.bottom + 16, left: insets.left + 16, right: undefined, alignItems: 'flex-start' as const }
+    : Platform.OS === 'web'
+      ? null
+      : { bottom: insets.bottom > 0 ? 18 : 8, left: insets.left, right: insets.right };
+  // Out of the way while the Jarvis chat is open (it would sit on the input)
+  const { open: chatOpen } = useJarvisChat();
+  if (chatOpen) return null;
   return (
-    <View pointerEvents="box-none" style={styles.layer}>
+    <View pointerEvents="box-none" style={[styles.layer, place]}>
       <Pressable
         onPress={() => setMode(dark ? 'light' : 'dark')}
         accessibilityRole="switch"

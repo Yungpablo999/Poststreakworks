@@ -20,6 +20,7 @@ import { AppButton } from './ui/AppButton';
 import { ds } from '../theme/colors';
 import { LiveMascot } from './mascot/LiveMascot';
 import { react, type Emotion, type MascotEvent } from '../mascot/mascot';
+import { useStripPad } from './glass/dialog';
 
 // The app's celebration pop-up (post scheduled, quest started, draft saved…).
 // Calm and warm: the card eases in (no spring bounce), a ring draws itself
@@ -120,6 +121,8 @@ export const AnimatedCompletionModal: React.FC<AnimatedCompletionModalProps> = (
   onDismiss,
   emotion,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   const [autoEmotion, event] = pick(`${title} ${badgeText}`);
   const mascotEmotion = emotion ?? autoEmotion;
   const reduceMotion = useReducedMotion();
@@ -166,7 +169,7 @@ export const AnimatedCompletionModal: React.FC<AnimatedCompletionModalProps> = (
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onDismiss} statusBarTranslucent>
-      <View style={styles.root}>
+      <View style={[styles.root, stripPad]}>
         <Animated.View style={[StyleSheet.absoluteFill, scrimStyle]}>
           <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
           <View style={[StyleSheet.absoluteFill, styles.scrim]} />

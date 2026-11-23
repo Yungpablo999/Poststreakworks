@@ -29,6 +29,7 @@ import { FitLines } from '../components/ui/FitLines';
 import { IdeaHeroCard } from '../components/create/IdeaHeroCard';
 import { ToolTile, GlassRow, AllowanceMeter, DraftRow, DraftsEmpty, VoiceStudioProCard, VoiceStudioCard, UnlimitedChip, ProTag } from '../components/create/CreateBlocks';
 import { ds } from '../theme/colors';
+import { useStripPad } from '../components/glass/dialog';
 
 const SCHEDULE_DATE_OPTIONS = (() => {
   const arr: string[] = [];
@@ -236,6 +237,8 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
   userProfile,
   onSaveProfile,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   // Lets Ghost's tour scroll this page
   const tourScroll = useTourScroll();
   const isDark = false;
@@ -468,7 +471,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
   const unreadNotifCount = notificationsList.filter((n) => n.unread).length;
 
   return (
-    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <View style={[styles.container, isDark && { backgroundColor: '#0C0A12' }]}>
         <GlassBackdrop />
@@ -703,7 +706,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowNewPostModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
@@ -941,7 +944,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowIdeasModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
@@ -990,7 +993,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowScriptModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
@@ -1060,7 +1063,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowCaptionModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
@@ -1130,7 +1133,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowDraftModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
@@ -1181,7 +1184,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowAllDraftsModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
@@ -1240,7 +1243,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowNotificationModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
@@ -1300,7 +1303,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowChatModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>

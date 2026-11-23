@@ -398,7 +398,7 @@ export function PackList({ ids, onBuy }: { ids: PackId[]; onBuy: (id: PackId) =>
   const [open, setOpen] = useState<PackId | null>(null);
   const [size, setSize] = useState(0);
   const p = open ? PACKS[open] : null;
-  const icon = (id: PackId): LabIconName => (id === 'pro-clips' ? 'clip' : id === 'dubbing' ? 'globe' : 'avatar');
+  const icon = (id: PackId): LabIconName => (id === 'deep-clips' ? 'clip' : id === 'dubbing' ? 'globe' : 'avatar');
   return (
     <>
       <GlassCard strong radius={24} padding={0}>

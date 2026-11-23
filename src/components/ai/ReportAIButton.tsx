@@ -7,6 +7,7 @@ import { Text, TextInput } from '../ui/AppText';
 import { AppButton } from '../ui/AppButton';
 import { ds } from '../../theme/colors';
 import { Sentry, SENTRY_ENABLED } from '../../config/sentry';
+import { useStripPad } from '../glass/dialog';
 
 // Thumbs up / thumbs down on anything the AI wrote (hooks, scripts, captions,
 // Jarvis replies). Thumbs down opens "What went wrong?", which is also how
@@ -47,6 +48,8 @@ function Thumb({ up, filled }: { up: boolean; filled: boolean }) {
 }
 
 export function ReportAIButton({ surface, content, align = 'right', inline = false }: { surface: AiSurface; content: string; align?: 'left' | 'right'; inline?: boolean }) {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   const [vote, setVote] = useState<Vote>(null);
   const [thanks, setThanks] = useState(false);
   const [open, setOpen] = useState(false);
@@ -132,7 +135,7 @@ export function ReportAIButton({ surface, content, align = 'right', inline = fal
       </View>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
-        <Pressable style={styles.backdrop} onPress={close} accessibilityLabel="Close">
+        <Pressable style={[styles.backdrop, stripPad]} onPress={close} accessibilityLabel="Close">
           <Pressable style={styles.card} onPress={() => {}}>
             <ScrollView bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               {sent ? (

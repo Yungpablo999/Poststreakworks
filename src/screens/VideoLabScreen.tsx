@@ -141,7 +141,7 @@ export function VideoLabScreen(props: LabScreenProps) {
       {/* Packs */}
       <Animated.View entering={enter(6)}>
         <SectionTitle title="Need more?" />
-        <PackList ids={['pro-clips', 'dubbing', 'avatar']} onBuy={buyPack} />
+        <PackList ids={['deep-clips', 'dubbing', 'avatar']} onBuy={buyPack} />
       </Animated.View>
     </LabPage>
   );

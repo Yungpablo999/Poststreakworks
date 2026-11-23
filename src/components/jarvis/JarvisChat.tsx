@@ -67,6 +67,18 @@ export function JarvisChatPanel() {
   const { open } = useJarvisChat();
   const { width, height } = useWindowDimensions();
   const docked = width >= 768;
+  // Phones with a side camera strip (iPhone Duo outer screen): the sheet
+  // stops beside it, rounded all the way down on that side
+  const sideInsets = useSafeAreaInsets();
+  const sides =
+    sideInsets.left + sideInsets.right === 0
+      ? null
+      : {
+          left: sideInsets.left,
+          right: sideInsets.right,
+          ...(sideInsets.right > 0 ? { borderBottomRightRadius: 28 } : {}),
+          ...(sideInsets.left > 0 ? { borderBottomLeftRadius: 28 } : {}),
+        };
   const [mounted, setMounted] = useState(open);
   const p = useSharedValue(0);
 
@@ -96,7 +108,7 @@ export function JarvisChatPanel() {
           <Pressable style={StyleSheet.absoluteFill} onPress={closeJarvis} accessibilityLabel="Close chat" />
         </Animated.View>
       )}
-      <Animated.View style={[docked ? [styles.docked, { width: panelW }] : [styles.sheet, { height: height * 0.9 }], panel]} accessibilityViewIsModal={!docked}>
+      <Animated.View style={[docked ? [styles.docked, { width: panelW, top: 12 + sideInsets.top, right: 12 + sideInsets.right, bottom: 12 + sideInsets.bottom }] : [styles.sheet, { height: height * 0.9 }, sides], panel]} accessibilityViewIsModal={!docked}>
         <Chat docked={docked} />
       </Animated.View>
     </View>

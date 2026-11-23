@@ -32,6 +32,7 @@ import { ScriptTimeline, PartCard, ReadThrough, secondsFor, type PartKey } from 
 import { ComposerToast } from '../components/composer/ComposerBlocks';
 import { saveDraft } from '../data';
 import { ds } from '../theme/colors';
+import { useStripPad } from '../components/glass/dialog';
 
 interface ScriptScreenProps {
   ideaTitle?: string;
@@ -262,6 +263,8 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
   onSwitchToFree,
   onOpenVoiceStudio,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   const isDark = false;
   const [activeTab, setActiveTab] = useState<TabType>('create');
 
@@ -624,7 +627,7 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
   ];
 
   return (
-    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -833,7 +836,7 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
             animationType="fade"
             onRequestClose={() => setShowHookModal(false)}
           >
-            <View style={styles.modalOverlay}>
+            <View style={[styles.modalOverlay, stripPad]}>
               <Animated.View style={[styles.modalCardLarge, { transform: [{ scale: modalPopScale }] }]}>
                 <View style={styles.modalHeaderRow}>
                   <View>
@@ -902,7 +905,7 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
             animationType="fade"
             onRequestClose={() => setShowBodyModal(false)}
           >
-            <View style={styles.modalOverlay}>
+            <View style={[styles.modalOverlay, stripPad]}>
               <Animated.View style={[styles.modalCardLarge, { transform: [{ scale: modalPopScale }] }]}>
                 <View style={styles.modalHeaderRow}>
                   <View>
@@ -986,7 +989,7 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
             animationType="fade"
             onRequestClose={() => setShowLessonModal(false)}
           >
-            <View style={styles.modalOverlay}>
+            <View style={[styles.modalOverlay, stripPad]}>
               <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
                 <View style={styles.modalHeaderRow}>
                   <View>
@@ -1075,7 +1078,7 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
             animationType="fade"
             onRequestClose={() => setShowCtaModal(false)}
           >
-            <View style={styles.modalOverlay}>
+            <View style={[styles.modalOverlay, stripPad]}>
               <Animated.View style={[styles.modalCardLarge, { transform: [{ scale: modalPopScale }] }]}>
                 <View style={styles.modalHeaderRow}>
                   <View>
@@ -1153,7 +1156,7 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
             animationType="fade"
             onRequestClose={() => setShowNotificationModal(false)}
           >
-            <View style={styles.modalOverlay}>
+            <View style={[styles.modalOverlay, stripPad]}>
               <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
                 <View style={styles.modalHeaderRow}>
                   <View>

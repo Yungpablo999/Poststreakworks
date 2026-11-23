@@ -63,6 +63,7 @@ import {
   ComposerToast,
 } from '../components/composer/ComposerBlocks';
 import { ds } from '../theme/colors';
+import { useStripPad } from '../components/glass/dialog';
 
 interface PostComposerScreenProps {
   ideaTitle?: string;
@@ -396,6 +397,8 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   userProfile,
   onSaveProfile,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   const isDark = false;
   const [activeTab, setActiveTab] = useState<TabType>('create');
   const [currentIdea, setCurrentIdea] = useState(ideaTitle);
@@ -1045,7 +1048,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
       : ALL_AVAILABLE_PLATFORMS.filter((p) => ['tiktok', 'instagram'].includes(p.id));
 
   return (
-    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <View style={[styles.container, isDark && { backgroundColor: '#0C0A12' }]}>
         <GlassBackdrop />
@@ -1504,7 +1507,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowPlatformsModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={styles.modalTitleContainer}>
@@ -1595,7 +1598,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowChangeIdeaModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={styles.modalTitleContainer}>
@@ -1658,7 +1661,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowNotificationModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={styles.modalTitleContainer}>

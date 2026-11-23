@@ -7,6 +7,7 @@ import { JarvisOrb } from '../JarvisOrb';
 import { PurpleGoldSwitch } from '../PurpleGoldSwitch';
 import { ds } from '../../theme/colors';
 import { answerAIConsent, useConsent } from '../../config/consent';
+import { useStripPad } from '../glass/dialog';
 
 // The one-time "Before Jarvis starts" sheet. Mounted once at the root of the
 // app; it appears whenever an AI action asks for consent (see config/consent).
@@ -14,6 +15,8 @@ import { answerAIConsent, useConsent } from '../../config/consent';
 const PRIVACY_URL = 'https://poststreak.app/privacy-policy';
 
 export function AIConsentHost() {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   const { asking, analytics } = useConsent();
   const [shareStats, setShareStats] = useState(analytics);
   useEffect(() => {
@@ -27,7 +30,7 @@ export function AIConsentHost() {
 
   return (
     <Modal visible={asking} transparent animationType="slide" onRequestClose={() => choose(false)}>
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, stripPad]}>
         <View style={styles.sheet}>
           <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
             <View style={styles.orb}>

@@ -19,6 +19,8 @@ interface EdgeSwipeBackWrapperProps {
   onSwipeBack?: (bySwipe: boolean) => void;
   /** Draws the earlier page, shown underneath while you swipe */
   renderUnderlay?: () => React.ReactNode;
+  /** Layout for the page inside the full-width swipe area (e.g. a centred column) */
+  contentStyle?: StyleProp<ViewStyle>;
   /** The screen on show; the page snaps back into place when it changes */
   screenKey?: string;
   children: React.ReactNode;
@@ -39,6 +41,7 @@ export const EdgeSwipeBackWrapper: React.FC<EdgeSwipeBackWrapperProps> = ({
   enabled = true,
   onSwipeBack,
   renderUnderlay,
+  contentStyle,
   screenKey,
   children,
   style,
@@ -142,11 +145,15 @@ export const EdgeSwipeBackWrapper: React.FC<EdgeSwipeBackWrapperProps> = ({
       >
         {under && renderUnderlay ? (
           <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, underStyle]}>
-            <LayoutAnimationConfig skipEntering>{renderUnderlay()}</LayoutAnimationConfig>
+            <View style={[styles.page, contentStyle]}>
+              <LayoutAnimationConfig skipEntering>{renderUnderlay()}</LayoutAnimationConfig>
+            </View>
             <Reanimated.View style={[StyleSheet.absoluteFill, styles.shade, shadeStyle]} />
           </Reanimated.View>
         ) : null}
-        <Reanimated.View style={[styles.page, under && styles.lifted, pageStyle]}>{children}</Reanimated.View>
+        <Reanimated.View style={[styles.page, under && styles.lifted, pageStyle]}>
+          <View style={[styles.page, contentStyle]}>{children}</View>
+        </Reanimated.View>
       </View>
     </GestureDetector>
   );
