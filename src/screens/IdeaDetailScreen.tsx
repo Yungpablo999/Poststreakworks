@@ -8,7 +8,6 @@ import {
   Animated,
   Modal,
   Image,
-  Dimensions,
   StatusBar,
 } from 'react-native';
 import { SafeAreaView } from '../components/SafeArea';
@@ -1495,7 +1494,9 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   structureCard: {
-    width: (Dimensions.get('window').width - 50) / 2,
+    // Two per row at any width (grows to fill; the window size can change, e.g. iPhone Duo)
+    flexBasis: '45%',
+    flexGrow: 1,
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,

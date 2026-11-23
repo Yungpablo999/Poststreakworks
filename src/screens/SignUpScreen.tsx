@@ -15,9 +15,12 @@ import { GlassCard } from '../components/glass/GlassCard';
 import { OnboardingProgress } from '../components/onboarding/OnboardingProgress';
 import { ds } from '../theme/colors';
 import { SocialButton, type SocialProvider } from '../components/auth/SocialButton';
+import { AgeQuestion, TooYoungCard } from '../components/onboarding/AgeGate';
+import { useAgeCheck } from '../config/ageCheck';
 
 // Onboarding step 4: create an account to save the plan they just made.
-// One-tap Apple / Google first; email-only as the fallback (name comes later).
+// The birth year comes first (16 and over only), then one-tap Apple / Google,
+// with email-only as the fallback (name comes later).
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -44,6 +47,8 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
   const [email, setEmail] = useState('');
   const [focused, setFocused] = useState(false);
   const [touched, setTouched] = useState(false);
+  const age = useAgeCheck();
+  const step: 'age' | 'young' | 'account' = age.blocked ? 'young' : age.birthYear ? 'account' : 'age';
 
   const trimmed = email.trim();
   const valid = EMAIL_RE.test(trimmed);
@@ -95,7 +100,8 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
 
           <ScrollView contentContainerStyle={[styles.scroll, wideFrame && webStyles.scroll]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {/* The mascot guides each step and reacts to your choices */}
-            <MascotSays text={'Almost there! Let’s make your account.'} />
+            <MascotSays text={step === 'young' ? 'Thanks for being honest with me.' : 'Almost there! Let’s make your account.'} />
+            {step !== 'young' && (
             <Animated.View entering={FadeInUp.delay(120).duration(550)}>
               <FitLines
                 lines={['Save your', <Text key="p" style={styles.titleAccent}>starter plan</Text>]}
@@ -105,9 +111,10 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
               />
               <Text style={styles.subtitle}>Create a free account so Jarvis can keep your plan and first idea.</Text>
             </Animated.View>
+            )}
 
             {/* What they're saving */}
-            {savedIdeaTitle ? (
+            {savedIdeaTitle && step !== 'young' ? (
               <Animated.View entering={FadeIn.delay(260).duration(450)} style={styles.savedChip}>
                 <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
                   <Path d="M6 3h12v18l-6-4-6 4V3z" stroke={ds.purple} strokeWidth={2.2} strokeLinejoin="round" />
@@ -118,6 +125,19 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
               </Animated.View>
             ) : null}
 
+            {step === 'age' && (
+              <View style={styles.ageStep}>
+                <AgeQuestion />
+              </View>
+            )}
+            {step === 'young' && (
+              <View style={styles.ageStep}>
+                <TooYoungCard onBack={onBack} />
+              </View>
+            )}
+
+            {step === 'account' && (
+            <>
             {/* One tap first */}
             <Animated.View entering={FadeInUp.delay(320).duration(500)} style={styles.socialStack}>
               <SocialButton provider="apple" onPress={() => handleSocial('apple')} />
@@ -172,6 +192,8 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                 </View>
               </GlassCard>
             </Animated.View>
+            </>
+            )}
 
             {/* Desktop web shows this switch in the header, so it isn't repeated */}
             {!webFrame && (
@@ -229,6 +251,7 @@ const styles = StyleSheet.create({
   },
   savedChipText: { flexShrink: 1, fontSize: 13, fontWeight: '700', color: ds.purple },
   socialStack: { gap: 12, marginTop: 20 },
+  ageStep: { marginTop: 20 },
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 18 },
   dividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(23, 20, 32, 0.15)' },
   dividerText: { fontSize: 12.5, fontWeight: '700', color: ds.text3 },
