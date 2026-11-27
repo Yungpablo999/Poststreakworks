@@ -1,3 +1,4 @@
+import { deleteMyVoice, useMyVoice } from '../config/myVoice';
 import { REMINDER_TIMES, disableReminder, enableReminder, remindersSupported, timeLabel, useReminder } from '../config/reminders';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -353,6 +354,38 @@ function CheckInReminderRow() {
         </View>
       ) : null}
       <View style={styles.setLine} />
+    </>
+  );
+}
+
+// Delete my voice: shown once a voice is set up; asks before deleting
+function DeleteVoiceRow() {
+  const v = useMyVoice();
+  const [sure, setSure] = useState(false);
+  if (v.status === 'none') return null;
+  return (
+    <>
+      <View style={styles.setLine} />
+      <View style={styles.setRow}>
+        <View style={styles.flex}>
+          <Text style={styles.setTitle}>Your voice</Text>
+          <Text style={styles.setBody}>
+            {sure ? 'This deletes your recordings and AI voice. You can set it up again later.' : v.status === 'ready' ? 'Ready for voiceovers' : 'Being prepared'}
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => {
+            if (!sure) return setSure(true);
+            deleteMyVoice();
+            setSure(false);
+          }}
+          style={[styles.delBtn, sure && styles.delBtnSure, pointer]}
+          accessibilityRole="button"
+          accessibilityLabel={sure ? 'Yes, delete my voice' : 'Delete my voice'}
+        >
+          <Text style={[styles.delText, sure && styles.delTextSure]}>{sure ? 'Yes, delete' : 'Delete'}</Text>
+        </Pressable>
+      </View>
     </>
   );
 }
@@ -736,6 +769,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
         />
         <View style={styles.setLine} />
         <SettingRow title="Help improve PostStreak" body="Share anonymous usage stats" value={consent.analytics} onChange={(v) => setAnalyticsConsent(v)} />
+        <DeleteVoiceRow />
       </GlassCard>
 
       <Text style={styles.section}>Your plan</Text>
@@ -884,6 +918,10 @@ const styles = StyleSheet.create({
   link: { fontSize: 13.5, fontWeight: '800', color: ds.purple },
 
   setRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  delBtn: { paddingHorizontal: 14, height: 34, justifyContent: 'center', borderRadius: 999, borderWidth: 1.5, borderColor: ds.line },
+  delBtnSure: { backgroundColor: '#E5484D', borderColor: '#E5484D' },
+  delText: { fontSize: 13, fontWeight: '800', color: '#C0392B' },
+  delTextSure: { color: '#FFFFFF' },
   remTimes: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 14, marginTop: -4 },
   remChip: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, borderWidth: 1.5, borderColor: ds.line },
   remChipOn: { borderColor: ds.purple, backgroundColor: 'rgba(237, 233, 254, 0.9)' },
