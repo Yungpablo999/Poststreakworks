@@ -25,6 +25,7 @@ import {
   type Goal,
   type Voice,
 } from '../config/creatorBrain';
+import { track } from '../config/analytics';
 
 // Sign-up step 1, part two: the Creator Brain. Topics, goal and voice, all by
 // tapping, so every idea, script and caption Jarvis writes sounds like them.
@@ -120,6 +121,7 @@ export const AboutYouScreen: React.FC<AboutYouScreenProps> = ({ niches, onBack, 
     if (!ready) return;
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     saveCreatorBrain({ topics, goal, voices });
+    track('about_you_done', { topics: topics.length, voices: voices.length, goal });
     onContinue();
   };
 
@@ -138,7 +140,15 @@ export const AboutYouScreen: React.FC<AboutYouScreenProps> = ({ niches, onBack, 
           ) : undefined
         }
       />
-      <Pressable onPress={onContinue} hitSlop={8} accessibilityRole="button" style={styles.skip}>
+      <Pressable
+        onPress={() => {
+          track('about_you_skipped');
+          onContinue();
+        }}
+        hitSlop={8}
+        accessibilityRole="button"
+        style={styles.skip}
+      >
         <Text style={styles.skipText}>Skip for now</Text>
       </Pressable>
     </View>

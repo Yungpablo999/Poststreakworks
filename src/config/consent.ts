@@ -84,3 +84,6 @@ export function withAIConsent(action: () => void) {
     if (ok) action();
   });
 }
+
+/** Has the creator switched on anonymous usage stats? (for code outside React) */
+export const analyticsAllowed = () => state.loaded && state.analytics;

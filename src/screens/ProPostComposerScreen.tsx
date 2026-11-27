@@ -24,6 +24,7 @@ import { AnimatedCompletionModal } from '../components/AnimatedCompletionModal';
 import { TinyGoldCheck } from '../components/CreatorStoryModal';
 import { SocialBrandIcon } from '../components/SocialBrandIcon';
 import { TikTokPrivateNote } from '../components/composer/TikTokPrivateNote';
+import { track } from '../config/analytics';
 import { NO_DISCLOSURE, PaidPartnershipCard, disclosureIncomplete, type Disclosure } from '../components/composer/PaidPartnershipCard';
 import { sFont } from '../utils/responsive';
 
@@ -314,6 +315,7 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
 
   const handlePublishNow = () => {
     if (disclosureBlocks()) return;
+    track('post_created', { mode: 'now', platforms: selectedPlatforms.length, pro: true });
     if (Platform.OS !== 'web') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
@@ -329,6 +331,7 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
 
   const handleScheduleAutopilot = () => {
     if (disclosureBlocks()) return;
+    track('post_created', { mode: 'schedule', platforms: selectedPlatforms.length, pro: true });
     if (Platform.OS !== 'web') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }

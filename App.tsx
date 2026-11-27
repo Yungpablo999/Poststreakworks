@@ -14,6 +14,7 @@ import { VerifyCodeScreen } from './src/screens/VerifyCodeScreen';
 import { NicheSelectionScreen } from './src/screens/NicheSelectionScreen';
 import { PlatformConnectScreen } from './src/screens/PlatformConnectScreen';
 import { AboutYouScreen } from './src/screens/AboutYouScreen';
+import { track } from './src/config/analytics';
 import { PlanPreviewScreen } from './src/screens/PlanPreviewScreen';
 import type { FilmStyle, IdeaGoal, StudioVideo } from './src/data';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -162,6 +163,20 @@ export default function App() {
   const swipedBack = React.useRef(false);
   React.useEffect(() => {
     swipedBack.current = false;
+  }, [currentScreen]);
+  // Anonymous journey stats (only with consent): sign-up started, and one
+  // "app opened" a session, which shows who comes back in week 2
+  const trackedStart = React.useRef(false);
+  const trackedOpen = React.useRef(false);
+  React.useEffect(() => {
+    if (currentScreen === 'niche' && !trackedStart.current) {
+      trackedStart.current = true;
+      track('signup_started');
+    }
+    if (currentScreen === 'dashboard' && !trackedOpen.current) {
+      trackedOpen.current = true;
+      track('app_opened');
+    }
   }, [currentScreen]);
   const justSignedUp = React.useRef(
     Platform.OS === 'web' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tour') === '1'
@@ -327,6 +342,7 @@ export default function App() {
   };
 
   const handlePlatformsContinue = (platforms: string[]) => {
+    track('platforms_connected', { count: platforms.length, where: 'signup' });
     setConnectedPlatforms(platforms);
     navigateTo('plan');
   };
@@ -368,6 +384,7 @@ export default function App() {
   // One-tap Apple / Google sign-up (mock): the provider has already verified the
   // person, so skip the email code and go straight to Home
   const handleSocialSignUp = (_provider: 'apple' | 'google') => {
+    track('signup_completed', { method: _provider });
     justSignedUp.current = true;
     setVerifyMode('signup');
     setUserProfile(prev => ({ ...prev, tier: 'free' }));
@@ -409,7 +426,10 @@ export default function App() {
   };
 
   const handleVerifyCodeSuccess = (_email: string) => {
-    if (verifyMode === 'signup') justSignedUp.current = true;
+    if (verifyMode === 'signup') {
+      justSignedUp.current = true;
+      track('signup_completed', { method: 'email' });
+    }
     setUserProfile(prev => ({ ...prev, tier: 'free' }));
     // Sign-up and sign-in both land on Home; Home's day-0 welcome greets new creators
     navigateTo('dashboard');

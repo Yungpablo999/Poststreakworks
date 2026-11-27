@@ -49,6 +49,7 @@ import { AppButton } from '../components/ui/AppButton';
 import { JarvisOrb } from '../components/JarvisOrb';
 import { STAGE_1_PLATFORMS } from '../config/features';
 import { TikTokPrivateNote } from '../components/composer/TikTokPrivateNote';
+import { track } from '../config/analytics';
 import { NO_DISCLOSURE, PaidPartnershipCard, disclosureIncomplete, type Disclosure } from '../components/composer/PaidPartnershipCard';
 import {
   StepHeader,
@@ -777,6 +778,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
       showToastNotice('Pick who this post promotes, or turn off “Promoting a brand?”');
       return;
     }
+    track('post_created', { mode: publishMode, platforms: selectedPlatforms.length, pro: false });
     // 1. Allow saving draft anytime without restriction
     if (publishMode === 'draft') {
       if (Platform.OS !== 'web') {
