@@ -49,6 +49,7 @@ import { AppButton } from '../components/ui/AppButton';
 import { JarvisOrb } from '../components/JarvisOrb';
 import { STAGE_1_PLATFORMS } from '../config/features';
 import { TikTokPrivateNote } from '../components/composer/TikTokPrivateNote';
+import { NO_DISCLOSURE, PaidPartnershipCard, disclosureIncomplete, type Disclosure } from '../components/composer/PaidPartnershipCard';
 import {
   StepHeader,
   PlatformChip,
@@ -438,6 +439,8 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
 
   // Scheduling & Publishing State
   const [publishMode, setPublishMode] = useState<'now' | 'schedule' | 'draft'>('schedule');
+  // Paid partnership label, sent with the post
+  const [disclosure, setDisclosure] = useState<Disclosure>(NO_DISCLOSURE);
   const [scheduledTime, setScheduledTime] = useState('Today, 7:30 PM');
 
   // Modals
@@ -769,6 +772,11 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   };
 
   const handlePublishOrSchedule = () => {
+    // A brand post needs its label picked before it can go out
+    if (publishMode !== 'draft' && disclosureIncomplete(disclosure)) {
+      showToastNotice('Pick who this post promotes, or turn off “Promoting a brand?”');
+      return;
+    }
     // 1. Allow saving draft anytime without restriction
     if (publishMode === 'draft') {
       if (Platform.OS !== 'web') {
@@ -1367,6 +1375,11 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
             </View>
           </GlassCard>
 
+          {/* Paid partnership label (the law and each platform ask for it) */}
+          <View style={styles.disclosure}>
+            <PaidPartnershipCard value={disclosure} onChange={setDisclosure} platforms={selectedPlatforms} />
+          </View>
+
           {/* 6. WHEN */}
           <StepHeader
             n={6}
@@ -1783,6 +1796,7 @@ const styles = StyleSheet.create({
   questReqText: { flex: 1, fontSize: 13.5, lineHeight: 19, color: ds.text2 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 },
   note: { fontSize: 12.5, lineHeight: 18, color: ds.text3, marginTop: 10 },
+  disclosure: { marginTop: 18 },
   tilesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
   captionCard: {
     borderRadius: 22,

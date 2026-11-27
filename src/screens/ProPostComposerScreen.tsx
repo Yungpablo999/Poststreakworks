@@ -24,6 +24,7 @@ import { AnimatedCompletionModal } from '../components/AnimatedCompletionModal';
 import { TinyGoldCheck } from '../components/CreatorStoryModal';
 import { SocialBrandIcon } from '../components/SocialBrandIcon';
 import { TikTokPrivateNote } from '../components/composer/TikTokPrivateNote';
+import { NO_DISCLOSURE, PaidPartnershipCard, disclosureIncomplete, type Disclosure } from '../components/composer/PaidPartnershipCard';
 import { sFont } from '../utils/responsive';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -235,6 +236,14 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
     }
   }, [questDraft]);
 
+  // Paid partnership label, sent with the post
+  const [disclosure, setDisclosure] = useState<Disclosure>(NO_DISCLOSURE);
+  const disclosureBlocks = () => {
+    if (!disclosureIncomplete(disclosure)) return false;
+    showToast('Pick who this post promotes, or turn off “Promoting a brand?”');
+    return true;
+  };
+
   const showToast = (msg: string) => {
     if (Platform.OS !== 'web') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -304,6 +313,7 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
   };
 
   const handlePublishNow = () => {
+    if (disclosureBlocks()) return;
     if (Platform.OS !== 'web') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
@@ -318,6 +328,7 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
   };
 
   const handleScheduleAutopilot = () => {
+    if (disclosureBlocks()) return;
     if (Platform.OS !== 'web') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
@@ -805,6 +816,11 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
               placeholder="Write your high-converting caption..."
               placeholderTextColor="#94A3B8"
             />
+          </View>
+
+          {/* Paid partnership label (the law and each platform ask for it) */}
+          <View style={{ marginBottom: 16 }}>
+            <PaidPartnershipCard value={disclosure} onChange={setDisclosure} platforms={selectedPlatforms} />
           </View>
 
           {/* ============================================================ */}
