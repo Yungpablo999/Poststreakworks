@@ -13,6 +13,7 @@ import { SignInScreen } from './src/screens/SignInScreen';
 import { VerifyCodeScreen } from './src/screens/VerifyCodeScreen';
 import { NicheSelectionScreen } from './src/screens/NicheSelectionScreen';
 import { PlatformConnectScreen } from './src/screens/PlatformConnectScreen';
+import { AboutYouScreen } from './src/screens/AboutYouScreen';
 import { PlanPreviewScreen } from './src/screens/PlanPreviewScreen';
 import type { FilmStyle, IdeaGoal, StudioVideo } from './src/data';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -85,6 +86,7 @@ type Screen =
   | 'verify-code'
   | 'reset-password'
   | 'niche'
+  | 'about'
   | 'platforms'
   | 'plan'
   | 'dashboard'
@@ -311,12 +313,17 @@ export default function App() {
 
   const handleNicheContinue = (niches: string[]) => {
     setSelectedNiches(niches);
+    navigateTo('about');
+  };
+
+  // "About you" (Creator Brain: topics, goal, voice), still step 1
+  const handleAboutContinue = () => {
     navigateTo('platforms');
   };
 
   // Platform Connection actions (Step 2 of Onboarding - 50%)
   const handleBackFromPlatforms = () => {
-    setCurrentScreen('niche');
+    setCurrentScreen('about');
   };
 
   const handlePlatformsContinue = (platforms: string[]) => {
@@ -427,6 +434,7 @@ export default function App() {
       screen === 'signup' ||
       screen === 'signin' ||
       screen === 'niche' ||
+      screen === 'about' ||
       screen === 'platforms' ||
       screen === 'plan' ||
       screen === 'verify-code'
@@ -449,8 +457,10 @@ export default function App() {
         return verifyMode === 'signup' ? 'signup' : 'signin';
       case 'niche':
         return Platform.OS === 'web' ? null : 'welcome';
-      case 'platforms':
+      case 'about':
         return 'niche';
+      case 'platforms':
+        return 'about';
       case 'mission-detail':
         return 'dashboard';
       case 'challenge-detail':
@@ -520,7 +530,7 @@ export default function App() {
   const showMobileBar = IS_WEB_APP && inApp && !webSidebar;
   // Desktop web: sign-up and sign-in get a website header across the top
   const AUTH_STEP: Partial<Record<Screen, number | null>> = {
-    niche: 0, platforms: 1, plan: 2, signup: 3,
+    niche: 0, about: 0, platforms: 1, plan: 2, signup: 3,
     'verify-code': verifyMode === 'signup' ? 4 : null,
     signin: null, 'reset-password': null,
   };
@@ -757,6 +767,10 @@ export default function App() {
             onBack={Platform.OS === 'web' ? undefined : handleBackFromNiche}
             onContinue={handleNicheContinue}
           />
+        )}
+
+        {currentScreen === 'about' && (
+          <AboutYouScreen niches={selectedNiches} onBack={() => navigateTo('niche')} onContinue={handleAboutContinue} />
         )}
 
         {currentScreen === 'platforms' && (
