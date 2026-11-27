@@ -1,3 +1,4 @@
+import { REMINDER_TIMES, disableReminder, enableReminder, remindersSupported, timeLabel, useReminder } from '../config/reminders';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
@@ -303,6 +304,56 @@ function SettingRow({ title, body, value, onChange }: { title: string; body: str
       </View>
       <Toggle value={value} onChange={onChange} label={title} />
     </View>
+  );
+}
+
+// Daily check-in reminder: real, set on the phone (see config/reminders)
+function CheckInReminderRow() {
+  const r = useReminder();
+  if (!remindersSupported) return null;
+  const toggle = (on: boolean) => {
+    if (on) enableReminder(r.hour, r.minute);
+    else disableReminder();
+  };
+  return (
+    <>
+      <View style={styles.setRow}>
+        <View style={styles.flex}>
+          <Text style={styles.setTitle}>Daily check-in reminder</Text>
+          <Text style={styles.setBody}>
+            {r.blocked
+              ? 'Notifications are off for PostStreak in your phone’s Settings'
+              : r.enabled
+                ? `Every day at ${timeLabel(r.hour, r.minute)}`
+                : 'A gentle nudge once a day'}
+          </Text>
+        </View>
+        <Toggle value={r.enabled} onChange={toggle} label="Daily check-in reminder" />
+      </View>
+      {r.enabled ? (
+        <View style={styles.remTimes}>
+          {REMINDER_TIMES.map((t) => {
+            const on = t.hour === r.hour && t.minute === r.minute;
+            return (
+              <Pressable
+                key={t.label}
+                onPress={() => {
+                  tick();
+                  enableReminder(t.hour, t.minute);
+                }}
+                style={[styles.remChip, on && styles.remChipOn, pointer]}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                accessibilityLabel={`${t.label}, ${timeLabel(t.hour, t.minute)}`}
+              >
+                <Text style={[styles.remChipText, on && styles.remChipTextOn]}>{timeLabel(t.hour, t.minute)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+      <View style={styles.setLine} />
+    </>
   );
 }
 
@@ -658,6 +709,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     <>
       <Text style={[styles.section, { marginTop: 0 }]}>Notifications</Text>
       <GlassCard strong radius={22} padding={0}>
+        <CheckInReminderRow />
         <SettingRow title="Posting reminder" body="A gentle note at the time you usually post" value={settings.reminder} onChange={(v) => setPrefs({ ...settings, reminder: v })} />
         <View style={styles.setLine} />
         <SettingRow title="Best time to post" body="When most of your audience is online" value={settings.bestTime} onChange={(v) => setPrefs({ ...settings, bestTime: v })} />
@@ -832,6 +884,11 @@ const styles = StyleSheet.create({
   link: { fontSize: 13.5, fontWeight: '800', color: ds.purple },
 
   setRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  remTimes: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 14, marginTop: -4 },
+  remChip: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, borderWidth: 1.5, borderColor: ds.line },
+  remChipOn: { borderColor: ds.purple, backgroundColor: 'rgba(237, 233, 254, 0.9)' },
+  remChipText: { fontSize: 13, fontWeight: '700', color: ds.text2 },
+  remChipTextOn: { color: ds.purple },
   setLine: { height: 1, marginHorizontal: 14, backgroundColor: 'rgba(23, 20, 32, 0.06)' },
   setTitle: { fontSize: 15, fontWeight: '800', color: ds.ink },
   setBody: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: ds.text3, marginTop: 2 },
