@@ -16,3 +16,10 @@ export const FREE_REPURPOSES_PER_WEEK = 1;
 
 export const isStage1Platform = (id: string): id is Stage1Platform =>
   (STAGE_1_PLATFORMS as readonly string[]).includes(id);
+
+/**
+ * Until TikTok approves our Content Posting audit, every post PostStreak sends
+ * to TikTok goes out as private (only the creator sees it). Flip this to true
+ * once the audit is approved (board step n-tt3).
+ */
+export const TIKTOK_PUBLIC_POSTING = false;

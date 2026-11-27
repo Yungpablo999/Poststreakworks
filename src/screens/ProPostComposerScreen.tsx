@@ -23,6 +23,7 @@ import { UserProfileModal, UserProfileData } from '../components/UserProfileModa
 import { AnimatedCompletionModal } from '../components/AnimatedCompletionModal';
 import { TinyGoldCheck } from '../components/CreatorStoryModal';
 import { SocialBrandIcon } from '../components/SocialBrandIcon';
+import { TikTokPrivateNote } from '../components/composer/TikTokPrivateNote';
 import { sFont } from '../utils/responsive';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -595,6 +596,8 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
               );
             })}
           </View>
+
+          <TikTokPrivateNote platforms={selectedPlatforms} />
 
           <Text style={styles.platformDisclaimerText}>
             👑 Pro Multi-Sync active. Your content is automatically tailored to each platform&apos;s optimal algorithm format.

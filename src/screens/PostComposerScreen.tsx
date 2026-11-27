@@ -48,6 +48,7 @@ import { FitLines } from '../components/ui/FitLines';
 import { AppButton } from '../components/ui/AppButton';
 import { JarvisOrb } from '../components/JarvisOrb';
 import { STAGE_1_PLATFORMS } from '../config/features';
+import { TikTokPrivateNote } from '../components/composer/TikTokPrivateNote';
 import {
   StepHeader,
   PlatformChip,
@@ -1208,6 +1209,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
             ))}
           </View>
           {selectedFormat === 'short_video' && <FilmMethodPicker method={filmMethod} onChange={setFilmMethod} />}
+          <TikTokPrivateNote platforms={selectedPlatforms} postsForYou={!isNativeFilm} />
           {incompatiblePlatforms.length > 0 && (
             <Text style={styles.note}>
               {incompatiblePlatforms.map((p) => ALL_AVAILABLE_PLATFORMS.find((x) => x.id === p)?.name).join(' & ')} will adapt your{' '}
