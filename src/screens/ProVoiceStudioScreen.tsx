@@ -23,6 +23,9 @@ import { UserProfileModal, UserProfileData } from '../components/UserProfileModa
 import { AnimatedCompletionModal } from '../components/AnimatedCompletionModal';
 import { TinyGoldCheck } from '../components/CreatorStoryModal';
 import { sFont, isNarrowScreen } from '../utils/responsive';
+import { PAYMENTS_ENABLED } from '../config/features';
+import { firstNameOf, speak } from '../auth/profile';
+import { JarvisOrb } from '../components/JarvisOrb';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -310,7 +313,7 @@ export const ProVoiceStudioScreen: React.FC<ProVoiceStudioScreenProps> = ({
     subtitle: 'Ultra-realistic 4K AI audio synced with your video script draft.',
     badgeText: '🎙️ 4K STUDIO AUDIO READY',
     xpEarned: 50,
-    speechBubble: 'Sounds clean and punchy, Pablo! Ready for Reels & TikTok! 🎧',
+    speechBubble: speak('Sounds clean and punchy, {name}! Ready for Reels & TikTok! 🎧', firstNameOf(userProfile?.name)),
   });
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -457,7 +460,7 @@ export const ProVoiceStudioScreen: React.FC<ProVoiceStudioScreenProps> = ({
         subtitle: `Rendered with "${selectedVoiceStyle.name}" (${estimatedSeconds}s • ${estimatedMinutesCost} min cost).`,
         badgeText: '🎙️ 4K STUDIO AUDIO READY',
         xpEarned: 50,
-        speechBubble: 'Sounds clean and punchy, Pablo! Ready for Reels & TikTok! 🎧',
+        speechBubble: speak('Sounds clean and punchy, {name}! Ready for Reels & TikTok! 🎧', firstNameOf(userProfile?.name)),
       });
       setShowCelebrationModal(true);
     }, 1100);
@@ -1048,7 +1051,7 @@ export const ProVoiceStudioScreen: React.FC<ProVoiceStudioScreenProps> = ({
                       subtitle: `"${scriptTitle}.wav" (Studio Audio) downloaded & ready for your video editor.`,
                       badgeText: '📥 AUDIO EXPORTED (+50 XP)',
                       xpEarned: 50,
-                      speechBubble: 'Studio voiceover ready, Pablo! Ready for your video editor! 🚀',
+                      speechBubble: speak('Studio voiceover ready, {name}! Ready for your video editor! 🚀', firstNameOf(userProfile?.name)),
                     });
                     setShowCelebrationModal(true);
                   }}
@@ -1361,11 +1364,7 @@ export const ProVoiceStudioScreen: React.FC<ProVoiceStudioScreenProps> = ({
             style={styles.jarvisInsightGradientCard}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <Image
-                source={require('../../assets/images/jarvis-core-flame.png')}
-                style={{ width: 24, height: 24 }}
-                resizeMode="contain"
-              />
+              <JarvisOrb size={24} />
               <Text style={styles.jarvisInsightTitle}>Jarvis Strategy Insight</Text>
             </View>
             <Text style={styles.jarvisInsightBody}>
@@ -1837,7 +1836,9 @@ export const ProVoiceStudioScreen: React.FC<ProVoiceStudioScreenProps> = ({
 
                   {/* Dynamic Action Button */}
                   <Pressable
-                    style={({ pressed }) => [styles.refillContinueBtn, pressed && styles.btnPressed]}
+                    // TODO(payments): no payment is wired yet, so packs can't be bought
+                    disabled={!PAYMENTS_ENABLED}
+                    style={({ pressed }) => [styles.refillContinueBtn, pressed && styles.btnPressed, !PAYMENTS_ENABLED && { opacity: 0.5 }]}
                     onPress={() => {
                       if (Platform.OS !== 'web') {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -1944,27 +1945,12 @@ export const ProVoiceStudioScreen: React.FC<ProVoiceStudioScreenProps> = ({
 
                   {/* Final Confirm Button */}
                   <Pressable
-                    style={({ pressed }) => [styles.refillContinueBtn, pressed && styles.btnPressed]}
-                    onPress={() => {
-                      if (Platform.OS !== 'web') {
-                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                      }
-                      const newBal = remainingMinutes + selectedRefillPack.minutes;
-                      setRemainingMinutes(newBal);
-                      setShowRefillMinutesModal(false);
-                      setRefillStep('select');
-                      setCelebrationData({
-                        title: `${selectedRefillPack.name} Credited!`,
-                        subtitle: `Your Studio Voice balance is now ${newBal} minutes. Extra minutes never expire.`,
-                        badgeText: '⚡ REFILL COMPLETE (+50 XP)',
-                        xpEarned: 50,
-                        speechBubble: "Extra voice minutes unlocked! Ready to record studio masters! 🎙️",
-                      });
-                      setShowCelebrationModal(true);
-                    }}
+                    // Not available yet: nothing is credited
+                    disabled
+                    style={[styles.refillContinueBtn, { opacity: 0.5 }]}
                   >
                     <Text style={styles.refillContinueBtnText}>
-                      ⚡ Confirm &amp; Pay {selectedRefillPack.price} →
+                      Coming soon
                     </Text>
                   </Pressable>
 
@@ -2299,7 +2285,7 @@ export const ProVoiceStudioScreen: React.FC<ProVoiceStudioScreenProps> = ({
                                   subtitle: `"${proj.name}.wav" downloaded to your device storage.`,
                                   badgeText: '📥 AUDIO EXPORTED (+50 XP)',
                                   xpEarned: 50,
-                                  speechBubble: 'Studio voiceover ready, Pablo! Ready to create! 🚀',
+                                  speechBubble: speak('Studio voiceover ready, {name}! Ready to create! 🚀', firstNameOf(userProfile?.name)),
                                 });
                                 setShowCelebrationModal(true);
                               }}

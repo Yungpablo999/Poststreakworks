@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Platform, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, Platform, useWindowDimensions, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 
@@ -10,8 +10,38 @@ import { WelcomeScreen } from './src/screens/WelcomeScreen';
 import { SignUpScreen } from './src/screens/SignUpScreen';
 import { SignInScreen } from './src/screens/SignInScreen';
 import { VerifyCodeScreen } from './src/screens/VerifyCodeScreen';
+import { signInWithGoogle } from './src/auth/google';
+import { sendEmailOtp, verifyEmailOtp } from './src/auth/email';
+import { getCurrentSession, onAuthChange, signOut } from './src/auth/session';
+import { fetchPlan, type Plan } from './src/api/plan';
+import { apiClient } from './src/api/apiClient';
+import { requestWelcome } from './src/api/welcome';
+import { ConsentBanner } from './src/components/consent/ConsentBanner';
+import { consentStore } from './src/consent/consentStore';
+import { ageConfirmationData, confirmAge, declineAge, needsAgeGate } from './src/compliance/age';
+import { AgeGate } from './src/components/AgeGate';
+import { getSupabase } from './src/auth/supabase';
+import { deleteMyAccount } from './src/api/account';
+import {
+  claimStoredReferral,
+  hasLandingParams,
+  landingNotice,
+  localReferralStore,
+  parseLandingParams,
+  rememberReferral,
+  stripLandingParams,
+} from './src/api/landingParams';
+import { requestTierChange } from './src/config/plan';
+import { isComingSoonScreen } from './src/config/features';
+import { ComingSoon } from './src/components/ComingSoon';
+import { profileFromUser } from './src/auth/profile';
+import type { Session } from '@supabase/supabase-js';
+import { BrandToast } from './src/components/BrandToast';
 import { NicheSelectionScreen } from './src/screens/NicheSelectionScreen';
 import { PlatformConnectScreen } from './src/screens/PlatformConnectScreen';
+import { resumePendingFinalizeOnWeb, runWebFinalizeReturnOnce, webResultMessage } from './src/api/connect';
+import { platformsStore } from './src/hooks/usePlatforms';
+import { refreshStreak, resetStreak } from './src/api/streak';
 import { PlanPreviewScreen } from './src/screens/PlanPreviewScreen';
 import type { FilmStyle, IdeaGoal, StudioVideo } from './src/data';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -46,6 +76,7 @@ import { ProVoiceStudioScreen } from './src/screens/ProVoiceStudioScreen';
 import { VoiceStudioScreen } from './src/screens/VoiceStudioScreen';
 import { ProHookStudioScreen } from './src/screens/ProHookStudioScreen';
 import { HookStudioScreen } from './src/screens/HookStudioScreen';
+import { AutopilotScreen } from './src/screens/AutopilotScreen';
 import { ScreenTransitionContainer, ScreenTransitionType } from './src/components/ScreenTransitionContainer';
 import { EdgeSwipeBackWrapper } from './src/components/EdgeSwipeBackWrapper';
 import { TabType } from './src/components/FloatingTabBar';
@@ -95,7 +126,8 @@ type Screen =
   | 'post-performance'
   | 'platform-growth'
   | 'voice-studio'
-  | 'hook-studio';
+  | 'hook-studio'
+  | 'autopilot';
 
 export default function App() {
   // Brand fonts (Plus Jakarta Sans + Playfair Display italic for "Earn.").
@@ -113,6 +145,30 @@ export default function App() {
   const [showSplash, setShowSplash] = useState(!webStart);
   const [currentScreen, setCurrentScreen] = useState<Screen>(webStart ?? 'welcome');
   const [previousScreen, setPreviousScreen] = useState<Screen>('welcome');
+
+  // Web: the provider sends the browser back to /connect/finalize?platform=&handle=.
+  // Finish the connection, clean the URL, and refresh the connected list. Renders nothing.
+  // If nobody was signed in yet (401), the handle is kept and finished right after sign-in.
+  const [connectNotice, setConnectNotice] = useState<string | null>(null);
+  React.useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const show = (result: Parameters<typeof webResultMessage>[0]) => {
+      const text = webResultMessage(result);
+      if (!text) return;
+      setConnectNotice(text);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setConnectNotice(null), 4500);
+    };
+    const refresh = () => platformsStore.refresh();
+    void runWebFinalizeReturnOnce(refresh).then(show);
+    const stopWatching = onAuthChange((session) => {
+      if (session) void resumePendingFinalizeOnWeb(refresh).then(show);
+    });
+    return () => {
+      stopWatching();
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
 
   // Lock horizontal shift/pan on web/mobile browsers to keep layout fixed and centralized
   React.useEffect(() => {
@@ -213,9 +269,10 @@ export default function App() {
     });
   };
 
+  // Name, handle and photo come from the signed-in Supabase user (see the effect below).
   const [userProfile, setUserProfile] = useState<UserProfileData>({
-    name: 'Pablo',
-    handle: '@pablocreates',
+    name: '',
+    handle: '',
     bio: 'Consistency is my superpower. Building my creator streak with Jarvis AI.',
     niche: 'Tech & Lifestyle Creator • Lagos',
     tier: 'free',
@@ -227,6 +284,19 @@ export default function App() {
     connectedPlatforms: [],
     niches: ['Lifestyle', 'Tech & AI', 'Storytelling'],
   });
+
+  // The plan is read from the backend (user_plans) when someone signs in. The Free/Pro switches and
+  // upgrade buttons only ask: they never change it (src/config/plan.ts).
+  const [planNotice, setPlanNotice] = useState<string | null>(null);
+  const planNoticeTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const requestTier = (next: Plan) => {
+    const current: Plan = userProfile.tier === 'pro' || userProfile.tier === 'founding' ? 'pro' : 'free';
+    const result = requestTierChange(current, next);
+    if (!result.message) return;
+    setPlanNotice(result.message);
+    if (planNoticeTimer.current) clearTimeout(planNoticeTimer.current);
+    planNoticeTimer.current = setTimeout(() => setPlanNotice(null), 3500);
+  };
 
   // Smart Navigation Handler: Instant (0ms) for bottom tabs & regular screens; Smart AI loader for generation workflows
   // Every page opens straight away. (There used to be a timed "Jarvis is
@@ -240,6 +310,12 @@ export default function App() {
     if (nextScreen === currentScreen) return;
     setPreviousScreen(currentScreen);
     setCurrentScreen(nextScreen);
+  };
+
+  // Alert.alert does nothing on react-native-web, so the web uses window.alert
+  const showAuthError = (message: string) => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') window.alert(`Sign-in failed: ${message}`);
+    else Alert.alert('Sign-in failed', message);
   };
 
   // Notifications that involve doing something open the right place
@@ -327,21 +403,78 @@ export default function App() {
     navigateTo('signin');
   };
 
-  const handleSignUpSubmit = (_username: string, _email: string) => {
-    setAuthUsername(_username);
-    setAuthEmail(_email);
-    setVerifyMode('signup');
-    setUserProfile(prev => ({ ...prev, name: _username || prev.name, tier: 'free' }));
-    navigateTo('verify-code');
+  // Email code sign-up / sign-in through Supabase (src/auth/email.ts): the code
+  // is emailed first, and the code screen only opens once it has been sent.
+  const emailBusy = React.useRef(false);
+  // The age they confirmed on the sign-up screen, sent with every code for this sign-up (a resend too)
+  const signUpAge = React.useRef<Record<string, unknown> | undefined>(undefined);
+  const sendEmailCode = async (email: string, username?: string): Promise<boolean> => {
+    try {
+      const result = await sendEmailOtp(email, { username, extraData: username ? signUpAge.current : undefined });
+      if (result.status === 'sent') return true;
+      showAuthError(result.message);
+      return false;
+    } catch (err) {
+      // e.g. EXPO_PUBLIC_SUPABASE_URL / _ANON_KEY not set: say so loudly
+      console.error('[auth] email sign-in failed:', err instanceof Error ? err.message : err);
+      showAuthError(err instanceof Error ? err.message : 'Could not send the code.');
+      return false;
+    }
   };
 
-  // One-tap Apple / Google sign-up (mock): the provider has already verified the
-  // person, so skip the email code and go straight to Home
-  const handleSocialSignUp = (_provider: 'apple' | 'google') => {
+  const handleSignUpSubmit = async (_username: string, _email: string, age?: number) => {
+    if (emailBusy.current) return;
+    emailBusy.current = true;
+    try {
+      if (age) signUpAge.current = ageConfirmationData(age);
+      if (!(await sendEmailCode(_email, _username))) return;
+      setAuthUsername(_username);
+      setAuthEmail(_email);
+      setVerifyMode('signup');
+      navigateTo('verify-code');
+    } finally {
+      emailBusy.current = false;
+    }
+  };
+
+  // One-tap sign-up. Google is real (Supabase); Apple is still a mock: the
+  // provider has already verified the person, so skip the email code and go
+  // straight to Home
+  const handleSocialSignUp = (provider: 'apple' | 'google', age?: number) => {
+    if (provider === 'google') {
+      // The age screen asks right after sign-in if the account has no confirmation
+      void handleGoogleSignIn('signup');
+      return;
+    }
     justSignedUp.current = true;
     setVerifyMode('signup');
-    setUserProfile(prev => ({ ...prev, tier: 'free' }));
     navigateTo('dashboard');
+  };
+
+  // Google sign-in / sign-up through Supabase (src/auth/google.ts). On the web the
+  // page leaves for Google and the session is picked up when it comes back (see
+  // the session check below); on phones it finishes here.
+  const googleBusy = React.useRef(false);
+  const handleGoogleSignIn = async (mode: 'signup' | 'signin') => {
+    if (googleBusy.current) return;
+    googleBusy.current = true;
+    try {
+      const result = await signInWithGoogle();
+      if (result.status === 'signedIn') {
+        if (mode === 'signup') justSignedUp.current = true;
+        setVerifyMode(mode);
+        navigateTo('dashboard');
+      } else if (result.status === 'error') {
+        showAuthError(result.message);
+      }
+      // 'redirecting' (web) and 'cancelled': nothing to do
+    } catch (err) {
+      // e.g. EXPO_PUBLIC_SUPABASE_URL / _ANON_KEY not set: say so loudly
+      console.error('[auth] Google sign-in failed:', err);
+      showAuthError(err instanceof Error ? err.message : 'Google sign-in failed.');
+    } finally {
+      googleBusy.current = false;
+    }
   };
 
   // Sign In Screen actions
@@ -354,11 +487,17 @@ export default function App() {
     navigateTo('niche');
   };
 
-  const handleSignInSubmit = (_email: string) => {
-    setAuthEmail(_email);
-    setVerifyMode('signin');
-    setUserProfile(prev => ({ ...prev, tier: 'free' }));
-    navigateTo('verify-code');
+  const handleSignInSubmit = async (_email: string) => {
+    if (emailBusy.current) return;
+    emailBusy.current = true;
+    try {
+      if (!(await sendEmailCode(_email))) return;
+      setAuthEmail(_email);
+      setVerifyMode('signin');
+      navigateTo('verify-code');
+    } finally {
+      emailBusy.current = false;
+    }
   };
 
   // Verify Code Screen actions
@@ -378,16 +517,176 @@ export default function App() {
     }
   };
 
+  // Checks the emailed code with Supabase. On true the code screen celebrates and
+  // calls handleVerifyCodeSuccess; the session is already saved, as after Google.
+  const handleVerifyCode = async (code: string): Promise<boolean> => {
+    try {
+      const result = await verifyEmailOtp(authEmail, code);
+      if (result.status === 'signedIn') return true;
+      showAuthError(result.message);
+      return false;
+    } catch (err) {
+      console.error('[auth] email code check failed:', err instanceof Error ? err.message : err);
+      showAuthError(err instanceof Error ? err.message : 'Could not check the code.');
+      return false;
+    }
+  };
+
+  const handleResendCode = () =>
+    sendEmailCode(authEmail, verifyMode === 'signup' ? authUsername : undefined);
+
   const handleVerifyCodeSuccess = (_email: string) => {
     if (verifyMode === 'signup') justSignedUp.current = true;
-    setUserProfile(prev => ({ ...prev, tier: 'free' }));
     // Sign-up and sign-in both land on Home; Home's day-0 welcome greets new creators
     navigateTo('dashboard');
   };
 
   const handleLogout = () => {
+    // End the Supabase session (if any) on this device; mock sign-ins have none
+    signOut().catch((err) => console.warn('[auth] sign-out:', err));
+    applySession(null); // clear the profile right away
     navigateTo(Platform.OS === 'web' ? 'signin' : 'welcome');
   };
+
+  // Permanent deletion: the backend removes the data and the sign-in; then this device signs out like a normal logout
+  const handleDeleteAccount = async (typed: string): Promise<string | null> => {
+    const result = await deleteMyAccount(typed, { post: (endpoint, body) => apiClient.post(endpoint, body) });
+    if (!result.ok) return result.message;
+    handleLogout();
+    return null;
+  };
+
+  // The profile (name, handle, photo) is the signed-in user's: built from the
+  // session at startup and on every auth change, and cleared on sign-out so the
+  // next person never sees the previous one.
+  // TODO(profile-save): edits in the profile modal stay local; persist to Supabase user_metadata.
+  const [ageGate, setAgeGate] = React.useState(false);
+  const appliedIdentity = React.useRef<{ id: string; key: string } | null>(null);
+  const applySession = React.useCallback((session: Session | null) => {
+    if (!session) {
+      setAgeGate(false);
+      appliedIdentity.current = null;
+      resetStreak();
+      setUserProfile((prev) => ({
+        ...prev,
+        name: '',
+        handle: '',
+        avatarId: undefined,
+        avatarSource: undefined,
+        customAvatarUri: undefined,
+        tier: 'free',
+      }));
+      return;
+    }
+    void refreshStreak(); // the creator's real streak (the card also loads it on open)
+    // Any account without an age confirmation (first Google sign-in, or an older account) waits on the age screen
+    setAgeGate(needsAgeGate(session.user.user_metadata));
+    const identity = profileFromUser(session.user);
+    const key = JSON.stringify(identity);
+    const last = appliedIdentity.current;
+    // Token refreshes keep the same user and details: do not overwrite local edits.
+    if (last && last.id === session.user.id && last.key === key) return;
+    appliedIdentity.current = { id: session.user.id, key };
+    // A brand-new creator gets the welcome email and the start of the email sequence (the backend sends it at most once)
+    void requestWelcome(session.user, { post: () => apiClient.post<{ welcomed?: boolean }>('/api/onboarding/welcome') });
+    // The plan comes from the backend; if it cannot be read the creator stays on what they had (free by default)
+    const userId = session.user.id;
+    void fetchPlan(userId).then((plan) => {
+      if (plan && appliedIdentity.current?.id === userId) setUserProfile((prev) => ({ ...prev, tier: plan }));
+    });
+    setUserProfile((prev) => ({
+      ...prev,
+      name: identity.name,
+      handle: identity.handle,
+      avatarId: identity.avatarUrl ? 'custom' : undefined,
+      avatarSource: undefined,
+      customAvatarUri: identity.avatarUrl ?? undefined,
+    }));
+  }, []);
+
+  React.useEffect(() => {
+    void consentStore.load();
+  }, []);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    getCurrentSession()
+      .then((session) => {
+        if (cancelled) return;
+        applySession(session);
+      })
+      .catch((err) => console.error('[auth] could not read the profile:', err));
+    const stop = onAuthChange((session) => {
+      if (!cancelled) applySession(session);
+    });
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, [applySession]);
+
+  // A saved Supabase session (or, on the web, one coming back from Google) skips
+  // the welcome / sign-in screens. Without the EXPO_PUBLIC_SUPABASE_* settings this
+  // logs the error and the app carries on with its sample-data sign-in.
+  React.useEffect(() => {
+    let cancelled = false;
+    getCurrentSession()
+      .then((session) => {
+        if (cancelled || !session) return;
+        setCurrentScreen(prev => (prev === 'welcome' || prev === 'signin' ? 'dashboard' : prev));
+      })
+      .catch((err) => console.error('[auth] could not restore the session:', err));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Web: the website and the backend send people here with a note on the address
+  // (?ref= a referral link, ?payment=success / ?cancelled=true from checkout, ?connected= and
+  // ?error= from a connect). Keep the referral code until signup, show one toast, then clean the
+  // address so a refresh does not repeat it. See src/api/landingParams.ts.
+  const [landingToast, setLandingToast] = useState<string | null>(null);
+  React.useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const params = parseLandingParams(window.location.search);
+    if (!hasLandingParams(params)) return;
+    rememberReferral(params.ref, localReferralStore);
+    const here = window.location.pathname + window.location.search + window.location.hash;
+    window.history.replaceState(null, '', stripLandingParams(here, params));
+    const text = landingNotice(params);
+    if (text) {
+      setLandingToast(text);
+      setTimeout(() => setLandingToast(null), 4500);
+    }
+    // The plan arrives through the billing webhook, a moment after checkout: look again a few times
+    if (params.payment === 'success') {
+      [0, 4000, 10000].forEach((delay) =>
+        setTimeout(() => {
+          void getCurrentSession()
+            .then((session) => (session ? fetchPlan(session.user.id) : null))
+            .then((plan) => {
+              if (plan) setUserProfile((prev) => ({ ...prev, tier: plan }));
+            })
+            .catch(() => undefined);
+        }, delay),
+      );
+    }
+  }, []);
+
+  // A referral code kept from the link is claimed once the creator is signed in (the backend
+  // links it to the referrer). It stays kept if that fails, and is tried again at the next sign-in.
+  React.useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const claim = () =>
+      void claimStoredReferral({
+        store: localReferralStore,
+        post: (code) => apiClient.post('/api/referral/claim', { code }),
+      });
+    getCurrentSession().then((session) => session && claim()).catch(() => undefined);
+    return onAuthChange((session) => {
+      if (session) claim();
+    });
+  }, []);
 
   const getTransitionType = (screen: Screen): ScreenTransitionType => {
     if (
@@ -455,6 +754,8 @@ export default function App() {
         return 'create';
       case 'hook-studio':
         return 'create';
+      case 'autopilot':
+        return 'create';
       case 'schedule':
         return 'dashboard';
       default:
@@ -466,7 +767,7 @@ export default function App() {
   const breakpoint = useBreakpoint();
   const SIDEBAR_FOR: Partial<Record<Screen, SidebarId>> = {
     dashboard: 'home', 'mission-detail': 'home', 'jarvis-pro': 'home',
-    create: 'create', 'idea-detail': 'create', composer: 'create', 'content-angle': 'create', script: 'create', caption: 'create',
+    create: 'create', autopilot: 'create', 'idea-detail': 'create', composer: 'create', 'content-angle': 'create', script: 'create', caption: 'create',
     quests: 'quests', 'challenge-detail': 'quests',
     growth: 'growth', 'audience-breakdown': 'growth', 'post-performance': 'growth', 'platform-growth': 'growth',
     schedule: 'schedule', repurpose: 'repurpose', 'hook-studio': 'hook-studio', 'voice-studio': 'voice-studio',
@@ -508,7 +809,7 @@ export default function App() {
   const studioRail = showSidebar && wideEnough ? STUDIO_FOR[currentScreen] : undefined;
   const PAGE_TITLE: Partial<Record<Screen, string>> = {
     composer: 'New post', 'idea-detail': 'Idea', 'content-angle': 'Ideas', script: 'Script', caption: 'Caption',
-    'mission-detail': 'Today’s quest', 'challenge-detail': 'Weekly challenge', 'jarvis-pro': 'Jarvis Pro',
+    autopilot: 'Autopilot', 'mission-detail': 'Today’s quest', 'challenge-detail': 'Weekly challenge', 'jarvis-pro': 'Jarvis Pro',
     'audience-breakdown': 'Your audience', 'post-performance': 'Post performance', 'platform-growth': 'Platform growth',
   };
   const innerBack = MAIN_PAGES.includes(currentScreen) ? null : getBackScreen(currentScreen);
@@ -536,7 +837,7 @@ export default function App() {
       onOpenProfile={() => { close?.(); setShowProfileFromMenu(true); }}
       onOpenPro={() => { close?.(); navigateTo('jarvis-pro'); }}
       persona={desktopPersona}
-      onToggleTier={() => setUserProfile((prev) => ({ ...prev, tier: prev.tier === 'pro' || prev.tier === 'founding' ? 'free' : 'pro' }))}
+      onToggleTier={() => requestTier(desktopTier === 'pro' ? 'free' : 'pro')}
       onTogglePersona={handleTogglePersona}
     />
   );
@@ -615,6 +916,21 @@ export default function App() {
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <View style={styles.container} onStartShouldSetResponderCapture={() => { if (Platform.OS !== 'web') mascotActivity(); return false; }}>
         <StatusBar style="dark" />
+        <BrandToast message={connectNotice ?? planNotice ?? landingToast} />
+        <ConsentBanner />
+        {ageGate ? (
+          <AgeGate
+            onConfirm={async () => {
+              const ok = await confirmAge({
+                updateUserData: async (data) => !(await getSupabase().auth.updateUser({ data })).error,
+                signOut,
+              });
+              if (ok) setAgeGate(false);
+              return ok;
+            }}
+            onDecline={() => void declineAge({ signOut }).then(() => { applySession(null); navigateTo(Platform.OS === 'web' ? 'signin' : 'welcome'); })}
+          />
+        ) : null}
 
         <View style={showSidebar ? styles.desktopRow : styles.fill}>
           {showSidebar && renderMenu()}
@@ -699,8 +1015,12 @@ export default function App() {
             onBack={Platform.OS === 'web' ? undefined : handleBackFromSignIn}
             onCreateAccount={handleCreateAccountFromSignIn}
             onSubmit={handleSignInSubmit}
-            onSocialSignIn={() => {
-              setUserProfile(prev => ({ ...prev, tier: 'free' }));
+            onSocialSignIn={(provider) => {
+              if (provider === 'google') {
+                void handleGoogleSignIn('signin');
+                return;
+              }
+              // Apple: still a mock, goes straight in
               navigateTo('dashboard');
             }}
           />
@@ -714,6 +1034,8 @@ export default function App() {
             onBack={handleBackFromVerifyCode}
             onEditEmail={handleEditEmailFromVerifyCode}
             onSuccess={handleVerifyCodeSuccess}
+            onVerify={handleVerifyCode}
+            onResend={handleResendCode}
           />
         )}
 
@@ -737,7 +1059,7 @@ export default function App() {
           (
             <DashboardScreen
               tier={userProfile?.tier === 'pro' || userProfile?.tier === 'founding' ? 'pro' : 'free'}
-              onSwitchToFree={() => setUserProfile(prev => ({ ...prev, tier: 'free' }))}
+              onSwitchToFree={() => requestTier('free')}
               onOpenVoiceStudio={() => {
                 setVoiceScript(undefined);
                 navigateTo('voice-studio');
@@ -748,14 +1070,14 @@ export default function App() {
               onOpenQuest={() => navigateTo('quests')}
               onOpenJarvisPro={() => navigateTo('jarvis-pro')}
               onSwitchToPro={() => {
-                setUserProfile(prev => ({ ...prev, tier: 'pro' }));
+                requestTier('pro');
               }}
               userPersona={userPersona}
               onTogglePersona={handleTogglePersona}
               onOpenSchedule={() => navigateTo('schedule')}
               onNavigateTab={handleTabNavigation}
               userProfile={userProfile}
-              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
             />
           )
         )}
@@ -764,11 +1086,11 @@ export default function App() {
           (
             <MissionDetailScreen
               onBack={() => navigateTo(previousScreen ? previousScreen : 'quests')}
-              onSwitchToFree={() => setUserProfile(prev => ({ ...prev, tier: 'free' }))}
+              onSwitchToFree={() => requestTier('free')}
               userPersona={userPersona}
               onTogglePersona={handleTogglePersona}
               onOpenJarvisPro={() => navigateTo('jarvis-pro')}
-              onSwitchToPro={() => setUserProfile(prev => ({ ...prev, tier: 'pro' }))}
+              onSwitchToPro={() => requestTier('pro')}
               onLogout={handleLogout}
               onOpenCreateIdea={() => navigateTo('create')}
               onOpenScript={(title) => {
@@ -784,7 +1106,7 @@ export default function App() {
               }}
               onNavigateTab={handleTabNavigation}
               userProfile={userProfile}
-              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
             />
           )
         )}
@@ -798,6 +1120,7 @@ export default function App() {
                 navigateTo('voice-studio');
               }}
               onOpenHookStudio={() => navigateTo('hook-studio')}
+              onOpenAutopilot={() => navigateTo('autopilot')}
               onLogout={handleLogout}
               onOpenSchedule={() => navigateTo('schedule')}
               onOpenJarvisPro={() => navigateTo('jarvis-pro')}
@@ -829,13 +1152,13 @@ export default function App() {
               userPersona={userPersona}
               onTogglePersona={handleTogglePersona}
               onSwitchToPro={() => {
-                setUserProfile(prev => ({ ...prev, tier: 'pro' }));
+                requestTier('pro');
               }}
               onSwitchToFree={() => {
-                setUserProfile(prev => ({ ...prev, tier: 'free' }));
+                requestTier('free');
               }}
               userProfile={userProfile}
-              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
             />
           )
         )}
@@ -844,8 +1167,8 @@ export default function App() {
           (
             <ScheduleScreen
               tier={userProfile?.tier === 'pro' || userProfile?.tier === 'founding' ? 'pro' : 'free'}
-              onSwitchToPro={() => setUserProfile(prev => ({ ...prev, tier: 'pro' }))}
-              onSwitchToFree={() => setUserProfile(prev => ({ ...prev, tier: 'free' }))}
+              onSwitchToPro={() => requestTier('pro')}
+              onSwitchToFree={() => requestTier('free')}
               userPersona={userPersona}
               onTogglePersona={handleTogglePersona}
               onBack={() => navigateTo(previousScreen ? previousScreen : 'dashboard')}
@@ -860,7 +1183,7 @@ export default function App() {
               }}
               onNavigateTab={handleTabNavigation}
               userProfile={userProfile}
-              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
             />
           )
         )}
@@ -869,12 +1192,12 @@ export default function App() {
           (
             <GrowthScreen
               tier={userProfile?.tier === 'pro' || userProfile?.tier === 'founding' ? 'pro' : 'free'}
-              onSwitchToFree={() => setUserProfile(prev => ({ ...prev, tier: 'free' }))}
+              onSwitchToFree={() => requestTier('free')}
               onBackToDashboard={() => navigateTo('dashboard')}
               onLogout={handleLogout}
               onOpenJarvisPro={() => navigateTo('jarvis-pro')}
               onSwitchToPro={() => {
-                setUserProfile(prev => ({ ...prev, tier: 'pro' }));
+                requestTier('pro');
               }}
               userPersona={userPersona}
               onTogglePersona={handleTogglePersona}
@@ -891,7 +1214,7 @@ export default function App() {
                 navigateTo('repurpose');
               }}
               userProfile={userProfile}
-              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
             />
           )
         )}
@@ -900,13 +1223,13 @@ export default function App() {
           <JarvisProScreen
             onBack={() => navigateTo(previousScreen ? previousScreen : 'growth')}
             onUpgraded={() => {
-              setUserProfile(prev => ({ ...prev, tier: 'pro' }));
+              requestTier('pro');
               navigateTo('dashboard');
             }}
             onLogout={handleLogout}
             onNavigateTab={handleTabNavigation}
             userProfile={userProfile}
-            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
           />
         )}
 
@@ -919,7 +1242,7 @@ export default function App() {
                 navigateTo('voice-studio');
               }}
               onOpenHookStudio={() => navigateTo('hook-studio')}
-              onSwitchToFree={() => setUserProfile(prev => ({ ...prev, tier: 'free' }))}
+              onSwitchToFree={() => requestTier('free')}
               onBackToDashboard={() => navigateTo('dashboard')}
               onLogout={handleLogout}
               onOpenMissionDetail={() => navigateTo('mission-detail')}
@@ -927,13 +1250,13 @@ export default function App() {
               onOpenSchedule={() => navigateTo('schedule')}
               onOpenJarvisPro={() => navigateTo('jarvis-pro')}
               onSwitchToPro={() => {
-                setUserProfile(prev => ({ ...prev, tier: 'pro' }));
+                requestTier('pro');
               }}
               userPersona={userPersona}
               onTogglePersona={handleTogglePersona}
               onNavigateTab={handleTabNavigation}
               userProfile={userProfile}
-              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
             />
           )
         )}
@@ -944,7 +1267,7 @@ export default function App() {
             userPersona={userPersona}
             onTogglePersona={handleTogglePersona}
             onOpenJarvisPro={() => navigateTo('jarvis-pro')}
-            onSwitchToPro={() => setUserProfile(prev => ({ ...prev, tier: 'pro' }))}
+            onSwitchToPro={() => requestTier('pro')}
             onLogout={handleLogout}
             onOpenComposer={(idea?: string, platform?: string, questDraft?: any) => {
               if (idea) setComposerIdeaTitle(idea);
@@ -959,7 +1282,7 @@ export default function App() {
             }}
             onNavigateTab={handleTabNavigation}
             userProfile={userProfile}
-            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
           />
         )}
 
@@ -979,7 +1302,7 @@ export default function App() {
             }}
             onNavigateTab={handleTabNavigation}
             userProfile={userProfile}
-            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
           />
         )}
 
@@ -999,7 +1322,7 @@ export default function App() {
             onOpenJarvisPro={() => navigateTo('jarvis-pro')}
             onNavigateTab={handleTabNavigation}
             userProfile={userProfile}
-            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
           />
         )}
 
@@ -1007,7 +1330,7 @@ export default function App() {
           (
             <ContentAngleScreen
               tier={userProfile?.tier === 'pro' || userProfile?.tier === 'founding' ? 'pro' : 'free'}
-              onSwitchToFree={() => setUserProfile(prev => ({ ...prev, tier: 'free' }))}
+              onSwitchToFree={() => requestTier('free')}
               onBack={() => navigateTo(previousScreen ? previousScreen : 'create')}
               onLogout={handleLogout}
               onOpenSchedule={() => navigateTo('schedule')}
@@ -1015,7 +1338,7 @@ export default function App() {
               onUseIdea={handleUseIdea}
               onNavigateTab={handleTabNavigation}
               userProfile={userProfile}
-              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
             />
           )
         )}
@@ -1024,7 +1347,7 @@ export default function App() {
           (
             <ScriptScreen
               tier={userProfile?.tier === 'pro' || userProfile?.tier === 'founding' ? 'pro' : 'free'}
-              onSwitchToFree={() => setUserProfile(prev => ({ ...prev, tier: 'free' }))}
+              onSwitchToFree={() => requestTier('free')}
               onOpenVoiceStudio={(script) => {
                 setVoiceScript(script);
                 navigateTo('voice-studio');
@@ -1043,7 +1366,7 @@ export default function App() {
               }}
               onNavigateTab={handleTabNavigation}
               userProfile={userProfile}
-              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
             />
           )
         )}
@@ -1052,7 +1375,7 @@ export default function App() {
           (
             <CaptionScreen
               tier={userProfile?.tier === 'pro' || userProfile?.tier === 'founding' ? 'pro' : 'free'}
-              onSwitchToFree={() => setUserProfile(prev => ({ ...prev, tier: 'free' }))}
+              onSwitchToFree={() => requestTier('free')}
               ideaTitle={selectedIdeaTitle}
               onBack={() => navigateTo(previousScreen ? previousScreen : 'create')}
               onLogout={handleLogout}
@@ -1069,7 +1392,7 @@ export default function App() {
               }}
               onNavigateTab={handleTabNavigation}
               userProfile={userProfile}
-              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+              onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
             />
           )
         )}
@@ -1079,12 +1402,12 @@ export default function App() {
             // Free and Pro share the glass Repurpose studio (Pro: unlimited + plan the order)
             <RepurposeScreen
               tier={userProfile?.tier === 'pro' || userProfile?.tier === 'founding' ? 'pro' : 'free'}
-              onSwitchToFree={() => setUserProfile(prev => ({ ...prev, tier: 'free' }))}
+              onSwitchToFree={() => requestTier('free')}
               ideaTitle={selectedIdeaTitle}
               userProfile={userProfile}
               userPersona={userPersona}
               onTogglePersona={handleTogglePersona}
-              onSwitchToPro={() => setUserProfile(prev => ({ ...prev, tier: 'pro' }))}
+              onSwitchToPro={() => requestTier('pro')}
               onBack={() => navigateTo(previousScreen ? previousScreen : 'create')}
               onNavigateTab={handleTabNavigation}
               onOpenJarvisPro={() => navigateTo('jarvis-pro')}
@@ -1125,7 +1448,7 @@ export default function App() {
             }}
             onNavigateTab={handleTabNavigation}
             userProfile={userProfile}
-            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
           />
         )}
 
@@ -1135,7 +1458,7 @@ export default function App() {
             onBack={() => navigateTo(previousScreen ? previousScreen : 'create')}
             onLogout={handleLogout}
             onOpenJarvisPro={() => navigateTo('jarvis-pro')}
-            onSwitchToFree={() => setUserProfile(prev => ({ ...prev, tier: 'free' }))}
+            onSwitchToFree={() => requestTier('free')}
             onUseHook={(title, hook, style) => {
               setComposerQuestDraft(null);
               setComposerIdeaTitle(title);
@@ -1146,7 +1469,19 @@ export default function App() {
             }}
             onNavigateTab={handleTabNavigation}
             userProfile={userProfile}
-            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
+          />
+        )}
+
+        {currentScreen === 'autopilot' && (
+          <AutopilotScreen
+            onBack={() => navigateTo('create')}
+            onLogout={handleLogout}
+            onOpenJarvisPro={() => navigateTo('jarvis-pro')}
+            onSwitchToFree={() => requestTier('free')}
+            onNavigateTab={handleTabNavigation}
+            userProfile={userProfile}
+            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
           />
         )}
 
@@ -1174,7 +1509,7 @@ export default function App() {
             onOpenContentAngle={() => navigateTo('content-angle')}
             onNavigateTab={handleTabNavigation}
             userProfile={userProfile}
-            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
           />
         )}
 
@@ -1212,7 +1547,7 @@ export default function App() {
             onOpenContentAngle={() => navigateTo('content-angle')}
             onNavigateTab={handleTabNavigation}
             userProfile={userProfile}
-            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
           />
         )}
 
@@ -1240,9 +1575,10 @@ export default function App() {
             }}
             onNavigateTab={handleTabNavigation}
             userProfile={userProfile}
-            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
           />
         )}
+          {isComingSoonScreen(currentScreen) && <ComingSoon onBack={() => navigateTo('dashboard')} />}
           </ScreenTransitionContainer>
         </EdgeSwipeBackWrapper>
             </View>
@@ -1264,16 +1600,18 @@ export default function App() {
           initialSubTab="accounts"
           onClose={() => setShowAccountsFromNote(false)}
           onLogout={handleLogout}
+          onDeleteAccount={handleDeleteAccount}
           initialProfile={userProfile}
-          onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+          onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
         />
 
         <UserProfileModal
           visible={showProfileFromMenu}
           onClose={() => setShowProfileFromMenu(false)}
           onLogout={handleLogout}
+          onDeleteAccount={handleDeleteAccount}
           initialProfile={userProfile}
-          onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: updated.tier || prev.tier || 'free' }))}
+          onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
         />
 
         {/* Ask Jarvis from anywhere in the app; Ghost does the jobs */}

@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useQueue } from '../hooks/useQueue';
+import { withRealScheduledDays } from '../api/queueMapping';
 import { TourTarget, useTourScroll } from '../components/tour/GhostTour';
 import { IdeasStrip } from '../components/web/IdeasStrip';
 import {
@@ -36,6 +38,8 @@ import { BrandToast } from '../components/BrandToast';
 import { sFont, sPadding, moderateScale, isNarrowScreen } from '../utils/responsive';
 import { HeaderDualModePills, UserPersona } from '../components/HeaderDualModePills';
 import { NotificationsSheet, useUnreadNotifications } from '../components/notifications/NotificationsSheet';
+import { firstNameOf } from '../auth/profile';
+import { JarvisOrb } from '../components/JarvisOrb';
 
 interface DashboardScreenProps {
   onLogout?: () => void;
@@ -682,17 +686,15 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     };
   }, [ghostFloatY, ghostScale, flamePulse]);
 
+  // scheduledDays come from the real queue; completed/freeze days are demo streak history.
+  // TODO(demo): completedDays / freezeDays in CALENDAR_DATA_CHRONOLOGICAL
+  const { posts: queuePosts } = useQueue();
   const calendarMonthsData: MonthData[] = useMemo(() => {
-    if (isNewUser) {
-      return CALENDAR_DATA_CHRONOLOGICAL.map((m) => ({
-        ...m,
-        completedDays: [],
-        scheduledDays: [],
-        freezeDays: [],
-      }));
-    }
-    return CALENDAR_DATA_CHRONOLOGICAL;
-  }, [isNewUser]);
+    const base = isNewUser
+      ? CALENDAR_DATA_CHRONOLOGICAL.map((m) => ({ ...m, completedDays: [], freezeDays: [] }))
+      : CALENDAR_DATA_CHRONOLOGICAL;
+    return withRealScheduledDays(base, queuePosts);
+  }, [isNewUser, queuePosts]);
 
   const selectedMonthIndexRef = useRef(selectedMonthIndex);
   useEffect(() => {
@@ -1031,7 +1033,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             <HomeDayZero
               tier={tier}
               onOpenVoiceStudio={onOpenVoiceStudio}
-              firstName={userProfile?.name?.split(' ')[0]}
+              firstName={firstNameOf(userProfile?.name) || undefined}
               isDark={isDark}
               onPlanFirstPost={() => (onNavigateTab ? onNavigateTab('create') : undefined)}
               onOpenSchedule={onOpenSchedule}
@@ -1040,7 +1042,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             />
           ) : (
             <HomeReturning
-              firstName={userProfile?.name?.split(' ')[0]}
+              firstName={firstNameOf(userProfile?.name) || undefined}
               onPlanPost={() => onNavigateTab?.('create')}
               onOpenSchedule={onOpenSchedule}
               onOpenGrowth={() => onNavigateTab?.('growth')}
@@ -1808,11 +1810,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                   },
                 ]}
               >
-                <Image
-                  source={require('../../assets/images/jarvis-core-flame.png')}
-                  style={styles.modalPureStarImage}
-                  resizeMode="contain"
-                />
+                <JarvisOrb size={56} />
               </Animated.View>
 
               <Text style={styles.modalTitle}>Mission 1: The Reel Hook 🚀</Text>

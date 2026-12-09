@@ -28,8 +28,9 @@ import { GlassBackdrop } from '../components/glass/GlassBackdrop';
 import { FitLines } from '../components/ui/FitLines';
 import { JarvisOrb } from '../components/JarvisOrb';
 import { CalendarSheet } from '../components/home/CalendarSheet';
+import { showAutoPostUpsell } from '../config/features';
 import { TodayCard, WeekStrip, PostRow, EmptyDay, PlatformMixCard, BestTimeCard, AutoPostCard } from '../components/schedule/ScheduleBlocks';
-import { getWeekSchedule } from '../data';
+import { useQueue } from '../hooks/useQueue';
 import type { UserPersona } from '../components/HeaderDualModePills';
 import { ds } from '../theme/colors';
 
@@ -224,7 +225,8 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
   const tourScroll = useTourScroll();
   const isDark = false;
   const isNewUser = (userPersona || userProfile?.userPersona || 'new') === 'new';
-  const week = getWeekSchedule(isNewUser ? 'new' : 'returning');
+  // The creator's real queue (posts table). Empty queue -> the existing empty states below.
+  const { week } = useQueue(isNewUser ? 'new' : 'returning');
   const [dayIndex, setDayIndex] = useState(week.todayIndex);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const selectedDayData = week.days[dayIndex];
@@ -247,6 +249,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
   const [activeTab, setActiveTab] = useState<TabType>('create');
   const [selectedDay, setSelectedDay] = useState<number>(15);
   const [calendarSelectedDay, setCalendarSelectedDay] = useState<number>(15);
+  // TODO(demo): legacy in-screen modals (not reachable from the current layout) still use INITIAL_POSTS
   const [posts, setPosts] = useState<ScheduledPost[]>(INITIAL_POSTS);
 
   // Modals
@@ -481,11 +484,14 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               <AutoPostCard isNewUser={isNewUser} />
             </Reanimated.View>
           ) : (
-            <Pressable onPress={onOpenJarvisPro} hitSlop={6} style={styles.proNote} accessibilityRole="button">
-              <Text style={styles.proNoteText}>
-                Free plans let you plan and track posts. <Text style={styles.proNoteLink}>Pro posts for you at the best time.</Text>
-              </Text>
-            </Pressable>
+            // Beta: everyone can post and schedule, so the Pro note shows only once payments are on
+            showAutoPostUpsell(false) && (
+              <Pressable onPress={onOpenJarvisPro} hitSlop={6} style={styles.proNote} accessibilityRole="button">
+                <Text style={styles.proNoteText}>
+                  Free plans let you plan and track posts. <Text style={styles.proNoteLink}>Pro posts for you at the best time.</Text>
+                </Text>
+              </Pressable>
+            )
           )}
 
           {/* Bottom Space for Floating Tab Bar */}

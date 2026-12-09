@@ -24,6 +24,23 @@ import { AnimatedCompletionModal } from '../components/AnimatedCompletionModal';
 import { TinyGoldCheck } from '../components/CreatorStoryModal';
 import { SocialBrandIcon } from '../components/SocialBrandIcon';
 import { sFont } from '../utils/responsive';
+import { usePlatforms } from '../hooks/usePlatforms';
+import { useConnect } from '../hooks/useConnect';
+import { POST_PLATFORMS, mediaRequiredFor } from '../config/platforms';
+import { pickFromLibrary, readWebVideoDuration } from '../utils/media';
+import { useTikTokSettings } from '../hooks/useTikTokSettings';
+import { captionBrief, composePost, describeAiError, platformIdFor } from '../api/ai';
+import { TikTokSettingsCard } from '../components/composer/TikTokSettingsCard';
+import {
+  describePostError,
+  describeSummary,
+  labelFor,
+  nextOccurrence,
+  publishNow,
+  schedulePost,
+  type PostSummary,
+} from '../api/posts';
+import { refreshStreak } from '../api/streak';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -55,40 +72,19 @@ interface PlatformOption {
   name: string;
   shortName: string;
   format: string;
-  platformType: 'tiktok' | 'instagram' | 'youtube' | 'threads';
+  platformType: string;
 }
 
-const PRO_PLATFORMS: PlatformOption[] = [
-  {
-    id: 'tiktok',
-    name: 'TikTok',
-    shortName: 'TikTok',
-    format: '9:16 Video / Reels',
-    platformType: 'tiktok',
-  },
-  {
-    id: 'instagram',
-    name: 'Instagram',
-    shortName: 'Instagram',
-    format: 'Reels & Carousels',
-    platformType: 'instagram',
-  },
-  {
-    id: 'youtube',
-    name: 'YouTube',
-    shortName: 'YouTube',
-    format: 'Shorts & Community',
-    platformType: 'youtube',
-  },
-  {
-    id: 'threads',
-    name: 'Threads',
-    shortName: 'Threads',
-    format: 'Text & Visuals',
-    platformType: 'threads',
-  },
-];
+// Built from the shared platform list (src/config/platforms.ts), the same for every screen
+const PRO_PLATFORMS: PlatformOption[] = POST_PLATFORMS.map((p) => ({
+  id: p.id,
+  name: p.name,
+  shortName: p.shortName,
+  format: p.format,
+  platformType: p.id,
+}));
 
+// TODO(demo): sample ideas are static demo content; see FEATURE_MAP
 const SAMPLE_IDEAS = [
   '3 creator mistakes I stopped making this year',
   'How I batch-film 10 videos in 2 hours without burn out',
@@ -141,6 +137,7 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
     initialPlatform ? [initialPlatform] : []
   );
   const [selectedCategoryChip, setSelectedCategoryChip] = useState('Personal Lesson');
+  // TODO(demo): the time slot is fixed at 7:30 PM (no picker in this screen yet)
   const [selectedTimeSlot, setSelectedTimeSlot] = useState('7:30 PM (Peak Reach)');
   const [showAllPlatformsModal, setShowAllPlatformsModal] = useState(false);
   const [showChangeIdeaModal, setShowChangeIdeaModal] = useState(false);
@@ -149,7 +146,20 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
     name: string;
     size: string;
     type: 'video' | 'image';
+    /** Kept from the picker so the file can be uploaded */
+    mimeType?: string;
+    sizeBytes?: number;
+    /** Video length in seconds when known (TikTok's per-account limit) */
+    duration?: number;
   } | null>(null);
+  const [polishing, setPolishing] = useState(false);
+  // TikTok settings: the card shows only with TikTok selected and a video attached
+  const tiktokActive = selectedPlatforms.includes('tiktok') && uploadedMedia?.type === 'video';
+  const tiktok = useTikTokSettings({ active: tiktokActive, videoDurationSec: uploadedMedia?.duration ?? null });
+  const { isConnected, loading: platformsLoading } = usePlatforms();
+  // Connecting: the real provider flow; the list refreshes when it finishes so the card becomes selectable
+  const connect = useConnect(isConnected);
+  const publishingRef = useRef(false);
   const [localAttachedAudio, setLocalAttachedAudio] = useState<AttachedAudioData | null>(
     attachedAudio || null
   );
@@ -234,14 +244,14 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
     }
   }, [questDraft]);
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, ms = 2500) => {
     if (Platform.OS !== 'web') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
     setToastMessage(msg);
     setTimeout(() => {
       setToastMessage(null);
-    }, 2500);
+    }, ms);
   };
 
   const triggerModalPop = () => {
@@ -261,12 +271,24 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
     if (Platform.OS !== 'web') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
+    // Only connected platforms can be picked; tapping any other starts its connect flow
+    if (!selectedPlatforms.includes(id) && !isConnected(id)) {
+      if (platformsLoading) showToast('Checking your connected platforms. Try again in a moment.', 3500);
+      else void connect.toggle(id);
+      return;
+    }
     if (selectedPlatforms.includes(id)) {
       setSelectedPlatforms(selectedPlatforms.filter((p) => p !== id));
     } else {
       setSelectedPlatforms([...selectedPlatforms, id]);
     }
   };
+
+  useEffect(() => {
+    if (connect.message) showToast(connect.message, 3500);
+    // showToast only sets state
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connect.message]);
 
   const openFilePicker = (type: 'media' | 'thumbnail') => {
     if (Platform.OS !== 'web') {
@@ -281,54 +303,118 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
         if (file) {
           const url = URL.createObjectURL(file);
           const isVideo = file.type.startsWith('video') || file.name.endsWith('.mp4') || file.name.endsWith('.mov');
+          const setDuration = (duration?: number) =>
+            setUploadedMedia((m) => (m && m.uri === url ? { ...m, duration } : m));
+          if (isVideo) void readWebVideoDuration(url).then(setDuration);
           setUploadedMedia({
             uri: url,
             name: file.name,
             size: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
             type: isVideo ? 'video' : 'image',
+            mimeType: file.type || undefined,
+            sizeBytes: file.size,
           });
           showToast(`📁 ${file.name} attached!`);
         }
       };
       input.click();
     } else {
-      setUploadedMedia({
-        uri: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800',
-        name: type === 'thumbnail' ? '4K_Thumbnail_HighCTR.png' : '4K_Reel_Master_60FPS.mp4',
-        size: '18.4 MB',
-        type: type === 'thumbnail' ? 'image' : 'video',
+      // Real camera roll (expo-image-picker); the thumbnail slot takes an image only
+      void pickFromLibrary(type === 'thumbnail' ? 'image' : 'any').then((m) => {
+        if (!m) return;
+        setUploadedMedia({
+          uri: m.uri,
+          name: m.fileName ?? (m.kind === 'video' ? 'Video' : 'Image'),
+          size: m.sizeBytes ? `${(m.sizeBytes / (1024 * 1024)).toFixed(1)} MB` : '',
+          type: m.kind,
+          mimeType: m.mimeType,
+          sizeBytes: m.sizeBytes,
+          duration: m.duration,
+        });
+        showToast('Media attached!');
       });
-      showToast('4K Media attached!');
     }
   };
 
-  const handlePublishNow = () => {
-    if (Platform.OS !== 'web') {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  // Posts now or schedules through the backend (src/api/posts.ts); the celebration shows only on real success
+  const runPublish = async (mode: 'now' | 'schedule') => {
+    if (publishingRef.current) return;
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (!selectedPlatforms.some((p) => isConnected(p))) {
+      showToast('Select at least one platform before scheduling', 3500);
+      return;
     }
-    setCompletionData({
-      title: 'Post Published Successfully!',
-      subtitle: `Your content is live on ${selectedPlatforms.map((p) => p.toUpperCase()).join(', ')}.`,
-      badgeText: '👑 PRO INSTANT PUBLISH',
-      xpEarned: 50,
-      speechBubble: 'Boom! Algorithmic reach multiplier engaged! 🚀',
-    });
+    const connected = selectedPlatforms.filter((p) => isConnected(p));
+    if (connected.length < selectedPlatforms.length) {
+      showToast(`Connect ${selectedPlatforms.filter((p) => !isConnected(p)).map(labelFor).join(' and ')} first, or remove it from this post.`, 4000);
+      return;
+    }
+    if (mediaRequiredFor(selectedPlatforms) !== 'none' && !uploadedMedia) {
+      showToast('Add your media before scheduling', 3500);
+      return;
+    }
+    if (tiktokActive && tiktok.problem) {
+      showToast(tiktok.problem, 4500);
+      return;
+    }
+    // The Autopilot button reads 7:30 PM: the next one
+    const when = mode === 'schedule' ? nextOccurrence(19, 30, new Date()) : null;
+
+    publishingRef.current = true;
+    showToast(uploadedMedia ? 'Uploading your media...' : mode === 'now' ? 'Posting...' : 'Scheduling...', 4000);
+    let summary: PostSummary;
+    try {
+      const input = {
+        content: captionText,
+        platforms: connected,
+        media: uploadedMedia
+          ? { uri: uploadedMedia.uri, kind: uploadedMedia.type, mimeType: uploadedMedia.mimeType, sizeBytes: uploadedMedia.sizeBytes }
+          : null,
+        tiktok: tiktokActive ? tiktok.options : null,
+      };
+      summary = when ? await schedulePost({ ...input, scheduledAt: when }) : await publishNow(input);
+    } catch (e) {
+      publishingRef.current = false;
+      showToast(describePostError(e), 4500);
+      return;
+    }
+    publishingRef.current = false;
+    const verb = mode === 'now' ? 'Posted' : 'Scheduled';
+    if (!summary.anyOk) {
+      showToast(describeSummary(summary, verb), 5000);
+      return;
+    }
+    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    const where = summary.succeeded.map(labelFor).join(', ');
+    if (mode === 'now') void refreshStreak();
+    // Some platforms failed: say which and why in the subtitle (the toast sits behind the modal)
+    const subtitle = summary.allOk
+      ? mode === 'now'
+        ? `Your content is live on ${where}.`
+        : `Scheduled for ${selectedTimeSlot} on ${where}.`
+      : describeSummary(summary, verb);
+    setCompletionData(
+      mode === 'now'
+        ? {
+            title: 'Post Published Successfully!',
+            subtitle,
+            badgeText: '👑 PRO INSTANT PUBLISH',
+            xpEarned: 50,
+            speechBubble: 'Boom! Algorithmic reach multiplier engaged! 🚀',
+          }
+        : {
+            title: 'Queued to Pro Autopilot!',
+            subtitle,
+            badgeText: '✨ AUTOPILOT SECURED',
+            xpEarned: 75,
+            speechBubble: 'Peak window locked! Relax while Jarvis distributes. 🗓️',
+          },
+    );
     setShowCompletionModal(true);
   };
 
-  const handleScheduleAutopilot = () => {
-    if (Platform.OS !== 'web') {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }
-    setCompletionData({
-      title: 'Queued to Pro Autopilot!',
-      subtitle: `Scheduled for ${selectedTimeSlot} across ${selectedPlatforms.length} platforms.`,
-      badgeText: '✨ AUTOPILOT SECURED',
-      xpEarned: 75,
-      speechBubble: 'Peak window locked! Relax while Jarvis distributes. 🗓️',
-    });
-    setShowCompletionModal(true);
-  };
+  const handlePublishNow = () => void runPublish('now');
+  const handleScheduleAutopilot = () => void runPublish('schedule');
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -569,7 +655,7 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
           </View>
 
           <View style={styles.platformsGridRow}>
-            {PRO_PLATFORMS.slice(0, 2).map((platform) => {
+            {[...PRO_PLATFORMS].sort((x, y) => Number(isConnected(y.id)) - Number(isConnected(x.id))).slice(0, 2).map((platform) => {
               const isSelected = selectedPlatforms.includes(platform.id);
               return (
                 <Pressable
@@ -584,6 +670,9 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
                     <SocialBrandIcon platform={platform.platformType} size={24} />
                   </View>
                   <Text style={styles.platformCardName}>{platform.name}</Text>
+                  <Text style={[styles.platformStateText, isConnected(platform.id) ? styles.platformStateOn : styles.platformStateOff]}>
+                    {connect.busy === platform.id ? 'Connecting…' : isConnected(platform.id) ? 'Connected' : 'Connect'}
+                  </Text>
                   <View style={[styles.platformCheckCircle, isSelected && styles.platformCheckCircleActive]}>
                     {isSelected && (
                       <Svg width={10} height={10} viewBox="0 0 12 12" fill="none">
@@ -599,6 +688,12 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
           <Text style={styles.platformDisclaimerText}>
             👑 Pro Multi-Sync active. Your content is automatically tailored to each platform&apos;s optimal algorithm format.
           </Text>
+
+          {tiktokActive && (
+            <View style={{ marginTop: 18 }}>
+              <TikTokSettingsCard settings={tiktok} />
+            </View>
+          )}
 
           {/* ============================================================ */}
           {/* ATTACHED STUDIO VOICEOVER CARD (SEAMLESS PRO WORKFLOW)       */}
@@ -782,14 +877,29 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
             <Text style={[styles.sectionHeaderTitle, { marginTop: 18 }]}>CAPTION WRITING</Text>
             <Pressable
               style={styles.polishJarvisBtn}
-              onPress={() => {
-                setCaptionText(
-                  'Stop waiting for the "perfect" idea.\n\nConsistency and honest execution outperform polished perfection every single time. Here are 3 habits that changed everything.\n\nSave this for your next creative sprint. 🚀\n\n#CreatorTips #ViralReels #PoststreakPro'
-                );
-                showToast('🪄 Polished with Jarvis AI!');
+              disabled={polishing}
+              onPress={async () => {
+                const draft = captionText.trim();
+                if (!draft) {
+                  showToast('Write a caption first, then Jarvis can polish it', 3000);
+                  return;
+                }
+                setPolishing(true);
+                try {
+                  const polished = await composePost(
+                    captionBrief(draft, { instruction: 'Polish this caption. Keep the meaning and voice, tighten it, strengthen the first line.' }),
+                    platformIdFor(selectedPlatforms[0] ? labelFor(selectedPlatforms[0]) : undefined),
+                  );
+                  setCaptionText(polished);
+                  showToast('🪄 Polished with Jarvis');
+                } catch (e) {
+                  showToast(describeAiError(e), 3500);
+                } finally {
+                  setPolishing(false);
+                }
               }}
             >
-              <Text style={styles.polishJarvisBtnText}>🪄 Polish with Jarvis</Text>
+              <Text style={styles.polishJarvisBtnText}>{polishing ? 'Polishing…' : '🪄 Polish with Jarvis'}</Text>
             </Pressable>
           </View>
 
@@ -917,6 +1027,9 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
                         <SocialBrandIcon platform={plat.platformType} size={22} />
                         <View>
                           <Text style={styles.platformModalName}>{plat.name}</Text>
+                          <Text style={[styles.platformStateText, isConnected(plat.id) ? styles.platformStateOn : styles.platformStateOff]}>
+                            {connect.busy === plat.id ? 'Connecting…' : isConnected(plat.id) ? 'Connected' : 'Connect'}
+                          </Text>
                           <Text style={styles.platformModalFormat}>{plat.format}</Text>
                         </View>
                       </View>
@@ -1297,6 +1410,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#171420',
   },
+  platformStateText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  platformStateOn: { color: '#15803D' },
+  platformStateOff: { color: '#582CDB' },
   platformCheckCircle: {
     width: 18,
     height: 18,

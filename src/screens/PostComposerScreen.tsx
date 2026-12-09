@@ -27,10 +27,8 @@ import {
   getStarterIdeas,
   getFilmPlan,
   getSoundIdeas,
-  checkInToday,
   getDefaultFilmStyle,
   getGoalCaption,
-  saveDraft as saveDraftToStore,
   IDEA_GOALS,
   type FilmStyle,
   type IdeaGoal,
@@ -39,6 +37,8 @@ import { ScheduleSheet } from '../components/composer/ScheduleSheet';
 import { PlatformLogo } from '../components/onboarding/PlatformLogo';
 import { FilmMethodPicker, FilmPlanCard, PostedCheck, type FilmMethod } from '../components/composer/FilmBlocks';
 import { handOffToPlatform, isHandoffPlatform, HANDOFF_NAMES, type HandoffPlatform } from '../utils/handoff';
+import { useTikTokSettings } from '../hooks/useTikTokSettings';
+import { TikTokSettingsCard } from '../components/composer/TikTokSettingsCard';
 import { captureWithCamera, pickFromLibrary, type PickedMedia } from '../utils/media';
 import { AppState } from 'react-native';
 import { GlassBackdrop } from '../components/glass/GlassBackdrop';
@@ -46,7 +46,20 @@ import { GlassCard } from '../components/glass/GlassCard';
 import { FitLines } from '../components/ui/FitLines';
 import { AppButton } from '../components/ui/AppButton';
 import { JarvisOrb } from '../components/JarvisOrb';
-import { STAGE_1_PLATFORMS } from '../config/features';
+import { isProTier, showAutoPostUpsell } from '../config/features';
+import {
+  POST_PLATFORMS,
+  formatsAllowedFor,
+  mediaRequiredFor,
+  recommendedFormatFor,
+  resolveFormat,
+  type ComposerFormat,
+} from '../config/platforms';
+import { useDrafts } from '../hooks/useDrafts';
+import { usePlatforms } from '../hooks/usePlatforms';
+import { useConnect } from '../hooks/useConnect';
+import { checkInAndSync, refreshStreak } from '../api/streak';
+import { describePostError, describeSummary, labelFor, publishNow, schedulePost, type PostSummary } from '../api/posts';
 import {
   StepHeader,
   PlatformChip,
@@ -116,7 +129,7 @@ interface PlatformOption {
   multiplier: string;
   bgColor: string;
   gradient?: string[];
-  iconType: 'tiktok' | 'instagram' | 'youtube' | 'threads' | 'pinterest' | 'facebook';
+  iconType: 'tiktok' | 'instagram' | 'youtube' | 'threads' | 'pinterest' | 'facebook' | 'linkedin';
 }
 
 const NOTIFICATIONS: NotificationItem[] = [
@@ -142,6 +155,7 @@ const NOTIFICATIONS: NotificationItem[] = [
   },
 ];
 
+// TODO(demo): sample ideas are static demo content; see FEATURE_MAP
 const SAMPLE_IDEAS = [
   'One thing I wish I knew before I started creating',
   'The #1 habit that doubled my views in 30 days',
@@ -149,65 +163,10 @@ const SAMPLE_IDEAS = [
   'How I batch-film 10 videos in 2 hours',
 ];
 
-const ALL_AVAILABLE_PLATFORMS: PlatformOption[] = [
-  {
-    id: 'tiktok',
-    name: 'TikTok',
-    shortName: 'TikTok',
-    format: '9:16 Video / Reels',
-    multiplier: 'Best Fit',
-    bgColor: '#000000',
-    iconType: 'tiktok',
-  },
-  {
-    id: 'instagram',
-    name: 'Instagram',
-    shortName: 'IG',
-    format: 'Reels & Carousel',
-    multiplier: 'Recommended',
-    bgColor: '#833AB4',
-    gradient: ['#833AB4', '#FD1D1D', '#FCAF45'],
-    iconType: 'instagram',
-  },
-  {
-    id: 'youtube',
-    name: 'YouTube',
-    shortName: 'YT',
-    format: 'Shorts & Longform',
-    multiplier: 'High Retention',
-    bgColor: '#FF0000',
-    iconType: 'youtube',
-  },
-  {
-    id: 'threads',
-    name: 'Threads',
-    shortName: 'Threads',
-    format: 'Quotes & Insights',
-    multiplier: 'Strong Fit',
-    bgColor: '#000000',
-    iconType: 'threads',
-  },
-  {
-    id: 'pinterest',
-    name: 'Pinterest',
-    shortName: 'Pinterest',
-    format: 'Idea Pins & Saves',
-    multiplier: 'Visual Saves',
-    bgColor: '#E60023',
-    iconType: 'pinterest',
-  },
-  {
-    id: 'facebook',
-    name: 'Facebook',
-    shortName: 'FB',
-    format: 'Reels & Groups',
-    multiplier: 'Community',
-    bgColor: '#1877F2',
-    iconType: 'facebook',
-  },
-];
+// Built from the shared platform list (src/config/platforms.ts), the same for every screen
+const ALL_AVAILABLE_PLATFORMS: PlatformOption[] = POST_PLATFORMS.map((p) => ({ ...p, iconType: p.id }));
 
-export type ContentFormatType = 'short_video' | 'carousel' | 'image' | 'text' | 'long_video';
+export type ContentFormatType = ComposerFormat;
 
 export interface ContentFormatOption {
   id: ContentFormatType;
@@ -261,7 +220,7 @@ export const CONTENT_FORMATS: ContentFormatOption[] = [
     mediaLabel: 'Add high-res visual',
     mediaSub: '4:5 portrait or 9:16 vertical recommended',
     primaryMediaActionText: 'Add Image',
-    supportedPlatformIds: ['instagram', 'pinterest', 'facebook', 'threads'],
+    supportedPlatformIds: ['instagram', 'pinterest', 'facebook', 'threads', 'linkedin'],
   },
   {
     id: 'text',
@@ -274,7 +233,7 @@ export const CONTENT_FORMATS: ContentFormatOption[] = [
     mediaLabel: 'Media is optional for text posts',
     mediaSub: 'Attach an optional visual or write your post below',
     primaryMediaActionText: 'Add Optional Visual',
-    supportedPlatformIds: ['threads', 'facebook'],
+    supportedPlatformIds: ['linkedin', 'threads', 'facebook'],
   },
   {
     id: 'long_video',
@@ -295,6 +254,7 @@ export const CONTENT_FORMATS: ContentFormatOption[] = [
 
 // Official Real Social Media SVG Logos
 const PlatformIcon = ({ iconType, size = 38 }: { iconType: string; size?: number }) => {
+  if (iconType === 'linkedin') return <PlatformLogo type="linkedin" size={size} />;
   if (iconType === 'tiktok') {
     return (
       <View style={[styles.officialIconContainer, { width: size, height: size, backgroundColor: '#000000' }]}>
@@ -402,6 +362,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   // Content Format State (Intelligent Content Type)
   const [selectedFormat, setSelectedFormat] = useState<ContentFormatType>(initialFormat || 'short_video');
   // Short video only: film in TikTok / Reels / Shorts, or upload a finished video
+  const formatChosen = useRef(false);
   const [filmMethod, setFilmMethod] = useState<FilmMethod>('native');
 
   // Media State
@@ -431,6 +392,15 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   // Scheduling & Publishing State
   const [publishMode, setPublishMode] = useState<'now' | 'schedule' | 'draft'>('schedule');
   const [scheduledTime, setScheduledTime] = useState('Today, 7:30 PM');
+  // The moment picked in ScheduleSheet; null until the creator confirms one
+  const [scheduledAt, setScheduledAt] = useState<Date | null>(null);
+  const publishingRef = useRef(false);
+  // Which platforms are connected comes from the backend
+  const { isConnected, loading: platformsLoading, platforms: connectedPlatforms } = usePlatforms();
+  const connectedIds = React.useMemo(() => connectedPlatforms.map((p) => p.platform), [connectedPlatforms]);
+  // Connecting: the real provider flow; the list refreshes when it finishes so the chip becomes selectable
+  const connect = useConnect(isConnected);
+  const { save: saveDraftToBackend } = useDrafts();
 
   // Modals
   const [showPlatformsModal, setShowPlatformsModal] = useState(false);
@@ -536,9 +506,19 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
 
   useEffect(() => {
     if (initialFormat) {
+      formatChosen.current = true;
       setSelectedFormat(initialFormat);
     }
   }, [initialFormat]);
+
+  // The format follows the platforms: text platforms (LinkedIn, Threads, Facebook) default to a text post,
+  // video-only platforms (YouTube, TikTok) force a video format. A format the creator picked is kept when allowed.
+  useEffect(() => {
+    if (selectedPlatforms.length === 0) return;
+    setSelectedFormat((cur) =>
+      formatChosen.current ? resolveFormat(cur, selectedPlatforms) : resolveFormat(recommendedFormatFor(selectedPlatforms), selectedPlatforms),
+    );
+  }, [selectedPlatforms]);
 
   useEffect(() => {
     if (initialPlatform) {
@@ -591,9 +571,18 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     }
     if (selectedPlatforms.includes(id)) {
       setSelectedPlatforms(selectedPlatforms.filter((p) => p !== id));
-    } else {
-      setSelectedPlatforms([...selectedPlatforms, id]);
+      return;
     }
+    // Only connected platforms can be picked; tapping any other starts its connect flow
+    if (!isConnected(id)) {
+      if (platformsLoading) {
+        showToastNotice('Checking your connected platforms. Try again in a moment.');
+      } else {
+        void connect.toggle(id);
+      }
+      return;
+    }
+    setSelectedPlatforms([...selectedPlatforms, id]);
   };
 
   // AI Prompt actions
@@ -735,6 +724,9 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
 
   // Real camera / camera roll (expo-image-picker)
   const [pickedMedia, setPickedMedia] = useState<PickedMedia | null>(null);
+  // TikTok settings: the card shows only with TikTok selected and a video attached
+  const tiktokActive = selectedPlatforms.includes('tiktok') && pickedMedia?.kind === 'video';
+  const tiktok = useTikTokSettings({ active: tiktokActive, videoDurationSec: pickedMedia?.duration ?? null });
   const wantsVideo = selectedFormat === 'short_video' || selectedFormat === 'long_video';
   const acceptMedia = (m: PickedMedia | null) => {
     if (!m) return;
@@ -760,16 +752,16 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     }, 3200);
   };
 
-  const handlePublishOrSchedule = () => {
+  useEffect(() => {
+    if (connect.message) showToastNotice(connect.message);
+    // showToastNotice only sets state
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connect.message]);
+
+  const handlePublishOrSchedule = async () => {
     // 1. Allow saving draft anytime without restriction
     if (publishMode === 'draft') {
-      if (Platform.OS !== 'web') {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
-      setCelebrationTitle('Draft Saved!');
-      setCelebrationSubtitle('Your post draft with full media & tags is saved in your queue.');
-      setCelebrationSpeech('Great work preparing ahead!');
-      setShowCelebrationModal(true);
+      await persistDraft();
       return;
     }
 
@@ -804,38 +796,101 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
       else showToastNotice('Pick TikTok, Instagram or YouTube to film there');
       return;
     }
-    if (Platform.OS !== 'web') {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }
-    if (publishMode === 'now') {
-      setCelebrationTitle('Published Live!');
-      setCelebrationSubtitle('Your content is live across your connected platforms.');
-      setCelebrationSpeech('Streak preserved! Great consistency today.');
-    } else if (publishMode === 'schedule' && isNativeFilm) {
+    if (publishMode === 'schedule' && isNativeFilm) {
+      // Reminder to film: local, nothing is posted
+      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setCelebrationTitle('Reminder set!');
       setCelebrationSubtitle(`We'll nudge you at ${scheduledTime} with your hook, shots and caption ready.`);
       setCelebrationSpeech('Your plan is saved. Film it when the time comes.');
-    } else if (publishMode === 'schedule') {
+      setShowCelebrationModal(true);
+      return;
+    }
+
+    // Real publishing (post now / schedule) through the backend
+    if (publishingRef.current) return;
+    const connected = selectedPlatforms.filter((p) => isConnected(p));
+    if (connected.length < selectedPlatforms.length) {
+      const missing = selectedPlatforms.filter((p) => !isConnected(p)).map(labelFor).join(' and ');
+      showToastNotice(`Connect ${missing} first, or remove it from this post.`);
+      navigateToSection('platforms');
+      return;
+    }
+    if (mediaRequired !== 'none' && !pickedMedia) {
+      showToastNotice('Add your media before scheduling');
+      navigateToSection('media');
+      return;
+    }
+    if (tiktokActive && tiktok.problem) {
+      // The TikTok card sits right under the platforms step and says what's missing
+      showToastNotice(tiktok.problem);
+      navigateToSection('platforms');
+      return;
+    }
+    let when: Date | null = null;
+    if (publishMode === 'schedule') {
+      const now = new Date();
+      // Before the creator picks a time the label reads "Today, 7:30 PM"
+      when = scheduledAt ?? new Date(now.getFullYear(), now.getMonth(), now.getDate(), 19, 30);
+      if (when.getTime() < now.getTime() + 30_000) {
+        showToastNotice('Pick a time in the future');
+        navigateToSection('schedule');
+        return;
+      }
+    }
+
+    publishingRef.current = true;
+    showToastNotice(pickedMedia ? 'Uploading your media...' : publishMode === 'now' ? 'Posting...' : 'Scheduling...');
+    let summary: PostSummary;
+    try {
+      const input = {
+        content: [caption.trim(), tags.join(' ')].filter(Boolean).join('\n\n'),
+        platforms: connected,
+        media: pickedMedia
+          ? { uri: pickedMedia.uri, kind: pickedMedia.kind, mimeType: pickedMedia.mimeType, sizeBytes: pickedMedia.sizeBytes }
+          : null,
+        tiktok: tiktokActive ? tiktok.options : null,
+      };
+      summary = when ? await schedulePost({ ...input, scheduledAt: when }) : await publishNow(input);
+    } catch (e) {
+      publishingRef.current = false;
+      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToastNotice(describePostError(e));
+      return;
+    }
+    publishingRef.current = false;
+
+    if (!summary.anyOk) {
+      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToastNotice(describeSummary(summary, publishMode === 'now' ? 'Posted' : 'Scheduled'));
+      return;
+    }
+    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    const where = summary.succeeded.map(labelFor).join(', ');
+    // The backend counts the streak day itself when a post is published; just show the new number
+    if (publishMode === 'now') void refreshStreak();
+    if (publishMode === 'now') {
+      setCelebrationTitle('Published Live!');
+      setCelebrationSubtitle(`Your content is live on ${where}.`);
+      setCelebrationSpeech('Streak preserved! Great consistency today.');
+    } else {
       setCelebrationTitle('Post Scheduled!');
-      setCelebrationSubtitle(`Your post is locked in for ${scheduledTime}.`);
+      setCelebrationSubtitle(`Your post is locked in for ${scheduledTime} on ${where}.`);
       setCelebrationSpeech('Day 1 post scheduled! +50 XP added to your creator level.');
     }
+    // Some platforms failed: say which, and why (the toast sits behind the modal, so it goes in the subtitle)
+    if (!summary.allOk) setCelebrationSubtitle(describeSummary(summary, publishMode === 'now' ? 'Posted' : 'Scheduled'));
     setShowCelebrationModal(true);
   };
 
   // Content Format Resolution & Intelligence
-  const getRecommendedFormatId = (platforms: string[]): ContentFormatType => {
-    if (platforms.length === 1 && platforms[0] === 'threads') return 'text';
-    if (platforms.length === 1 && platforms[0] === 'pinterest') return 'carousel';
-    return 'short_video';
-  };
-
-  const recommendedFormatId = getRecommendedFormatId(selectedPlatforms);
+  const recommendedFormatId = recommendedFormatFor(selectedPlatforms);
+  const allowedFormats = formatsAllowedFor(selectedPlatforms);
+  const mediaRequired = mediaRequiredFor(selectedPlatforms);
   const currentFormatConfig =
     CONTENT_FORMATS.find((f) => f.id === selectedFormat) || CONTENT_FORMATS[0];
   const recommendedFormatConfig =
     CONTENT_FORMATS.find((f) => f.id === recommendedFormatId) || CONTENT_FORMATS[0];
-  const otherFormats = CONTENT_FORMATS.filter((f) => f.id !== recommendedFormatId);
+  const otherFormats = CONTENT_FORMATS.filter((f) => f.id !== recommendedFormatId && allowedFormats.includes(f.id));
 
   // Platform-Aware Dynamic Media Subtitle
   const getDynamicMediaSub = (formatId: ContentFormatType, platforms: string[]): string => {
@@ -877,10 +932,10 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   // Platforms: 25%, Media: 30%, Caption: 20%, Schedule: 15%, Content Format: 10%
   const isFormatReady = Boolean(selectedFormat);
   const isCaptionReady = caption.trim().length >= 10;
-  const isPlatformsReady = selectedPlatforms.length > 0;
   const isNativeFilm = selectedFormat === 'short_video' && filmMethod === 'native';
+  const isPlatformsReady = selectedPlatforms.some((p) => isNativeFilm || isConnected(p)) && !(tiktokActive && tiktok.problem);
   const isCameraFilm = selectedFormat === 'short_video' && filmMethod === 'camera';
-  const isMediaReady = selectedFormat === 'text' || hasMedia || isNativeFilm;
+  const isMediaReady = mediaRequired === 'none' || selectedFormat === 'text' || hasMedia || isNativeFilm;
   const isScheduleReady =
     publishMode === 'now' ||
     publishMode === 'draft' ||
@@ -933,10 +988,10 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   const ideaPool = React.useMemo(() => {
     const starter = getStarterIdeas(
       userProfile?.niches?.length ? userProfile.niches : ['lifestyle'],
-      userProfile?.connectedPlatforms?.length ? userProfile.connectedPlatforms : ['tiktok', 'instagram'],
+      connectedIds,
     ).map((i) => i.title);
     return Array.from(new Set([...starter, ...SAMPLE_IDEAS]));
-  }, [userProfile?.niches, userProfile?.connectedPlatforms]);
+  }, [userProfile?.niches, connectedIds]);
   const [ideaThinking, setIdeaThinking] = useState(false);
 
   // Short video: film in TikTok / Reels / Shorts (sounds + filters) or upload
@@ -981,7 +1036,8 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   const confirmPosted = () => {
     setShowPostedCheck(false);
     setPendingHandoff(null);
-    checkInToday(userProfile?.userPersona === 'returning' ? 'returning' : 'new');
+    // A check-in, not a post day: the backend counts a streak day only for a post it publishes itself
+    checkInAndSync(userProfile?.userPersona === 'returning' ? 'returning' : 'new');
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setCelebrationTitle('Nice work!');
     setCelebrationSubtitle(`Your ${pendingHandoff ? HANDOFF_NAMES[pendingHandoff] : ''} post counts toward today's check-in.`);
@@ -1009,23 +1065,36 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     }, 550);
   };
 
-  const saveDraft = () => {
-    saveDraftToStore({
-      id: `post-${currentIdea}`,
-      title: currentIdea ?? 'Untitled post',
-      kind: 'post',
-      format: currentFormatConfig.title,
-      platform: selectedPlatforms[0],
-    });
+  // Saves the caption, platforms and format to the backend (media is not saved with a draft yet)
+  const savingDraft = useRef(false);
+  const persistDraft = async () => {
+    if (savingDraft.current) return;
+    if (!caption.trim() && selectedPlatforms.length === 0) {
+      showToastNotice('Add a caption or pick a platform first');
+      return;
+    }
+    savingDraft.current = true;
+    const result = await saveDraftToBackend({ content: caption, platforms: selectedPlatforms, format: selectedFormat });
+    savingDraft.current = false;
+    if (!result.ok) {
+      showToastNotice(result.message);
+      return;
+    }
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setCelebrationTitle('Draft saved!');
-    setCelebrationSubtitle('Your draft with media and tags is saved. Pick it up any time.');
+    setCelebrationSubtitle(
+      hasMedia
+        ? 'Your caption and platforms are saved. Add your media again when you pick it up.'
+        : 'Your caption and platforms are saved. Pick it up any time.',
+    );
     setCelebrationSpeech('Nice work getting ahead!');
     setShowCelebrationModal(true);
   };
+  const saveDraft = () => {
+    void persistDraft();
+  };
   const captionTones: ('Helpful' | 'Viral' | 'Story')[] = ['Helpful', 'Viral', 'Story'];
   const captionCtas: ('Ask Question' | 'Save Post' | 'Share Thoughts')[] = ['Ask Question', 'Save Post', 'Share Thoughts'];
-  const stage1Platforms = ALL_AVAILABLE_PLATFORMS.filter((p) => (STAGE_1_PLATFORMS as readonly string[]).includes(p.id));
   const readinessSteps = [
     { key: 'platforms', label: 'Platforms', done: isPlatformsReady },
     { key: 'format', label: 'Format', done: isFormatReady },
@@ -1157,21 +1226,26 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
             viewRef={(v) => (sectionRefs.current.platforms = v)}
           />
           <View style={styles.chipsWrap}>
-            {stage1Platforms.map((plat) => (
+            {ALL_AVAILABLE_PLATFORMS.map((plat) => (
               <PlatformChip
                 key={plat.id}
                 id={plat.id}
                 name={plat.name}
                 selected={selectedPlatforms.includes(plat.id)}
+                connected={isConnected(plat.id)}
+                busy={connect.busy === plat.id}
                 onPress={() => togglePlatform(plat.id)}
               />
             ))}
           </View>
-          <Text style={styles.note}>
-            {userProfile?.tier === 'pro' || userProfile?.tier === 'founding'
-              ? 'Pro posts to each platform for you at the time you pick.'
-              : 'Free plans prepare posts for each platform. Auto-posting is part of Pro.'}
-          </Text>
+          {isProTier(userProfile?.tier) && (
+            <Text style={styles.note}>Pro posts to each platform for you at the time you pick.</Text>
+          )}
+          {showAutoPostUpsell(isProTier(userProfile?.tier)) && (
+            <Text style={styles.note}>Free plans prepare posts for each platform. Auto-posting is part of Pro.</Text>
+          )}
+
+          {tiktokActive && <TikTokSettingsCard settings={tiktok} />}
 
           {/* 2. FORMAT */}
           <StepHeader
@@ -1186,7 +1260,10 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
             badge={recommendedFormatConfig.badge}
             description={recommendedFormatConfig.recommendedDescription}
             selected={selectedFormat === recommendedFormatConfig.id}
-            onPress={() => setSelectedFormat(recommendedFormatConfig.id)}
+            onPress={() => {
+              formatChosen.current = true;
+              setSelectedFormat(recommendedFormatConfig.id);
+            }}
           />
           <View style={styles.tilesGrid}>
             {otherFormats.map((f) => (
@@ -1196,7 +1273,10 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
                 title={f.title}
                 badge={f.badge}
                 selected={selectedFormat === f.id}
-                onPress={() => setSelectedFormat(f.id)}
+                onPress={() => {
+                  formatChosen.current = true;
+                  setSelectedFormat(f.id);
+                }}
               />
             ))}
           </View>
@@ -1630,8 +1710,9 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           visible={showScheduleSheet}
           onClose={() => setShowScheduleSheet(false)}
           mode={isNativeFilm ? 'remind' : 'schedule'}
-          onConfirm={(label) => {
+          onConfirm={(label, at) => {
             setScheduledTime(label);
+            setScheduledAt(at);
             setPublishMode('schedule');
             setShowScheduleSheet(false);
             showToastNotice(`${isNativeFilm ? 'Reminder set for' : 'Scheduled for'} ${label}`);

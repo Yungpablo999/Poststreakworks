@@ -22,7 +22,12 @@ import { GlassCard } from './glass/GlassCard';
 import { PlatformRow } from './onboarding/PlatformRow';
 import { PlatformLogo, type PlatformLogoType } from './onboarding/PlatformLogo';
 import { ds, goldTokens } from '../theme/colors';
+import { isDeleteConfirmed } from '../api/account';
 import { STAGE_2_ENABLED } from '../config/features';
+import { consentStore, useConsent } from '../consent/consentStore';
+import { usePlatforms } from '../hooks/usePlatforms';
+import { useConnect } from '../hooks/useConnect';
+import { describeEmailPrefError, getProductEmails, setProductEmails } from '../api/emailPreferences';
 
 // "Your profile": one glass sheet for every creator (free or Pro, new or
 // returning). Tabs: Profile (photo, name, what you make, topics), Accounts
@@ -88,6 +93,7 @@ export const ALL_NICHES = [
 ];
 
 const ACCOUNTS: { id: PlatformLogoType; name: string }[] = [
+  { id: 'linkedin', name: 'LinkedIn' },
   { id: 'tiktok', name: 'TikTok' },
   { id: 'instagram', name: 'Instagram' },
   { id: 'youtube', name: 'YouTube' },
@@ -310,6 +316,8 @@ export interface UserProfileModalProps {
   visible: boolean;
   onClose: () => void;
   onLogout?: () => void;
+  /** Permanently deletes the account; resolves to an error message, or null when it worked */
+  onDeleteAccount?: (typed: string) => Promise<string | null>;
   initialProfile?: Partial<UserProfileData>;
   /** Older callers pass 'socials' / 'verification'; they map to Accounts / Badge. */
   initialSubTab?: 'profile' | 'socials' | 'verification' | 'settings' | 'accounts';
@@ -325,7 +333,7 @@ const toTab = (t?: UserProfileModalProps['initialSubTab']): Tab => {
   return 'profile';
 };
 
-export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onClose, onLogout, initialProfile, initialSubTab, onSaveProfile }) => {
+export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onClose, onLogout, onDeleteAccount, initialProfile, initialSubTab, onSaveProfile }) => {
   const isPro = initialProfile?.tier === 'pro' || initialProfile?.tier === 'founding';
   const isNew = (initialProfile?.userPersona ?? 'new') === 'new';
   const tabs: Tab[] = STAGE_2_ENABLED ? ['profile', 'accounts', 'badge', 'settings'] : ['profile', 'accounts', 'settings'];
@@ -341,16 +349,22 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   const [connected, setConnected] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [confirmOut, setConfirmOut] = useState(false);
+  const [deleting, setDeleting] = useState<'idle' | 'confirm' | 'busy'>('idle');
+  const [deleteTyped, setDeleteTyped] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  // null until the backend answers; the row stays hidden if it cannot be loaded
+  const [productEmails, setProductEmailsState] = useState<boolean | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const outTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const settings = useSyncExternalStore(subscribePrefs, () => prefs, () => prefs);
+  const consent = useConsent();
 
   // Fresh copy of the profile each time the sheet opens
   useEffect(() => {
     if (!visible) return;
     setTab(toTab(initialSubTab));
-    setName(initialProfile?.name ?? 'Pablo');
-    setHandle(initialProfile?.handle ?? '@pablocreates');
+    setName(initialProfile?.name ?? '');
+    setHandle(initialProfile?.handle ?? '');
     setNiche(initialProfile?.niche ?? '');
     setBio(initialProfile?.bio ?? '');
     setAvatarId(initialProfile?.avatarId ?? null);
@@ -361,6 +375,22 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     setToast(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
+
+  useEffect(() => {
+    if (!visible) return;
+    let live = true;
+    getProductEmails().then((v) => live && setProductEmailsState(v)).catch(() => {});
+    return () => { live = false; };
+  }, [visible]);
+
+  const changeProductEmails = (next: boolean) => {
+    const before = productEmails;
+    setProductEmailsState(next);
+    setProductEmails(next).then(setProductEmailsState).catch((e) => {
+      setProductEmailsState(before);
+      showToast(describeEmailPrefError(e));
+    });
+  };
 
   useEffect(
     () => () => {
@@ -376,9 +406,17 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     toastTimer.current = setTimeout(() => setToast(null), 2200);
   };
 
+  // Accounts are the real connections from the backend, the same as the onboarding connect screen
+  const { isConnected } = usePlatforms();
+  const connect = useConnect(isConnected);
+  useEffect(() => {
+    if (connect.message) showToast(connect.message);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connect.message]);
+
   const cleanHandle = (h: string) => {
     const t = h.replace(/\s+/g, '').replace(/^@+/, '');
-    return t ? `@${t}` : initialProfile?.handle ?? '@pablocreates';
+    return t ? `@${t}` : initialProfile?.handle ?? '';
   };
 
   const avatarSource = customUri
@@ -389,7 +427,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
 
   const build = (overrides: Partial<UserProfileData> = {}): UserProfileData => ({
     ...(initialProfile as UserProfileData),
-    name: name.trim() || initialProfile?.name || 'Pablo',
+    name: name.trim() || initialProfile?.name || '',
     handle: cleanHandle(handle),
     niche: niche.trim(),
     bio: bio.trim(),
@@ -397,7 +435,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     avatarSource: avatarSource ?? undefined,
     customAvatarUri: customUri ?? undefined,
     niches,
-    connectedPlatforms: connected,
+    connectedPlatforms: ACCOUNTS.filter((a) => isConnected(a.id)).map((a) => a.id),
     streakCount: initialProfile?.streakCount ?? 1,
     level: initialProfile?.level ?? 1,
     xp: initialProfile?.xp ?? 0,
@@ -405,8 +443,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   });
 
   const dirty =
-    name.trim() !== (initialProfile?.name ?? 'Pablo') ||
-    cleanHandle(handle) !== (initialProfile?.handle ?? '@pablocreates') ||
+    name.trim() !== (initialProfile?.name ?? '') ||
+    cleanHandle(handle) !== (initialProfile?.handle ?? '') ||
     niche.trim() !== (initialProfile?.niche ?? '') ||
     bio.trim() !== (initialProfile?.bio ?? '') ||
     (avatarId ?? null) !== (initialProfile?.avatarId ?? null) ||
@@ -422,12 +460,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   };
 
   // Accounts connect on the spot (nothing to save)
-  const toggleAccount = (id: string) => {
-    const next = connected.includes(id) ? connected.filter((x) => x !== id) : [...connected, id];
-    setConnected(next);
+  const toggleAccount = async (id: string) => {
     const n = ACCOUNTS.find((a) => a.id === id)?.name ?? id;
-    showToast(connected.includes(id) ? `${n} removed` : `${n} connected`);
-    onSaveProfile?.({ ...(initialProfile as UserProfileData), connectedPlatforms: next });
+    const outcome = await connect.toggle(id);
+    if (outcome === 'connected') showToast(`${n} connected`);
+    else if (outcome === 'disconnected') showToast(`${n} removed`);
   };
 
   const pickAvatar = (id: string) => {
@@ -487,6 +524,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     onClose();
     onLogout?.();
+  };
+
+  const submitDelete = async () => {
+    if (!onDeleteAccount || deleting === 'busy' || !isDeleteConfirmed(deleteTyped)) return;
+    setDeleting('busy');
+    setDeleteError(null);
+    const error = await onDeleteAccount(deleteTyped);
+    if (error) {
+      setDeleteError(error);
+      setDeleting('confirm');
+      return;
+    }
+    onClose();
   };
 
   const posts = initialProfile?.postsCount ?? 0;
@@ -589,13 +639,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     </>
   );
 
-  const nConnected = ACCOUNTS.filter((a) => connected.includes(a.id)).length;
+  const nConnected = ACCOUNTS.filter((a) => isConnected(a.id)).length;
   const accountsTab = (
     <>
       <GlassCard strong radius={22} padding={14}>
         <View style={styles.logoRow}>
           {ACCOUNTS.map((a) => (
-            <View key={a.id} style={{ opacity: connected.includes(a.id) ? 1 : 0.3 }}>
+            <View key={a.id} style={{ opacity: isConnected(a.id) ? 1 : 0.3 }}>
               <PlatformLogo type={a.id} size={26} />
             </View>
           ))}
@@ -605,9 +655,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
       </GlassCard>
       <View style={styles.list}>
         {ACCOUNTS.map((a) => {
-          const on = connected.includes(a.id);
+          const on = isConnected(a.id);
           const h = (initialProfile as Record<string, unknown> | undefined)?.[`${a.id}Handle`];
-          return <PlatformRow key={a.id} name={a.name} logo={a.id} description={on ? (typeof h === 'string' && h) || 'Connected' : `Sign in with ${a.name}`} connected={on} onToggle={() => toggleAccount(a.id)} />;
+          return <PlatformRow key={a.id} name={a.name} logo={a.id} description={on ? (typeof h === 'string' && h) || 'Connected' : `Sign in with ${a.name}`} connected={on} onToggle={() => { void toggleAccount(a.id); }} />;
         })}
       </View>
       <View style={styles.privacy}>
@@ -661,6 +711,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
         <SettingRow title="Best time to post" body="When most of your audience is online" value={settings.bestTime} onChange={(v) => setPrefs({ ...settings, bestTime: v })} />
         <View style={styles.setLine} />
         <SettingRow title="Weekly recap" body="A short look at your week, every Monday" value={settings.weekly} onChange={(v) => setPrefs({ ...settings, weekly: v })} />
+        {productEmails !== null ? (
+          <>
+            <View style={styles.setLine} />
+            <SettingRow title="Product emails" body="Tips and updates from PostStreak. Account and payment emails always come through" value={productEmails} onChange={changeProductEmails} />
+          </>
+        ) : null}
       </GlassCard>
 
       {Platform.OS !== 'web' ? (
@@ -671,6 +727,16 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
           </GlassCard>
         </>
       ) : null}
+
+      <Text style={styles.section}>Privacy</Text>
+      <GlassCard strong radius={22} padding={0}>
+        <SettingRow
+          title="Usage analytics"
+          body="Help us improve PostStreak by measuring which screens get used. Off until you allow it."
+          value={consent.state === 'granted'}
+          onChange={(v) => void consentStore.set(v ? 'granted' : 'denied')}
+        />
+      </GlassCard>
 
       <Text style={styles.section}>Your plan</Text>
       <GlassCard strong radius={22} padding={14}>
@@ -696,6 +762,31 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
             <Text style={[styles.signOutText, confirmOut && { color: '#FFFFFF' }]}>{confirmOut ? 'Tap again to sign out' : 'Sign out'}</Text>
           </Animated.View>
         </Pressable>
+      ) : null}
+
+      {onDeleteAccount ? (
+        deleting === 'idle' ? (
+          <Pressable onPress={() => { tick(); setDeleting('confirm'); }} accessibilityRole="button" style={({ pressed }) => [styles.deleteLink, pointer, pressed && { opacity: 0.7 }]}>
+            <Text style={styles.deleteLinkText}>Delete account</Text>
+          </Pressable>
+        ) : (
+          <GlassCard radius={20} padding={16} style={styles.deleteCard}>
+            <Text style={styles.setTitle}>Delete your account?</Text>
+            <Text style={styles.setBody}>This permanently removes your posts, connected accounts, drafts, streaks and settings. It cannot be undone. Type DELETE to confirm.</Text>
+            <View style={{ marginTop: 10 }}>
+              <Input value={deleteTyped} onChangeText={setDeleteTyped} placeholder="DELETE" autoCapitalize="none" label="Type DELETE to confirm" />
+            </View>
+            {deleteError ? <Text style={styles.deleteError}>{deleteError}</Text> : null}
+            <View style={styles.deleteRow}>
+              <Pressable onPress={() => { setDeleting('idle'); setDeleteTyped(''); setDeleteError(null); }} accessibilityRole="button" disabled={deleting === 'busy'} style={[styles.deleteCancel, pointer]}>
+                <Text style={styles.deleteCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={submitDelete} accessibilityRole="button" disabled={deleting === 'busy' || !isDeleteConfirmed(deleteTyped)} style={[styles.deleteConfirm, (deleting === 'busy' || !isDeleteConfirmed(deleteTyped)) && { opacity: 0.45 }, pointer]}>
+                <Text style={styles.deleteConfirmText}>{deleting === 'busy' ? 'Deleting…' : 'Delete forever'}</Text>
+              </Pressable>
+            </View>
+          </GlassCard>
+        )
       ) : null}
     </>
   );
@@ -832,5 +923,14 @@ const styles = StyleSheet.create({
   signOut: { marginTop: 20, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(254, 242, 242, 0.9)', borderWidth: 1, borderColor: '#FECACA' },
   signOutConfirm: { backgroundColor: '#DC2626', borderColor: '#DC2626' },
   signOutInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  deleteLink: { marginTop: 14, alignItems: 'center', paddingVertical: 8 },
+  deleteLinkText: { fontSize: 13, fontWeight: '700', color: ds.text3, textDecorationLine: 'underline' },
+  deleteCard: { marginTop: 14 },
+  deleteError: { marginTop: 8, fontSize: 12.5, fontWeight: '700', color: '#B91C1C' },
+  deleteRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  deleteCancel: { flex: 1, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.7)', borderWidth: 1, borderColor: ds.line },
+  deleteCancelText: { fontSize: 14.5, fontWeight: '800', color: ds.ink },
+  deleteConfirm: { flex: 1, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DC2626' },
+  deleteConfirmText: { fontSize: 14.5, fontWeight: '800', color: '#FFFFFF' },
   signOutText: { fontSize: 15, fontWeight: '800', color: '#B91C1C' },
 });
