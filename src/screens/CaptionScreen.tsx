@@ -202,7 +202,7 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
   const [showCelebrationModal, setShowCelebrationModal] = useState(false);
   const [celebrationTitle, setCelebrationTitle] = useState('Caption Ready!');
   const [celebrationSubtitle, setCelebrationSubtitle] = useState('Your viral caption and hashtags are primed for your post.');
-  const [celebrationSpeech, setCelebrationSpeech] = useState('Day 1 post ready! +35 XP earned.');
+  const [celebrationSpeech, setCelebrationSpeech] = useState('Your caption is ready.');
   const [celebrationBadge, setCelebrationBadge] = useState('CAPTION CRAFTED');
 
   const [notificationsList, setNotificationsList] = useState<NotificationItem[]>(NOTIFICATIONS);
@@ -283,7 +283,7 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
     );
     setCelebrationTitle('Recommendation Applied!');
     setCelebrationSubtitle('First line strengthened with a specific realization hook.');
-    setCelebrationSpeech('Viewer retention probability boosted by +24%!');
+    setCelebrationSpeech('A specific first line helps people stop scrolling.');
     setCelebrationBadge('JARVIS OPTIMIZED');
     setShowCelebrationModal(true);
   };
@@ -325,7 +325,7 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
     if (next) {
       setCelebrationTitle('Caption Saved!');
       setCelebrationSubtitle('Caption and hashtags saved to your creator drafts.');
-      setCelebrationSpeech('Day 1 post ready! Ready anytime.');
+      setCelebrationSpeech('Saved. Ready anytime.');
       setCelebrationBadge('DRAFT SAVED');
       setShowCelebrationModal(true);
     }

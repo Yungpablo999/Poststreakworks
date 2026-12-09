@@ -44,11 +44,11 @@ function Allowance({ persona, tier }: { persona: 'new' | 'returning'; tier: 'fre
   return (
     <GlassCard strong radius={22} padding={16}>
       <Text style={styles.eyebrow}>THIS WEEK</Text>
-      <Text style={styles.big}>{left === null ? 'Unlimited' : `${left} of ${a.weeklyLimit} free left`}</Text>
+      <Text style={styles.big}>{left === null ? 'Unlimited' : `${left} of ${a.weeklyLimit} left`}</Text>
       <View style={styles.track}>
         <Animated.View style={[styles.trackFill, left === null && { backgroundColor: ds.gold }, bar]} />
       </View>
-      <Text style={styles.muted}>{left === null ? 'Repurpose as much as you like with Pro.' : 'Each Repurpose watches your post closely, so free plans get one a week. It resets on Monday.'}</Text>
+      <Text style={styles.muted}>{left === null ? 'Repurpose as much as you like with Pro.' : 'Each Repurpose watches your post closely, so you get one a week.'}</Text>
     </GlassCard>
   );
 }

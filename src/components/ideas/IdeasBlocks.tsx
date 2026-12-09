@@ -16,6 +16,7 @@ import { GlassCard } from '../glass/GlassCard';
 import { PressableCard } from '../ui/PressableCard';
 import { JarvisOrb } from '../JarvisOrb';
 import { ds, goldTokens } from '../../theme/colors';
+import { PAYMENTS_ENABLED } from '../../config/features';
 import { TextInput } from '../ui/AppText';
 import type { FeedIdea } from '../../data';
 
@@ -246,7 +247,8 @@ export function QuotaCard({
   limit: number;
   generating: boolean;
   onGenerate: () => void;
-  onPro: () => void;
+  /** The Pro link, only while payments are on (v1 is free-only) */
+  onPro?: () => void;
 }) {
   const left = Math.max(0, limit - used);
   return (
@@ -267,10 +269,12 @@ export function QuotaCard({
           <AppButton title={generating ? 'Thinking…' : 'Generate new ideas'} variant="quiet" onPress={onGenerate} disabled={generating} />
         ) : (
           <>
-            <Text style={styles.quotaDone}>That's today's free ideas. More tomorrow.</Text>
-            <Pressable onPress={onPro} hitSlop={6} accessibilityRole="button">
-              <Text style={styles.proLink}>Pro gives you unlimited ideas</Text>
-            </Pressable>
+            <Text style={styles.quotaDone}>That's today's ideas. More tomorrow.</Text>
+            {PAYMENTS_ENABLED && onPro && (
+              <Pressable onPress={onPro} hitSlop={6} accessibilityRole="button">
+                <Text style={styles.proLink}>Pro gives you unlimited ideas</Text>
+              </Pressable>
+            )}
           </>
         )}
       </View>

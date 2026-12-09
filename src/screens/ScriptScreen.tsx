@@ -32,6 +32,7 @@ import { ScriptTimeline, PartCard, ReadThrough, secondsFor, type PartKey } from 
 import { ComposerToast } from '../components/composer/ComposerBlocks';
 import { saveDraft } from '../data';
 import { ds } from '../theme/colors';
+import { isHiddenScreen, PAYMENTS_ENABLED } from '../config/features';
 
 interface ScriptScreenProps {
   ideaTitle?: string;
@@ -292,7 +293,7 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
   const [showCelebrationModal, setShowCelebrationModal] = useState(false);
   const [celebrationTitle, setCelebrationTitle] = useState('Script Ready!');
   const [celebrationSubtitle, setCelebrationSubtitle] = useState('Your full video script is formatted and ready for filming.');
-  const [celebrationSpeech, setCelebrationSpeech] = useState('Day 1 script ready! +40 XP earned.');
+  const [celebrationSpeech, setCelebrationSpeech] = useState('Your script is ready.');
   const [celebrationBadge, setCelebrationBadge] = useState('SCRIPT CRAFTED');
 
   const [notificationsList, setNotificationsList] = useState<NotificationItem[]>(NOTIFICATIONS);
@@ -414,12 +415,16 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
     setShowCelebrationModal(true);
   };
 
+  // Out of Jarvis rewrites: v1 is free-only, so say so (the Pro page waits for payments)
+  const outOfRewrites = () =>
+    PAYMENTS_ENABLED && onOpenJarvisPro ? onOpenJarvisPro() : showToast('No rewrites left for this script. Pick an option or write your own.');
+
   const handleAiRewriteCurrentPhase = () => {
     if (editsLeft <= 0) {
       if (Platform.OS !== 'web') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       }
-      if (onOpenJarvisPro) onOpenJarvisPro();
+      outOfRewrites();
       return;
     }
     if (Platform.OS !== 'web') {
@@ -498,7 +503,7 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
 
     setCelebrationTitle('Script Copied!');
     setCelebrationSubtitle('Full script copied to clipboard and ready for your teleprompter or notes.');
-    setCelebrationSpeech('Day 1 script saved! +40 XP added.');
+    setCelebrationSpeech('Script saved. It’s in your drafts.');
     setCelebrationBadge('COPIED TO CLIPBOARD');
     setShowCelebrationModal(true);
   };
@@ -560,7 +565,7 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
   // Rewrite one part with Jarvis (uses an edit), with a short thinking beat
   const rewritePart = (k: PartKey) => {
     if (editsLeft <= 0) {
-      onOpenJarvisPro?.();
+      outOfRewrites();
       return;
     }
     setActiveScriptPhase(k);
@@ -789,7 +794,8 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
                   </Svg>
                 }
               />
-              {isPro && (
+              {/* Voice Studio is out of v1 (src/config/features.ts) */}
+              {isPro && !isHiddenScreen('voice-studio') && (
                 <AppButton
                   title="Make a voiceover"
                   variant="glass"

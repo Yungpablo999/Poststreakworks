@@ -30,7 +30,8 @@ import { ds, goldTokens } from '../theme/colors';
 // just scrolls to it. Free vs Pro is a switch, not a put-down of the free plan.
 // Stage 1 features only.
 
-const PRICE = '$9.99';
+// No price is written here: with in-app purchase the price comes from the store. This page is
+// hidden while payments are off (PAYMENTS_ENABLED in src/config/features.ts).
 const pointer = Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null;
 const smooth = { duration: 260, easing: Easing.out(Easing.cubic) };
 const tick = () => {
@@ -213,10 +214,6 @@ export const JarvisProScreen: React.FC<JarvisProScreenProps> = ({ onLogout, onNa
                 accessibilityLabel="Meet Jarvis Pro"
               />
               <Text style={styles.heroBody}>Your partner for what to post, when to post it, and how to start it.</Text>
-              <View style={styles.heroPrice}>
-                <Text style={styles.heroPriceNum}>{PRICE}</Text>
-                <Text style={styles.heroPriceSub}>a month · cancel any time</Text>
-              </View>
               <View style={styles.heroCta}>
                 <AppButton
                   title="See what’s included"
@@ -314,10 +311,6 @@ export const JarvisProScreen: React.FC<JarvisProScreenProps> = ({ onLogout, onNa
                 <View style={styles.proChip}>
                   <Text style={styles.proChipText}>PRO</Text>
                 </View>
-              </View>
-              <View style={styles.planPriceRow}>
-                <Text style={styles.planPrice}>{PRICE}</Text>
-                <Text style={styles.planPer}>/ month</Text>
               </View>
               <View style={styles.planList}>
                 {PLAN.map((p) => (

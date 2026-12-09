@@ -18,6 +18,7 @@ import { AccountSnapshotCard } from '../components/onboarding/AccountSnapshotCar
 import { JarvisOrb } from '../components/JarvisOrb';
 import { getAccountSnapshots, getStarterIdeas, type StarterIdea } from '../data';
 import { ds } from '../theme/colors';
+import { DEMO_SCREENS_ENABLED } from '../config/features';
 
 // Onboarding step 3: value before sign-up, built to be scanned in seconds —
 // (1) where their account is and what they're missing, (2) their first post.
@@ -113,8 +114,9 @@ export const PlanPreviewScreen: React.FC<PlanPreviewScreenProps> = ({ niches, pl
             />
           </Animated.View>
 
-          {/* 1. Where they are + what they're missing */}
-          {snapshots.length > 0 && (
+          {/* 1. Where they are + what they're missing. Sample numbers (not read from their
+              accounts yet), so only while sample data is on (src/config/features.ts) */}
+          {DEMO_SCREENS_ENABLED && snapshots.length > 0 && (
             <Animated.View entering={FadeInUp.delay(240).duration(600)} style={styles.section}>
               <AccountSnapshotCard snapshots={snapshots} />
             </Animated.View>

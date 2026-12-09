@@ -31,9 +31,9 @@ interface PlatformItem {
 // The six platforms you can connect. LinkedIn is first: it is the one that posts text from the app today
 const PLATFORMS: PlatformItem[] = [
   { id: 'linkedin', name: 'LinkedIn', description: 'Posts for your network', logo: 'linkedin' },
-  { id: 'tiktok', name: 'TikTok', description: 'Videos and growth insights', logo: 'tiktok' },
-  { id: 'instagram', name: 'Instagram', description: 'Posts, Reels and insights', logo: 'instagram' },
-  { id: 'youtube', name: 'YouTube', description: 'Shorts and channel growth', logo: 'youtube' },
+  { id: 'tiktok', name: 'TikTok', description: 'Videos', logo: 'tiktok' },
+  { id: 'instagram', name: 'Instagram', description: 'Posts and Reels', logo: 'instagram' },
+  { id: 'youtube', name: 'YouTube', description: 'Shorts and videos', logo: 'youtube' },
   { id: 'facebook', name: 'Facebook', description: 'Pages and groups', logo: 'facebook' },
   { id: 'threads', name: 'Threads', description: 'Text posts and replies', logo: 'threads' },
 ];
@@ -118,7 +118,7 @@ export const PlatformConnectScreen: React.FC<PlatformConnectScreenProps> = ({ on
 
         <ScrollView contentContainerStyle={[styles.scroll, wideFrame && webStyles.scroll]} showsVerticalScrollIndicator={false}>
           {/* The mascot guides each step and reacts to your choices */}
-          <MascotSays text={'Connect where you post and I’ll learn what works for you.'} />
+          <MascotSays text={'Connect where you post, so you can post there from PostStreak.'} />
           {/* Title: always "Connect your creator" / "platforms" */}
           <Animated.View entering={FadeInUp.delay(120).duration(550)}>
             <FitLines
@@ -128,7 +128,7 @@ export const PlatformConnectScreen: React.FC<PlatformConnectScreenProps> = ({ on
               accessibilityLabel="Connect your creator platforms"
             />
             <Text style={styles.subtitle}>
-              Connect at least one. PostStreak uses it to track your growth and suggest what to post next.
+              Connect at least one, so PostStreak can post for you.
             </Text>
           </Animated.View>
 
@@ -167,7 +167,7 @@ export const PlatformConnectScreen: React.FC<PlatformConnectScreenProps> = ({ on
             <JarvisOrb size={30} />
             <Text style={styles.jarvisText}>
               <Text style={styles.jarvisName}>Jarvis: </Text>
-              start with the one you post on most. I'll learn what works for you from there.
+              start with the one you post on most.
             </Text>
           </Animated.View>
           {wideFrame && <View style={webStyles.cta}>{cta}</View>}

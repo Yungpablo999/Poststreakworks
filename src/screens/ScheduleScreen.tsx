@@ -246,7 +246,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
     if (onOpenCreateIdea) onOpenCreateIdea();
     else onNavigateTab?.('create');
   };
-  const [activeTab, setActiveTab] = useState<TabType>('create');
+  const [activeTab, setActiveTab] = useState<TabType>('schedule');
   const [selectedDay, setSelectedDay] = useState<number>(15);
   const [calendarSelectedDay, setCalendarSelectedDay] = useState<number>(15);
   // TODO(demo): legacy in-screen modals (not reachable from the current layout) still use INITIAL_POSTS
@@ -280,7 +280,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
   // Completion Modal Config
   const [completionTitle, setCompletionTitle] = useState('Post Scheduled!');
   const [completionSubtitle, setCompletionSubtitle] = useState('Your post has been locked in for optimal reach.');
-  const [completionSpeech, setCompletionSpeech] = useState('Ghost says: Great consistency Amara! +35 XP awarded!');
+  const [completionSpeech, setCompletionSpeech] = useState('Nice, that’s on your schedule.');
   const [completionBadge, setCompletionBadge] = useState('SCHEDULED');
   const [completionXp, setCompletionXp] = useState(35);
 
@@ -355,7 +355,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
 
     setCompletionTitle('Post Scheduled!');
     setCompletionSubtitle('"' + newPost.title + '" is queued for ' + newPost.time + '.');
-    setCompletionSpeech('Ghost says: Your consistency is protected Amara!');
+    setCompletionSpeech('Ghost says: Your consistency is protected!');
     setCompletionBadge('SCHEDULED');
     setCompletionXp(35);
     setShowCompletionModal(true);
@@ -373,7 +373,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
 
     setCompletionTitle('Draft Scheduled!');
     setCompletionSubtitle("Instagram Reel scheduled for tonight's 7:30 PM peak reach window.");
-    setCompletionSpeech('Ghost says: Awesome work finishing that draft! +40 XP awarded!');
+    setCompletionSpeech('Nice work finishing that draft!');
     setCompletionBadge('DRAFT LOCKED');
     setCompletionXp(40);
     setShowCompletionModal(true);

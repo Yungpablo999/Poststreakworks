@@ -39,5 +39,5 @@ export const ENV = {
   WS_URL: process.env.EXPO_PUBLIC_WS_URL || 'wss://api.poststreak.com/ws',
   APP_ENV: process.env.EXPO_PUBLIC_APP_ENV || 'production',
   JARVIS_API_KEY: process.env.EXPO_PUBLIC_JARVIS_API_KEY || '',
-  STRIPE_PUBLISHABLE_KEY: process.env.EXPO_PUBLIC_STRIPE_KEY || '',
+  // No payment provider key: v1 is free-only, and in-app purchase needs none in the bundle.
 };

@@ -20,6 +20,7 @@ import { UserProfileModal, UserProfileData } from '../components/UserProfileModa
 import { FILM_STYLES, getDefaultFilmStyle, getSavedHooks, isHookSaved, subscribeToSavedHooks, toggleSavedHook, type FilmStyle } from '../data';
 import { AppToast } from '../components/ui/AppToast';
 import { ds, goldTokens } from '../theme/colors';
+import { PAYMENTS_ENABLED } from '../config/features';
 import { describeAiError, generateHooks, hookBrief } from '../api/ai';
 
 // Hook Studio (Pro): the first 3 seconds. Pick the kind of video and the kind
@@ -265,9 +266,11 @@ export const HookStudioScreen: React.FC<HookStudioScreenProps> = ({
                 <View style={styles.ideaHead}>
                   <JarvisOrb size={24} />
                   <Text style={styles.eyebrow}>YOUR IDEA</Text>
-                  <View style={styles.proTag}>
-                    <Text style={styles.proTagText}>PRO</Text>
-                  </View>
+                  {PAYMENTS_ENABLED && (
+                    <View style={styles.proTag}>
+                      <Text style={styles.proTagText}>PRO</Text>
+                    </View>
+                  )}
                 </View>
                 <View style={[styles.field, focused && styles.fieldOn]}>
                   <AutoGrowInput value={idea} onChangeText={setIdea} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} minHeight={26} style={styles.ideaInput} accessibilityLabel="Your idea" />

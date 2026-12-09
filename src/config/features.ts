@@ -17,9 +17,11 @@ export const FREE_REPURPOSES_PER_WEEK = 1;
 export const isStage1Platform = (id: string): id is Stage1Platform =>
   (STAGE_1_PLATFORMS as readonly string[]).includes(id);
 
-// No payment provider is wired into the app yet, so every "buy" action is off:
-// the buttons stay on screen but can't be pressed, and nothing is credited.
-// TODO(payments): decide web checkout vs in-app purchase before iOS submission, then wire it up and flip this.
+// v1 ships free-only (App Store and Google Play): no purchase, upgrade or pricing UI anywhere.
+// While this is false the Pro page is hidden and every upgrade card, Pro tag, Pro-only row and
+// payment notice is left out; nothing is credited. Prices are never written in the app: when
+// in-app purchase is wired, they come from the store.
+// TODO(payments): wire in-app purchase (store prices) before turning this on.
 export const PAYMENTS_ENABLED = false;
 
 // Beta: while payments are off, every creator can post now and schedule. The Pro gate stays in
@@ -34,21 +36,34 @@ export const canAutoPost = (isPro: boolean, paymentsEnabled: boolean = PAYMENTS_
 export const showAutoPostUpsell = (isPro: boolean, paymentsEnabled: boolean = PAYMENTS_ENABLED): boolean =>
   paymentsEnabled && !isPro;
 
-// Screens that still run on sample data (not the creator's real numbers). While this is false they
-// render exactly as before, with a "Coming soon" cover on top that blocks interaction.
-// Flip to true (or remove an id from DEMO_SCREENS) to bring a screen back; nothing else changes.
+// Sample data (not the creator's real numbers): the screens below, plus the cards and switches that
+// only exist to demo them (Free/Pro and New/Returning preview switches, sample saved ideas, the
+// account snapshot in onboarding, made-up levels and XP). App Review rejects made-up numbers, so
+// while this is false they are out of the app: no tab, menu item, button, notification or link
+// reaches them, and opening one by name lands on Home. Flip to true to bring them all back.
 export const DEMO_SCREENS_ENABLED = false;
 
 /** Screen ids (as used by App.tsx navigation) that show sample data */
 export const DEMO_SCREENS = [
   'quests',
+  'mission-detail',
   'challenge-detail',
   'growth',
   'audience-breakdown',
   'platform-growth',
   'post-performance',
   'voice-studio',
+  'idea-detail',
 ] as const;
 
-export const isComingSoonScreen = (screen: string, demoEnabled: boolean = DEMO_SCREENS_ENABLED): boolean =>
-  !demoEnabled && (DEMO_SCREENS as readonly string[]).includes(screen);
+/** Screens that only sell Pro. Hidden while payments are off (v1 is free-only). */
+export const PURCHASE_SCREENS = ['jarvis-pro'] as const;
+
+/** Whether a screen is out of the app: sample data while that is off, the Pro page while payments are off */
+export const isHiddenScreen = (
+  screen: string,
+  demoEnabled: boolean = DEMO_SCREENS_ENABLED,
+  paymentsEnabled: boolean = PAYMENTS_ENABLED,
+): boolean =>
+  (!demoEnabled && (DEMO_SCREENS as readonly string[]).includes(screen)) ||
+  (!paymentsEnabled && (PURCHASE_SCREENS as readonly string[]).includes(screen));

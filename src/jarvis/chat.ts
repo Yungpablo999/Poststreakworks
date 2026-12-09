@@ -12,6 +12,7 @@ import { checkInAndSync } from '../api/streak';
 import { saveDraft, type FeedIdea, type Persona } from '../data';
 import { AI_MESSAGES, askJarvis, describeAiError, isSignedOutError, type AgentTurn } from '../api/ai';
 import { express, react } from '../mascot/mascot';
+import { isHiddenPlace } from '../navigation/appNav';
 
 // ─── Ghost's jobs ───────────────────────────────────────────────────────────
 /** Pages Ghost can take you to. App.tsx decides how to get there. */
@@ -275,7 +276,8 @@ export function tasksFor(question: string, reply: string): GhostTask[] {
   if (has(l, /challenge|quest|badge/)) tasks.push(openTask('quests', 'Ghost, open Quests'));
   if (has(l, /draft/)) tasks.push(openTask('create', 'Ghost, open my drafts'));
   if (has(l, /connect|accounts?/)) tasks.push(openTask('accounts', 'Ghost, connect my accounts'));
-  return tasks.slice(0, 3);
+  // Never offer a page that is not in the app (sample-data pages, the Pro page)
+  return tasks.filter((t) => t.job.kind !== 'open' || !isHiddenPlace(t.job.place)).slice(0, 3);
 }
 
 /** Follow-up questions to tap under an answer */

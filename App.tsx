@@ -32,8 +32,7 @@ import {
   stripLandingParams,
 } from './src/api/landingParams';
 import { requestTierChange } from './src/config/plan';
-import { isComingSoonScreen } from './src/config/features';
-import { ComingSoon } from './src/components/ComingSoon';
+import { resolveScreen, SIDEBAR_SCREEN } from './src/navigation/appNav';
 import { profileFromUser } from './src/auth/profile';
 import type { Session } from '@supabase/supabase-js';
 import { BrandToast } from './src/components/BrandToast';
@@ -46,41 +45,28 @@ import { PlanPreviewScreen } from './src/screens/PlanPreviewScreen';
 import type { FilmStyle, IdeaGoal, StudioVideo } from './src/data';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { RepurposeScreen } from './src/screens/RepurposeScreen';
-import { ProDashboardScreen } from './src/screens/ProDashboardScreen';
 import { MissionDetailScreen } from './src/screens/MissionDetailScreen';
-import { ProMissionDetailScreen } from './src/screens/ProMissionDetailScreen';
 import { QuestsScreen } from './src/screens/QuestsScreen';
-import { ProQuestsScreen } from './src/screens/ProQuestsScreen';
 import { ChallengeDetailScreen } from './src/screens/ChallengeDetailScreen';
 import { CreateScreen } from './src/screens/CreateScreen';
-import { ProCreateScreen } from './src/screens/ProCreateScreen';
 import { ScheduleScreen } from './src/screens/ScheduleScreen';
-import { ProScheduleScreen } from './src/screens/ProScheduleScreen';
 import { JarvisProScreen } from './src/screens/JarvisProScreen';
 import { GrowthScreen } from './src/screens/GrowthScreen';
-import { ProGrowthScreen } from './src/screens/ProGrowthScreen';
 import { IdeaDetailScreen } from './src/screens/IdeaDetailScreen';
 import { PostComposerScreen } from './src/screens/PostComposerScreen';
-import { ProPostComposerScreen } from './src/screens/ProPostComposerScreen';
-import { ProIdeaStrategyScreen } from './src/screens/ProIdeaStrategyScreen';
-import { ProScriptScreen } from './src/screens/ProScriptScreen';
-import { ProCaptionScreen } from './src/screens/ProCaptionScreen';
-import { ProRepurposeScreen } from './src/screens/ProRepurposeScreen';
 import { ContentAngleScreen } from './src/screens/ContentAngleScreen';
 import { ScriptScreen } from './src/screens/ScriptScreen';
 import { CaptionScreen } from './src/screens/CaptionScreen';
 import { AudienceBreakdownScreen } from './src/screens/AudienceBreakdownScreen';
 import { PostPerformanceScreen } from './src/screens/PostPerformanceScreen';
 import { PlatformGrowthScreen } from './src/screens/PlatformGrowthScreen';
-import { ProVoiceStudioScreen } from './src/screens/ProVoiceStudioScreen';
 import { VoiceStudioScreen } from './src/screens/VoiceStudioScreen';
-import { ProHookStudioScreen } from './src/screens/ProHookStudioScreen';
 import { HookStudioScreen } from './src/screens/HookStudioScreen';
 import { AutopilotScreen } from './src/screens/AutopilotScreen';
 import { ScreenTransitionContainer, ScreenTransitionType } from './src/components/ScreenTransitionContainer';
 import { EdgeSwipeBackWrapper } from './src/components/EdgeSwipeBackWrapper';
 import { TabType } from './src/components/FloatingTabBar';
-import { UserProfileData, UserProfileModal } from './src/components/UserProfileModal';
+import { NEW_CREATOR_PROFILE, UserProfileData, UserProfileModal } from './src/components/UserProfileModal';
 import { setNotificationHandler, type NoteTarget } from './src/components/notifications/NotificationsSheet';
 import { AppSidebar, type SidebarId } from './src/components/web/AppSidebar';
 import { WebAuthHeader } from './src/components/web/WebAuthHeader';
@@ -270,20 +256,7 @@ export default function App() {
   };
 
   // Name, handle and photo come from the signed-in Supabase user (see the effect below).
-  const [userProfile, setUserProfile] = useState<UserProfileData>({
-    name: '',
-    handle: '',
-    bio: 'Consistency is my superpower. Building my creator streak with Jarvis AI.',
-    niche: 'Tech & Lifestyle Creator • Lagos',
-    tier: 'free',
-    userPersona: 'new',
-    streakCount: 1,
-    level: 1,
-    xp: 0,
-    postsCount: 0,
-    connectedPlatforms: [],
-    niches: ['Lifestyle', 'Tech & AI', 'Storytelling'],
-  });
+  const [userProfile, setUserProfile] = useState<UserProfileData>(NEW_CREATOR_PROFILE);
 
   // The plan is read from the backend (user_plans) when someone signs in. The Free/Pro switches and
   // upgrade buttons only ask: they never change it (src/config/plan.ts).
@@ -303,7 +276,10 @@ export default function App() {
   // working..." screen before Ideas, Caption, Script and Repurpose; it wasn't
   // real loading, so it only slowed things down. Pages show Jarvis thinking
   // in place when they actually generate something.)
-  const navigateTo = (nextScreen: Screen) => {
+  // Screens that are out of the app (sample data, the Pro page: src/config/features.ts) land on Home,
+  // whoever asks for them (a tap, a notification, Ghost's tour, Jarvis, an old link).
+  const navigateTo = (requested: Screen) => {
+    const nextScreen = resolveScreen(requested);
     if (nextScreen !== 'composer') {
       setComposerQuestDraft(null);
     }
@@ -772,10 +748,6 @@ export default function App() {
     growth: 'growth', 'audience-breakdown': 'growth', 'post-performance': 'growth', 'platform-growth': 'growth',
     schedule: 'schedule', repurpose: 'repurpose', 'hook-studio': 'hook-studio', 'voice-studio': 'voice-studio',
   };
-  const SCREEN_FOR: Record<SidebarId, Screen> = {
-    home: 'dashboard', create: 'create', quests: 'quests', growth: 'growth',
-    schedule: 'schedule', repurpose: 'repurpose', 'hook-studio': 'hook-studio', 'voice-studio': 'voice-studio',
-  };
   const inApp = currentScreen in SIDEBAR_FOR;
   // Side menu: desktop, and tablets in a browser. Phones in a browser get the
   // slim web header with a menu drawer instead of the app's tab bar.
@@ -833,7 +805,7 @@ export default function App() {
       fill={!!close}
       active={SIDEBAR_FOR[currentScreen] ?? null}
       profile={userProfile}
-      onNavigate={(id) => { close?.(); navigateTo(SCREEN_FOR[id]); }}
+      onNavigate={(id) => { close?.(); navigateTo(SIDEBAR_SCREEN[id] as Screen); }}
       onOpenProfile={() => { close?.(); setShowProfileFromMenu(true); }}
       onOpenPro={() => { close?.(); navigateTo('jarvis-pro'); }}
       persona={desktopPersona}
@@ -1578,7 +1550,6 @@ export default function App() {
             onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
           />
         )}
-          {isComingSoonScreen(currentScreen) && <ComingSoon onBack={() => navigateTo('dashboard')} />}
           </ScreenTransitionContainer>
         </EdgeSwipeBackWrapper>
             </View>
@@ -1588,7 +1559,6 @@ export default function App() {
                 persona={desktopPersona}
                 onUseIdea={(title) => openBlankComposer(title)}
                 onPlan={() => navigateTo('schedule')}
-                onOpenChallenge={() => navigateTo('challenge-detail')}
               />
             )}
             </View>

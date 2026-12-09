@@ -23,6 +23,7 @@ import { JarvisOrb } from '../JarvisOrb';
 import { ds, goldTokens } from '../../theme/colors';
 import { CheckInCard } from '../CheckInCard';
 import { CalendarSheet } from './CalendarSheet';
+import { isHiddenScreen, PAYMENTS_ENABLED } from '../../config/features';
 
 // Day-0 Home for brand-new creators. No stats, no streak counts, no fake
 // numbers: a warm welcome, one clear next step, and a gentle check-in.
@@ -165,7 +166,7 @@ export function PreviewRow({
       <View style={styles.previewText}>
         <View style={styles.previewTitleRow}>
           <Text style={styles.previewTitle}>{title}</Text>
-          {pro && (
+          {pro && PAYMENTS_ENABLED && (
             <View style={styles.proBadge}>
               <Text style={styles.proBadgeText}>PRO</Text>
             </View>
@@ -195,9 +196,11 @@ export function HomeDayZero({
   onOpenVoiceStudio,
 }: HomeDayZeroProps) {
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const previews: { key: string; title: string; body: string; icon: React.ReactNode; onPress?: () => void; pro?: boolean }[] = [
+  // Each row opens a page (`screen`); rows for pages that are out of v1 (src/config/features.ts) are left out.
+  const allPreviews: { key: string; screen: string; title: string; body: string; icon: React.ReactNode; onPress?: () => void; pro?: boolean }[] = [
     {
       key: 'schedule',
+      screen: 'schedule',
       title: 'Your schedule',
       body: 'Posts you plan will line up here.',
       icon: (
@@ -210,6 +213,7 @@ export function HomeDayZero({
     },
     {
       key: 'insights',
+      screen: 'growth',
       title: 'Insights',
       body: 'After your first posts, see what your audience loves.',
       icon: (
@@ -222,6 +226,7 @@ export function HomeDayZero({
     tier === 'pro'
       ? {
           key: 'voice',
+          screen: 'voice-studio',
           title: 'Voice Studio',
           body: 'Clone your voice for hands-free voiceovers.',
           pro: true,
@@ -235,6 +240,7 @@ export function HomeDayZero({
         }
       : {
           key: 'quests',
+          screen: 'quests',
           title: 'Quests',
           body: 'Small weekly goals to help you find your rhythm.',
           icon: (
@@ -245,6 +251,7 @@ export function HomeDayZero({
           onPress: onOpenQuests,
         },
   ];
+  const previews = allPreviews.filter((p) => !isHiddenScreen(p.screen));
 
   return (
     <View style={styles.stack}>

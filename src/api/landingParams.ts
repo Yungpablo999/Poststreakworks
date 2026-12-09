@@ -1,3 +1,4 @@
+import { PAYMENTS_ENABLED } from '../config/features';
 import { POST_PLATFORMS } from '../config/platforms';
 
 // What the website and the backend put on the app's address when they send someone here:
@@ -52,11 +53,14 @@ export function hasLandingParams(p: LandingParams): boolean {
   return !!(p.ref || p.payment || p.cancelled || p.connected || p.error);
 }
 
-/** The toast text for these params, or null to say nothing. One message: error, then payment, then the rest. */
-export function landingNotice(p: LandingParams): string | null {
+/**
+ * The toast text for these params, or null to say nothing. One message: error, then payment, then the rest.
+ * While payments are off (v1 is free-only) nothing is said about payments or checkout.
+ */
+export function landingNotice(p: LandingParams, paymentsEnabled: boolean = PAYMENTS_ENABLED): string | null {
   if (p.error) return errorMessage(p.error);
-  if (p.payment === 'success') return 'Payment received. Your Pro plan will show up in a moment.';
-  if (p.cancelled) return 'Checkout cancelled. You were not charged.';
+  if (paymentsEnabled && p.payment === 'success') return 'Payment received. Your Pro plan will show up in a moment.';
+  if (paymentsEnabled && p.cancelled) return 'Checkout cancelled. You were not charged.';
   if (p.connected) return `${PLATFORM_NAMES[p.connected]} connected`;
   return null;
 }

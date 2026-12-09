@@ -34,6 +34,7 @@ import { IdeaHeroCard } from '../components/create/IdeaHeroCard';
 import { usePlatforms } from '../hooks/usePlatforms';
 import { ToolTile, GlassRow, AllowanceMeter, DraftRow, DraftsEmpty, VoiceStudioProCard, VoiceStudioCard, UnlimitedChip, ProTag } from '../components/create/CreateBlocks';
 import { ds } from '../theme/colors';
+import { isHiddenScreen, PAYMENTS_ENABLED } from '../config/features';
 
 const SCHEDULE_DATE_OPTIONS = (() => {
   const arr: string[] = [];
@@ -451,7 +452,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
     // Trigger Animated Ghost Celebration Modal
     setCelebrationTitle('Post Draft Scheduled!');
     setCelebrationSubtitle('Your draft is stored and scheduled for tomorrow at 11:30 AM.');
-    setCelebrationSpeech(`Ghost says: You are on fire today Amara! ${userProfile?.streakCount || 1} day and counting!`);
+    setCelebrationSpeech('Ghost says: You are on fire today!');
     setCelebrationBadge('STREAK PROTECTED');
     setCelebrationXp(50);
     setShowCelebrationModal(true);
@@ -608,7 +609,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
                 title="Hook Studio"
                 subtitle="Strong first lines for your next video"
                 onPress={() => onOpenHookStudio?.()}
-                extra={<View style={{ marginTop: 8 }}><ProTag /></View>}
+                extra={PAYMENTS_ENABLED ? <View style={{ marginTop: 8 }}><ProTag /></View> : undefined}
                 icon={
                   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
                     <Path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" stroke={ds.purple} strokeWidth={2.1} strokeLinejoin="round" />
@@ -673,7 +674,9 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
             </View>
           </Reanimated.View>
 
-          {/* 5. VOICE STUDIO (Pro only) */}
+          {/* 5. VOICE STUDIO (Pro only). Out of v1: the page is sample data and the card for free
+              creators only sells Pro (src/config/features.ts). */}
+          {!isHiddenScreen('voice-studio') && (isPro || PAYMENTS_ENABLED) && (
           <Reanimated.View entering={FadeInUp.delay(500).duration(550)} style={styles.voiceStudio}>
             {isPro ? (
               <VoiceStudioCard
@@ -687,6 +690,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
               <VoiceStudioProCard onUnlock={handleOpenVoiceStudioPro} />
             )}
           </Reanimated.View>
+          )}
 
           </ResponsiveColumns>
           {/* Bottom Space for Floating Tab Bar */}
@@ -1115,7 +1119,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
                   setShowCaptionModal(false);
                   setCelebrationTitle('Caption Copied!');
                   setCelebrationSubtitle('Your caption and viral creator hashtags are copied to your clipboard.');
-                  setCelebrationSpeech('Ghost says: Captions with clear takeaways get 40% more saves & shares!');
+                  setCelebrationSpeech('Ghost says: Captions with a clear takeaway get saved and shared.');
                   setCelebrationBadge('VIRAL COPY READY');
                   setCelebrationXp(25);
                   setShowCelebrationModal(true);
