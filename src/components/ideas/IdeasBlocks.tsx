@@ -16,7 +16,6 @@ import { GlassCard } from '../glass/GlassCard';
 import { PressableCard } from '../ui/PressableCard';
 import { JarvisOrb } from '../JarvisOrb';
 import { ds, goldTokens } from '../../theme/colors';
-import { PAYMENTS_ENABLED } from '../../config/features';
 import { TextInput } from '../ui/AppText';
 import type { FeedIdea } from '../../data';
 
@@ -104,9 +103,12 @@ export function TopPickCard({
   onAnother,
   onUse,
   onSave,
+  emptyText = 'No idea yet. Tap Another to ask Jarvis.',
 }: {
-  idea: FeedIdea;
+  /** null while there is nothing to show (first load failed): the card shows emptyText */
+  idea: FeedIdea | null;
   thinking: boolean;
+  emptyText?: string;
   saved: boolean;
   onAnother: () => void;
   onUse: () => void;
@@ -144,21 +146,29 @@ export function TopPickCard({
           <ActivityIndicator color={ds.purple} />
           <Text style={styles.thinkingText}>Jarvis is picking…</Text>
         </Animated.View>
+      ) : !idea ? (
+        <View style={styles.thinking}>
+          <Text style={styles.thinkingText}>{emptyText}</Text>
+        </View>
       ) : (
         <Animated.View key={idea.id} entering={FadeInUp.duration(320)} style={styles.pickBody}>
           <Text style={styles.pickTitle}>“{idea.title}”</Text>
-          <Text style={styles.pickHook}>{idea.hook}</Text>
-          <View style={styles.why}>
-            <Text style={styles.whyLabel}>WHY IT WORKS</Text>
-            <Text style={styles.whyText}>{idea.why}</Text>
-          </View>
+          {!!idea.hook && <Text style={styles.pickHook}>{idea.hook}</Text>}
+          {!!idea.why && (
+            <View style={styles.why}>
+              <Text style={styles.whyLabel}>WHY IT WORKS</Text>
+              <Text style={styles.whyText}>{idea.why}</Text>
+            </View>
+          )}
           <View style={styles.meta}>
             <View style={styles.metaChip}>
               <Text style={styles.metaText}>{idea.format}</Text>
             </View>
-            <View style={styles.metaChip}>
-              <Text style={styles.metaText}>Best at {idea.bestTime}</Text>
-            </View>
+            {!!idea.bestTime && (
+              <View style={styles.metaChip}>
+                <Text style={styles.metaText}>Best at {idea.bestTime}</Text>
+              </View>
+            )}
           </View>
         </Animated.View>
       )}
@@ -169,7 +179,7 @@ export function TopPickCard({
             title="Use this idea"
             size="lg"
             onPress={onUse}
-            disabled={thinking}
+            disabled={thinking || !idea}
             iconRight={
               <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
                 <Path d="M5 12h14M13 6l6 6-6 6" stroke="#FFFFFF" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
@@ -177,7 +187,7 @@ export function TopPickCard({
             }
           />
         </View>
-        <SaveButton saved={saved} onPress={onSave} size={56} />
+        {!!idea && <SaveButton saved={saved} onPress={onSave} size={56} />}
       </View>
     </GlassCard>
   );
@@ -200,7 +210,7 @@ function IdeaRowInner({ idea, saved, onSave, hover }: { idea: FeedIdea; saved: b
         <View style={styles.flex}>
           <Text style={styles.rowTitle}>{idea.title}</Text>
           <Text style={styles.rowMeta} numberOfLines={1}>
-            {idea.format} · {idea.bestTime}
+            {[idea.format, idea.bestTime].filter(Boolean).join(' · ')}
           </Text>
         </View>
         <SaveButton saved={saved} onPress={onSave} />
@@ -235,48 +245,15 @@ export function IdeaRowSkeleton() {
   );
 }
 
-// ─── Daily ideas meter ──────────────────────────────────────────────────────
-export function QuotaCard({
-  used,
-  limit,
-  generating,
-  onGenerate,
-  onPro,
-}: {
-  used: number;
-  limit: number;
-  generating: boolean;
-  onGenerate: () => void;
-  /** The Pro link, only while payments are on (v1 is free-only) */
-  onPro?: () => void;
-}) {
-  const left = Math.max(0, limit - used);
+// ─── New ideas (the server keeps any daily limit and says so when it is hit) ──
+export function NewIdeasCard({ generating, onGenerate }: { generating: boolean; onGenerate: () => void }) {
   return (
     <GlassCard strong radius={22} padding={16}>
       <View style={styles.quotaHead}>
-        <Text style={styles.quotaTitle}>New ideas today</Text>
-        <Text style={styles.quotaCount}>
-          {used} of {limit}
-        </Text>
-      </View>
-      <View style={styles.quotaBars}>
-        {Array.from({ length: limit }).map((_, i) => (
-          <View key={i} style={[styles.quotaBar, i < used && styles.quotaBarOn]} />
-        ))}
+        <Text style={styles.quotaTitle}>New ideas</Text>
       </View>
       <View style={styles.quotaBtn}>
-        {left > 0 ? (
-          <AppButton title={generating ? 'Thinking…' : 'Generate new ideas'} variant="quiet" onPress={onGenerate} disabled={generating} />
-        ) : (
-          <>
-            <Text style={styles.quotaDone}>That's today's ideas. More tomorrow.</Text>
-            {PAYMENTS_ENABLED && onPro && (
-              <Pressable onPress={onPro} hitSlop={6} accessibilityRole="button">
-                <Text style={styles.proLink}>Pro gives you unlimited ideas</Text>
-              </Pressable>
-            )}
-          </>
-        )}
+        <AppButton title={generating ? 'Thinking…' : 'Generate new ideas'} variant="quiet" onPress={onGenerate} disabled={generating} />
       </View>
     </GlassCard>
   );
@@ -482,12 +459,6 @@ const styles = StyleSheet.create({
   useText: { fontSize: 13.5, fontWeight: '800', color: ds.purple },
   quotaHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   quotaTitle: { fontSize: 15, fontWeight: '800', color: ds.ink },
-  quotaCount: { fontSize: 13, fontWeight: '800', color: ds.purple },
-  quotaBars: { flexDirection: 'row', gap: 5, marginTop: 10 },
-  quotaBar: { flex: 1, height: 8, borderRadius: 4, backgroundColor: 'rgba(91, 62, 232, 0.14)' },
-  quotaBarOn: { backgroundColor: ds.purple },
   quotaBtn: { marginTop: 14 },
-  quotaDone: { fontSize: 13, color: ds.text2, textAlign: 'center' },
-  proLink: { fontSize: 13.5, fontWeight: '800', color: ds.goldLedge, textAlign: 'center', marginTop: 6 },
   savedTitle: { fontSize: 14.5, fontWeight: '800', color: ds.ink },
 });
