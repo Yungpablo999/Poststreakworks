@@ -162,18 +162,7 @@ describe('after a tap', () => {
     });
   };
 
-  it('running out of Jarvis rewrites says so, with no Pro page behind it', async () => {
-    const onOpenJarvisPro = jest.fn();
-    const r = await mount(screen('ScriptScreen', { ideaTitle: 'My first post', onOpenJarvisPro }));
-    const rewrite = () =>
-      r.root.findAll((n) => typeof n.props.onPress === 'function' && /^Rewrite with Jarvis|rewrites left|Out of Jarvis edits/.test(String(n.props.accessibilityLabel ?? '')))[0];
-    for (let i = 0; i < 3; i++) await press(rewrite(), 800); // two rewrites (700 ms each), then one too many
-    const text = visibleText(r);
-    act(() => r.unmount());
-    expect(onOpenJarvisPro).not.toHaveBeenCalled();
-    expect(text).toContain('No rewrites left');
-    expectNothingFake(text);
-  });
+  // Running out of Jarvis script rewrites (the server's 429) is covered in scriptScreen.test.ts
 
   it('using this week’s repurpose says when the next one comes, with no upgrade', async () => {
     const onOpenJarvisPro = jest.fn();

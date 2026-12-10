@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, Pressable, ScrollView, StyleSheet, Platform } from 'react-native';
+import { View, Pressable, StyleSheet, Platform } from 'react-native';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
@@ -7,11 +7,9 @@ import { Text, TextInput } from '../ui/AppText';
 import { GlassCard } from '../glass/GlassCard';
 import { JarvisOrb } from '../JarvisOrb';
 import { ds } from '../../theme/colors';
-import { PAYMENTS_ENABLED } from '../../config/features';
 
 // Building blocks for the Script page: a timeline of how long each part takes
-// to say, one card per part (edit, free swaps, Jarvis rewrite) and a
-// read-through. Calm, eased motion; no emoji.
+// to say, one card per part (edit, Jarvis rewrite) and a read-through. Calm, eased motion; no emoji.
 
 export type PartKey = 'hook' | 'body' | 'lesson' | 'cta';
 
@@ -90,10 +88,8 @@ export function PartCard({
   optional,
   value,
   onChange,
-  options,
-  onPickOption,
   rewriting,
-  editsLeft,
+  busyLabel = 'Jarvis is rewriting…',
   onRewrite,
   viewRef,
 }: {
@@ -104,11 +100,11 @@ export function PartCard({
   optional?: boolean;
   value: string;
   onChange: (t: string) => void;
-  options: { label: string; text: string }[];
-  onPickOption: (text: string) => void;
+  /** Jarvis is working on this part: the box shows `busyLabel` until the answer arrives */
   rewriting: boolean;
-  editsLeft: number;
-  onRewrite: () => void;
+  busyLabel?: string;
+  /** Left out for parts Jarvis doesn't write (the optional key lesson) */
+  onRewrite?: () => void;
   viewRef?: (v: View | null) => void;
 }) {
   const [focused, setFocused] = React.useState(false);
@@ -139,7 +135,7 @@ export function PartCard({
           {rewriting ? (
             <Animated.View entering={FadeIn.duration(120)} style={styles.rewriting}>
               <JarvisOrb size={22} />
-              <Text style={styles.rewritingText}>Jarvis is rewriting…</Text>
+              <Text style={styles.rewritingText}>{busyLabel}</Text>
             </Animated.View>
           ) : (
             <Animated.View key={value.slice(0, 24)} entering={FadeIn.duration(250)} style={styles.inputWrap}>
@@ -165,46 +161,25 @@ export function PartCard({
           )}
         </View>
 
-        <View style={styles.swapHead}>
-          <Text style={styles.swapLabel}>Swap in, free</Text>
-          <Pressable
-            onPress={() => {
-              tick();
-              onRewrite();
-            }}
-            disabled={rewriting}
-            accessibilityRole="button"
-            accessibilityLabel={editsLeft === Infinity ? 'Rewrite with Jarvis' : editsLeft > 0 ? `Rewrite with Jarvis. ${editsLeft} ${editsLeft === 1 ? "edit" : "edits"} left` : PAYMENTS_ENABLED ? 'Out of Jarvis edits. See Pro' : 'No rewrites left for this script'}
-            style={({ pressed }) => [styles.rewrite, pressed && { transform: [{ scale: 0.96 }] }, Platform.OS === 'web' && ({ cursor: 'pointer' } as object)]}
-          >
-            <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
-              <Path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z" fill={ds.purple} />
-            </Svg>
-            <Text style={styles.rewriteText}>{editsLeft === Infinity ? 'Rewrite' : editsLeft > 0 ? `Rewrite · ${editsLeft} left` : PAYMENTS_ENABLED ? 'More with Pro' : 'No rewrites left'}</Text>
-          </Pressable>
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.options}>
-          {options.map((o) => {
-            const on = o.text === value;
-            return (
-              <Pressable
-                key={o.label}
-                onPress={() => {
-                  tick();
-                  onPickOption(o.text);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`${o.label}: ${o.text}`}
-                style={({ pressed }) => [styles.option, on && styles.optionOn, pressed && { transform: [{ scale: 0.97 }] }]}
-              >
-                <Text style={[styles.optionLabel, on && { color: ds.purple }]}>{o.label}</Text>
-                <Text style={styles.optionText} numberOfLines={3}>
-                  {o.text}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        {onRewrite && (
+          <View style={[styles.swapHead, { justifyContent: 'flex-end' }]}>
+            <Pressable
+              onPress={() => {
+                tick();
+                onRewrite();
+              }}
+              disabled={rewriting}
+              accessibilityRole="button"
+              accessibilityLabel={`Rewrite the ${title.toLowerCase()} with Jarvis`}
+              style={({ pressed }) => [styles.rewrite, pressed && { transform: [{ scale: 0.96 }] }, Platform.OS === 'web' && ({ cursor: 'pointer' } as object)]}
+            >
+              <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
+                <Path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z" fill={ds.purple} />
+              </Svg>
+              <Text style={styles.rewriteText}>Rewrite</Text>
+            </Pressable>
+          </View>
+        )}
       </GlassCard>
     </View>
   );
@@ -302,18 +277,6 @@ const styles = StyleSheet.create({
   swapLabel: { fontSize: 12.5, fontWeight: '800', color: ds.text2 },
   rewrite: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 10, borderRadius: 999, backgroundColor: ds.lavender },
   rewriteText: { fontSize: 12, fontWeight: '800', color: ds.purple },
-  options: { gap: 8, paddingRight: 8 },
-  option: {
-    width: 190,
-    padding: 12,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.95)',
-    backgroundColor: 'rgba(255, 255, 255, 0.7)',
-  },
-  optionOn: { borderColor: ds.purple, backgroundColor: 'rgba(237, 233, 254, 0.9)' },
-  optionLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 0.4, color: ds.text3, marginBottom: 4 },
-  optionText: { fontSize: 13, lineHeight: 18, color: ds.ink, fontWeight: '600' },
   copy: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: 10, borderRadius: 999, backgroundColor: ds.lavender },
   copyText: { fontSize: 12.5, fontWeight: '800', color: ds.purple },
   read: { marginTop: 12, gap: 10, padding: 14, borderRadius: 16, backgroundColor: 'rgba(255, 255, 255, 0.85)' },
