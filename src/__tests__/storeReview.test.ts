@@ -175,14 +175,14 @@ describe('after a tap', () => {
     expectNothingFake(text);
   });
 
-  it('using this week’s repurpose says when the next one comes, with no upgrade', async () => {
+  it('repurpose keeps no weekly counter of its own and has no upgrade behind it (the server sets limits)', async () => {
     const onOpenJarvisPro = jest.fn();
     const r = await mount(screen('RepurposeScreen', { ideaTitle: 'My first post', onOpenJarvisPro }));
     const make = r.root.findAll((n) => typeof n.props.onPress === 'function' && /^Make \d+ versions?$/.test(String(n.props.title ?? '')))[0];
-    await press(make, 2000); // the versions arrive one by one
+    await press(make, 300); // offline here: the request fails and says so
     const text = visibleText(r);
     act(() => r.unmount());
-    expect(text).toContain('You get a new one next week');
+    expect(text).not.toMatch(/this week|next week|\d+ left/i);
     expect(onOpenJarvisPro).not.toHaveBeenCalled();
     expectNothingFake(text);
   });
