@@ -34,9 +34,9 @@ import { ChipRow, SaveButton } from '../components/ideas/IdeasBlocks';
 import { PlatformFitCard } from '../components/caption/PlatformFitCard';
 import { CaptionOptionCard } from '../components/caption/CaptionBlocks';
 import { ComposerToast } from '../components/composer/ComposerBlocks';
-import { getCaptionOptions, describeCaptionShape, saveDraft, removeDraft, IDEA_GOALS, CAPTION_TONES, type IdeaGoal } from '../data';
+import { describeCaptionShape, saveDraft, removeDraft, IDEA_GOALS, CAPTION_TONES, type IdeaGoal } from '../data';
 import { ds } from '../theme/colors';
-import { captionBrief, composeCaptionOptions, composePost, describeAiError, splitCaption } from '../api/ai';
+import { captionBrief, composeCaptionOptions, composePost, describeAiError, splitCaption, type WrittenOption } from '../api/ai';
 
 interface CaptionScreenProps {
   ideaTitle?: string;
@@ -346,15 +346,17 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
   const [goal, setGoal] = useState<IdeaGoal>('comments');
   const [tones, setTones] = useState<string[]>(['Helpful', 'Honest']);
   const [round, setRound] = useState(0);
-  const [thinking, setThinking] = useState(false);
-  // The first three are a starter until Jarvis's own arrive (and stay if Jarvis can't be reached)
-  const starterOptions = React.useMemo(() => getCaptionOptions(postTopic, goal, tones, round), [postTopic, goal, tones, round]);
-  const [aiOptions, setAiOptions] = useState<ReturnType<typeof getCaptionOptions> | null>(null);
-  const options = aiOptions ?? starterOptions;
+  // Starts true: Jarvis writes the first options as soon as the screen opens
+  const [thinking, setThinking] = useState(true);
+  // Only Jarvis's own captions are shown. Until they arrive there is a loading state, and if
+  // Jarvis can't be reached the error toast shows with a "Try again" button (no canned captions).
+  const [aiOptions, setAiOptions] = useState<WrittenOption[] | null>(null);
+  const [writeFailed, setWriteFailed] = useState(false);
+  const options = aiOptions ?? [];
   const [pickedId, setPickedId] = useState<string | null>(null);
-  const [body, setBody] = useState(options[0].body);
-  const [ending, setEnding] = useState(options[0].ending);
-  const [tags, setTags] = useState(options[0].hashtags);
+  const [body, setBody] = useState('');
+  const [ending, setEnding] = useState('');
+  const [tags, setTags] = useState('');
   const [bodyFocused, setBodyFocused] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [touching, setTouching] = useState<string | null>(null);
@@ -379,16 +381,20 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
   useEffect(() => {
     const mine = ++latestWrite.current;
     setThinking(true);
+    setWriteFailed(false);
     composeCaptionOptions(postTopic, { goal, tones, idPrefix: `${goal}-${round}` })
       .then((written) => {
         if (mine !== latestWrite.current) return;
-        // The route writes no hashtags, so the starter tags stay
-        const withTags = written.map((o) => (o.hashtags ? o : { ...o, hashtags: starterOptions[0].hashtags }));
-        setAiOptions(withTags);
-        applyOption(withTags[0]);
+        setAiOptions(written);
+        applyOption(written[0]);
       })
       .catch((e) => {
-        if (mine === latestWrite.current) showToast(describeAiError(e));
+        if (mine !== latestWrite.current) return;
+        // Options written for an older goal/tone would no longer match, so clear them
+        setAiOptions(null);
+        setPickedId(null);
+        setWriteFailed(true);
+        showToast(describeAiError(e));
       })
       .finally(() => {
         if (mine === latestWrite.current) setThinking(false);
@@ -542,20 +548,27 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
             {thinking ? (
               <Reanimated.View entering={FadeIn.duration(120)} style={styles.thinking}>
                 <JarvisOrb size={22} />
-                <Text style={styles.thinkingText}>Jarvis is rewriting for you…</Text>
+                <Text style={styles.thinkingText}>Jarvis is writing your captions…</Text>
               </Reanimated.View>
+            ) : options.length === 0 ? (
+              <View style={styles.thinking} testID="caption-options-empty">
+                <Text style={styles.emptyText}>{writeFailed ? "Jarvis couldn't write captions this time." : 'No captions yet.'}</Text>
+                <Pressable onPress={newOptions} hitSlop={8} accessibilityRole="button" accessibilityLabel="Try writing captions again" style={styles.newBtn}>
+                  <Text style={styles.newBtnText}>Try again</Text>
+                </Pressable>
+              </View>
             ) : (
               onDesktop ? (
                 // Desktop: the options share the full width, side by side
                 <View key={`${round}-${goal}-${tones.join('')}`} style={styles.optionsRow}>
                   {options.map((o, i) => (
-                    <CaptionOptionCard key={o.id} fill option={o} index={i} selected={(pickedId ?? options[0].id) === o.id} onPress={() => applyOption(o)} />
+                    <CaptionOptionCard key={o.id} fill option={o} index={i} selected={(pickedId ?? options[0]?.id) === o.id} onPress={() => applyOption(o)} />
                   ))}
                 </View>
               ) : (
               <ScrollView key={`${round}-${goal}-${tones.join('')}`} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.options}>
                 {options.map((o, i) => (
-                  <CaptionOptionCard key={o.id} option={o} index={i} selected={(pickedId ?? options[0].id) === o.id} onPress={() => applyOption(o)} />
+                  <CaptionOptionCard key={o.id} option={o} index={i} selected={(pickedId ?? options[0]?.id) === o.id} onPress={() => applyOption(o)} />
                 ))}
               </ScrollView>
               )
@@ -830,6 +843,7 @@ const styles = StyleSheet.create({
   thinking: { height: 160, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   thinkingInline: { minHeight: 80, flexDirection: 'row', alignItems: 'center', gap: 8 },
   thinkingText: { fontSize: 13, fontWeight: '700', color: ds.purple },
+  emptyText: { fontSize: 13, fontWeight: '600', color: ds.text2 },
   count: { alignSelf: 'flex-end', fontSize: 11.5, fontWeight: '700', color: ds.text3, marginTop: 6 },
   touches: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
   touch: { flexGrow: 1, height: 36, paddingHorizontal: 10, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: ds.lavender },
