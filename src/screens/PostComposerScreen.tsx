@@ -1472,7 +1472,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
             <View style={styles.jarvisTime}>
               <JarvisOrb size={22} />
               <Text style={styles.jarvisTimeText}>
-                Jarvis suggests <Text style={styles.jarvisTimeBold}>7:30 PM</Text>, when your audience is usually around.
+                General tip: evenings around <Text style={styles.jarvisTimeBold}>7:30 PM</Text> are busy on most apps. Not based on your own stats.
               </Text>
             </View>
           </GlassCard>

@@ -101,9 +101,7 @@ function AskJarvis({ onUseIdea }: { onUseIdea: (title: string) => void }) {
             <Animated.View key={`${asked}-${round}`} entering={FadeInUp.duration(320).easing(ease)} style={styles.idea}>
               <Text style={styles.ideaTitle}>{idea.title}</Text>
               <Text style={styles.ideaHook}>“{idea.hook}”</Text>
-              <Text style={styles.ideaMeta}>
-                {idea.format} · best at {idea.bestTime}
-              </Text>
+              <Text style={styles.ideaMeta}>{idea.format}</Text>
               <View style={styles.ideaActions}>
                 <Pressable onPress={() => onUseIdea(idea.title)} accessibilityRole="button" style={({ pressed }) => [styles.useBtn, pointer, pressed && { transform: [{ translateY: 2 }] }]}>
                   <Text style={styles.useText}>Use this idea</Text>

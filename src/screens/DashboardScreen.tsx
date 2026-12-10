@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useQueue } from '../hooks/useQueue';
+import { useHomeSummary } from '../hooks/useHomeSummary';
 import { withRealScheduledDays } from '../api/queueMapping';
 import { TourTarget, useTourScroll } from '../components/tour/GhostTour';
 import { IdeasStrip } from '../components/web/IdeasStrip';
@@ -573,6 +574,10 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const tourScroll = useTourScroll();
   const isDark = false;
   const isNewUser = (userPersona || userProfile?.userPersona) === 'new';
+  // The sample "returning" Home (made-up followers, level, brief) only exists behind the demo flag.
+  // Everyone else gets the real Home: day one until they post, then their own counts.
+  const showSampleReturning = DEMO_SCREENS_ENABLED && !isNewUser;
+  const homeSummary = useHomeSummary();
   // Desktop shows the logo in the side menu
   const onDesktop = useWebChrome();
   // Two-column extras (ideas row) only where there's room
@@ -1034,9 +1039,11 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           showsVerticalScrollIndicator={false}
           bounces={true}
         >
-          {/* New creators get a true day-0 Home: no stats, one clear next step. */}
-          {isNewUser ? (
+          {/* The real Home: day 0 (no stats, one clear next step) until the creator has posted,
+              scheduled or drafted, then only their real counts. */}
+          {!showSampleReturning ? (
             <HomeDayZero
+              summary={homeSummary}
               tier={tier}
               onOpenVoiceStudio={onOpenVoiceStudio}
               firstName={firstNameOf(userProfile?.name) || undefined}

@@ -28,10 +28,13 @@ import {
   type AutopilotMode,
   type AutopilotResult,
 } from '../api/autopilot';
+import { describeAutopilotPlan, describeLastRun } from '../api/autopilotSchedule';
 
 // Autopilot setup: what to post about, where, and whether to review first.
 // Saved on the backend (/api/autopilot/config); "Run now" asks Jarvis to write one post per
-// platform right away (/api/autopilot/run) and shows what it wrote.
+// platform right away (/api/autopilot/run) and shows what it wrote. While it is on, the backend's
+// scheduled run (cron dispatch) writes on its own at the saved frequency. The on/off switch saves
+// straight away; topic, platform and mode edits are kept on screen until Save.
 
 const pointer = Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null;
 const tick = () => {
@@ -126,6 +129,20 @@ export const AutopilotScreen: React.FC<AutopilotScreenProps> = ({
     }
   };
 
+  /** The switch saves at once, so "on" on screen always means on at the server */
+  const onToggle = async (on: boolean) => {
+    if (!config || saving) return;
+    const next = { ...config, enabled: on };
+    if (on) {
+      const problem = setupProblem(next);
+      if (problem) return showToast(problem);
+    }
+    setConfig(next);
+    const saved = await save(next);
+    if (saved) showToast(saved.enabled ? 'Autopilot is on' : 'Autopilot is off');
+    else setConfig(config); // put the switch back: nothing changed at the server
+  };
+
   const onSave = async () => {
     if (!config) return;
     if (config.enabled) {
@@ -192,9 +209,10 @@ export const AutopilotScreen: React.FC<AutopilotScreenProps> = ({
                     <View style={styles.rowBetween}>
                       <View style={styles.flex}>
                         <Text style={styles.cardTitle}>Autopilot is {config.enabled ? 'on' : 'off'}</Text>
-                        <Text style={styles.hint}>{config.enabled ? 'It writes for you on its schedule.' : 'Turn it on when your setup is ready.'}</Text>
+                        <Text style={styles.hint}>{describeAutopilotPlan(config)}</Text>
+                        {describeLastRun(config.last_run_at) && <Text style={styles.footnote}>{describeLastRun(config.last_run_at)}</Text>}
                       </View>
-                      <PurpleGoldSwitch value={config.enabled} onValueChange={(v) => change({ enabled: v })} />
+                      <PurpleGoldSwitch value={config.enabled} onValueChange={(v) => void onToggle(v)} />
                     </View>
                   </GlassCard>
                 </Animated.View>
@@ -268,6 +286,7 @@ export const AutopilotScreen: React.FC<AutopilotScreenProps> = ({
                 <Animated.View entering={enter(300)} style={styles.actions}>
                   <AppButton title={saving ? 'Saving…' : 'Save'} onPress={() => void onSave()} disabled={saving || running || !dirty} />
                   <AppButton title={running ? 'Writing…' : 'Run now'} variant="outline" onPress={() => void onRun()} disabled={saving || running} />
+                  {dirty && <Text style={styles.footnote}>You have changes that aren’t saved yet.</Text>}
                 </Animated.View>
 
                 {/* Result of Run now */}
