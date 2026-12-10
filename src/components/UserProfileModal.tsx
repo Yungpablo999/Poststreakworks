@@ -23,7 +23,7 @@ import { PlatformRow } from './onboarding/PlatformRow';
 import { PlatformLogo, type PlatformLogoType } from './onboarding/PlatformLogo';
 import { ds, goldTokens } from '../theme/colors';
 import { isDeleteConfirmed } from '../api/account';
-import { STAGE_2_ENABLED } from '../config/features';
+import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED, STAGE_2_ENABLED } from '../config/features';
 import { consentStore, useConsent } from '../consent/consentStore';
 import { usePlatforms } from '../hooks/usePlatforms';
 import { useConnect } from '../hooks/useConnect';
@@ -61,6 +61,25 @@ export interface UserProfileData {
   isVerified?: boolean;
   portfolioUrl?: string;
 }
+
+/**
+ * A signed-in creator before they fill anything in (App.tsx starts here; the name, handle and photo
+ * come from their account). Nothing is made up: the bio and "what you make" start empty.
+ */
+export const NEW_CREATOR_PROFILE: UserProfileData = {
+  name: '',
+  handle: '',
+  bio: '',
+  niche: '',
+  tier: 'free',
+  userPersona: 'new',
+  streakCount: 1,
+  level: 1,
+  xp: 0,
+  postsCount: 0,
+  connectedPlatforms: [],
+  niches: ['Lifestyle', 'Tech & AI', 'Storytelling'],
+};
 
 export const formatCompactStat = (val: number | undefined | null): string => {
   if (val === undefined || val === null) return '0';
@@ -563,14 +582,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
             ) : null}
           </View>
         </View>
-        <View style={styles.stats}>
-          <Stat value={formatCompactStat(posts)} label={posts === 1 ? 'Post' : 'Posts'} />
-          <View style={styles.statLine} />
-          <Stat value={String(initialProfile?.level ?? 1)} label="Level" />
-          <View style={styles.statLine} />
-          <Stat value={formatCompactStat(initialProfile?.xp ?? 0)} label="XP" />
-        </View>
-        {isNew ? <Text style={styles.heroNote}>Your numbers fill in as you post.</Text> : null}
+        {/* Posts, level and XP are sample numbers (nothing counts them yet): out of v1 (src/config/features.ts) */}
+        {DEMO_SCREENS_ENABLED && (
+          <>
+            <View style={styles.stats}>
+              <Stat value={formatCompactStat(posts)} label={posts === 1 ? 'Post' : 'Posts'} />
+              <View style={styles.statLine} />
+              <Stat value={String(initialProfile?.level ?? 1)} label="Level" />
+              <View style={styles.statLine} />
+              <Stat value={formatCompactStat(initialProfile?.xp ?? 0)} label="XP" />
+            </View>
+            {isNew ? <Text style={styles.heroNote}>Your numbers fill in as you post.</Text> : null}
+          </>
+        )}
       </GlassCard>
 
       <Text style={styles.section}>Photo</Text>
@@ -738,6 +762,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
         />
       </GlassCard>
 
+      {/* v1 is free-only: there is no plan to show unless the creator is a Pro member */}
+      {(isPro || PAYMENTS_ENABLED) && (
+      <>
       <Text style={styles.section}>Your plan</Text>
       <GlassCard strong radius={22} padding={14}>
         <View style={styles.planRow}>
@@ -752,6 +779,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
           </View>
         </View>
       </GlassCard>
+      </>
+      )}
 
       {onLogout ? (
         <Pressable onPress={signOut} accessibilityRole="button" style={({ pressed }) => [styles.signOut, confirmOut && styles.signOutConfirm, pointer, pressed && { transform: [{ scale: 0.98 }] }]}>
@@ -800,9 +829,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
       title="Your profile"
       fill
       badge={
-        <View style={[styles.plan, isPro && styles.planPro]}>
-          <Text style={[styles.planText, isPro && styles.planTextPro]}>{isPro ? 'PRO' : 'FREE'}</Text>
-        </View>
+        isPro || PAYMENTS_ENABLED ? (
+          <View style={[styles.plan, isPro && styles.planPro]}>
+            <Text style={[styles.planText, isPro && styles.planTextPro]}>{isPro ? 'PRO' : 'FREE'}</Text>
+          </View>
+        ) : undefined
       }
       overlay={<AppToast message={toast} bottom={86} />}
       footer={<AppButton title={dirty ? 'Save changes' : 'Done'} size="lg" onPress={save} />}

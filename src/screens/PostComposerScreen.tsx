@@ -412,7 +412,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   const [showCelebrationModal, setShowCelebrationModal] = useState(false);
   const [celebrationTitle, setCelebrationTitle] = useState('Post Scheduled!');
   const [celebrationSubtitle, setCelebrationSubtitle] = useState('Your post has been scheduled for Today at 7:30 PM.');
-  const [celebrationSpeech, setCelebrationSpeech] = useState('Day 1 post scheduled! +50 XP added to your creator level.');
+  const [celebrationSpeech, setCelebrationSpeech] = useState('Your post is lined up.');
 
   const [notificationsList, setNotificationsList] = useState<NotificationItem[]>(NOTIFICATIONS);
 
@@ -875,7 +875,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     } else {
       setCelebrationTitle('Post Scheduled!');
       setCelebrationSubtitle(`Your post is locked in for ${scheduledTime} on ${where}.`);
-      setCelebrationSpeech('Day 1 post scheduled! +50 XP added to your creator level.');
+      setCelebrationSpeech('Your post is lined up.');
     }
     // Some platforms failed: say which, and why (the toast sits behind the modal, so it goes in the subtitle)
     if (!summary.allOk) setCelebrationSubtitle(describeSummary(summary, publishMode === 'now' ? 'Posted' : 'Scheduled'));
@@ -1787,7 +1787,6 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           subtitle={celebrationSubtitle}
           speechBubble={celebrationSpeech}
           badgeText="POST READY"
-          xpEarned={50}
           streakCount={userProfile?.streakCount || 1}
           actionText="Keep Editing ➔"
           onDismiss={() => {

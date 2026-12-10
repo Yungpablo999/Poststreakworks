@@ -50,7 +50,7 @@ import {
   subscribeToRepurposes,
   type RepurposeVersion,
 } from '../data';
-import { STAGE_1_PLATFORMS } from '../config/features';
+import { PAYMENTS_ENABLED, STAGE_1_PLATFORMS } from '../config/features';
 import { ds, goldTokens } from '../theme/colors';
 
 // Free Repurpose, two ways in:
@@ -248,13 +248,17 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
   const toggle = (id: string) =>
     setPlatforms((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]));
 
+  // Out of this week's run: v1 is free-only, so say when the next one comes (the Pro page waits for payments)
+  const outOfRuns = () =>
+    PAYMENTS_ENABLED && onOpenJarvisPro ? onOpenJarvisPro() : showToast('You’ve used this week’s repurpose. You get a new one next week.');
+
   const make = (opts?: { text?: string; spent?: boolean; prefer?: 'video' | 'carousel' | 'text' }) => {
     if (!platforms.length) {
       showToast('Pick at least one platform');
       return;
     }
     if (!opts?.spent && !spendRepurpose(persona, isPro ? 'pro' : 'free')) {
-      onOpenJarvisPro?.();
+      outOfRuns();
       return;
     }
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -300,7 +304,7 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
       return;
     }
     if (!spendRepurpose(persona, isPro ? 'pro' : 'free')) {
-      onOpenJarvisPro?.();
+      outOfRuns();
       return;
     }
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -363,7 +367,7 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
       return;
     }
     if (!spendRepurpose(persona, isPro ? 'pro' : 'free')) {
-      onOpenJarvisPro?.();
+      outOfRuns();
       return;
     }
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -723,11 +727,11 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
                 />
               ) : (
                 <>
-                  <Text style={styles.outText}>You've used this week's free repurpose. You get a new one next week.</Text>
-                  <AppButton title="Get unlimited with Pro" variant="gold" size="lg" onPress={() => onOpenJarvisPro?.()} />
+                  <Text style={styles.outText}>You've used this week's repurpose. You get a new one next week.</Text>
+                  {PAYMENTS_ENABLED && <AppButton title="Get unlimited with Pro" variant="gold" size="lg" onPress={() => onOpenJarvisPro?.()} />}
                 </>
               )}
-              {left > 0 && !isPro && <Text style={styles.useNote}>Uses your free repurpose for this week</Text>}
+              {left > 0 && !isPro && <Text style={styles.useNote}>Uses your repurpose for this week</Text>}
             </View>
             )}
 
@@ -832,8 +836,9 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
                   ))}
                 </View>
 
-                {/* Pro: post them in order, one tap */}
-                {isPro && !working.length && versions.length > 0 && (
+                {/* Pro: post them in order, one tap. Out of v1 (free-only): the button only marks them
+                    as scheduled here and nothing is queued yet. */}
+                {PAYMENTS_ENABLED && isPro && !working.length && versions.length > 0 && (
                   <Animated.View entering={FadeInUp.duration(350)}>
                     <GlassCard strong radius={22} padding={16} style={styles.planCard}>
                       <View style={styles.planHead}>
@@ -879,7 +884,7 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
                   </Animated.View>
                 )}
 
-                {!isPro && !working.length && order.length > 1 && (
+                {!(PAYMENTS_ENABLED && isPro) && !working.length && order.length > 1 && (
                   <Animated.View entering={FadeInUp.duration(350)} style={styles.tip}>
                     <JarvisOrb size={24} />
                     <Text style={styles.tipText}>

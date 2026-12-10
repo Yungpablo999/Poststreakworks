@@ -11,11 +11,13 @@ import { PlatformLogo, type PlatformLogoType } from '../onboarding/PlatformLogo'
 import { getTopicIdeas, type FeedIdea } from '../../data';
 import { useQueue } from '../../hooks/useQueue';
 import { ds } from '../../theme/colors';
+import { isHiddenScreen } from '../../config/features';
 
 // Desktop web app: the panel on the right of the main pages, so wide screens
 // get useful things instead of empty space. Ask Jarvis for an idea (it
 // appears right here), see the week and tap a day, follow the weekly
-// challenge, and read Jarvis's tips. Smooth, non-bouncy motion throughout.
+// challenge (only while its page is in the app: src/config/features.ts), and
+// read Jarvis's tips. Smooth, non-bouncy motion throughout.
 
 export const RAIL_W = 340;
 
@@ -284,7 +286,8 @@ export function TodayRail({
   persona: 'new' | 'returning';
   onUseIdea: (title: string) => void;
   onPlan: () => void;
-  onOpenChallenge: () => void;
+  /** The weekly challenge card, only while the challenge page is in the app */
+  onOpenChallenge?: () => void;
 }) {
   return (
     <View style={styles.rail}>
@@ -295,9 +298,11 @@ export function TodayRail({
         <Animated.View entering={FadeInUp.delay(80).duration(450).easing(ease)}>
           <YourWeek persona={persona} onPlan={onPlan} />
         </Animated.View>
-        <Animated.View entering={FadeInUp.delay(160).duration(450).easing(ease)}>
-          <Challenge posted={persona === 'new' ? 0 : 2} onOpen={onOpenChallenge} />
-        </Animated.View>
+        {onOpenChallenge && !isHiddenScreen('challenge-detail') && (
+          <Animated.View entering={FadeInUp.delay(160).duration(450).easing(ease)}>
+            <Challenge posted={persona === 'new' ? 0 : 2} onOpen={onOpenChallenge} />
+          </Animated.View>
+        )}
         <Animated.View entering={FadeInUp.delay(240).duration(450).easing(ease)}>
           <TipsCard tips={TIPS[persona]} />
         </Animated.View>

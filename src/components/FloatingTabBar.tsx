@@ -15,12 +15,13 @@ import Svg, { Path, Circle } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { IS_WEB_APP, useBreakpoint } from '../hooks/useBreakpoint';
+import { visibleTabs, type TabType } from '../navigation/appNav';
 
 // The floating glass tab bar shared by every main screen (phones and tablets;
 // on desktop the side menu takes over, so it renders nothing). A purple pill springs
 // to the chosen tab and its icon pops; on web, tabs brighten on hover.
 
-export type TabType = 'home' | 'create' | 'quests' | 'growth';
+export type { TabType } from '../navigation/appNav';
 
 export interface FloatingTabBarProps {
   activeTab: TabType;
@@ -79,19 +80,24 @@ export const GrowthNavIcon = ({ color }: { color: string }) => (
   </Svg>
 );
 
-const TABS: { id: TabType; label: string; icon: (color: string) => React.ReactNode }[] = [
-  { id: 'home', label: 'Home', icon: (c) => <HomeNavIcon color={c} /> },
-  { id: 'create', label: 'Create', icon: (c) => <CreateNavIcon color={c} /> },
-  { id: 'quests', label: 'Quests', icon: (c) => <QuestsNavIcon color={c} /> },
-  { id: 'growth', label: 'Growth', icon: (c) => <GrowthNavIcon color={c} /> },
-];
+export const ScheduleNavIcon = ({ color }: { color: string }) => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Path d="M6.5 4.5h11a3 3 0 013 3v10a3 3 0 01-3 3h-11a3 3 0 01-3-3v-10a3 3 0 013-3z" stroke={color} strokeWidth="2.4" />
+    <Path d="M3.5 10h17M8 2.5v4M16 2.5v4" stroke={color} strokeWidth="2.4" strokeLinecap="round" />
+  </Svg>
+);
 
-const TAB_INDICES: Record<TabType, number> = {
-  home: 0,
-  create: 1,
-  quests: 2,
-  growth: 3,
+const ICONS: Record<TabType, (color: string) => React.ReactNode> = {
+  home: (c) => <HomeNavIcon color={c} />,
+  create: (c) => <CreateNavIcon color={c} />,
+  schedule: (c) => <ScheduleNavIcon color={c} />,
+  quests: (c) => <QuestsNavIcon color={c} />,
+  growth: (c) => <GrowthNavIcon color={c} />,
 };
+
+// Only the tabs for pages that are in the app (src/navigation/appNav.ts): Home, Create, Schedule
+const TABS = visibleTabs().map((t) => ({ id: t.id, label: t.label, icon: ICONS[t.id] }));
+const TAB_INDICES = Object.fromEntries(TABS.map((t, i) => [t.id, i])) as Partial<Record<TabType, number>>;
 
 const PAD_X = 6;
 // Each screen mounts its own tab bar, so remember the last tab across mounts:
@@ -155,7 +161,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = (props) => {
 const FloatingTabBarInner: React.FC<FloatingTabBarProps> = ({ activeTab, onTabPress, style }) => {
   const [rowWidth, setRowWidth] = useState(0);
   const activeIndex = TAB_INDICES[activeTab] ?? 0;
-  const tabWidth = rowWidth > 0 ? (rowWidth - PAD_X * 2) / 4 : 0;
+  const tabWidth = rowWidth > 0 ? (rowWidth - PAD_X * 2) / TABS.length : 0;
   const pillX = useSharedValue(0);
   const stretch = useSharedValue(1);
 
@@ -163,7 +169,7 @@ const FloatingTabBarInner: React.FC<FloatingTabBarProps> = ({ activeTab, onTabPr
     const width = e.nativeEvent.layout.width;
     if (width > 0 && width !== rowWidth) {
       setRowWidth(width);
-      pillX.value = lastIndex * ((width - PAD_X * 2) / 4);
+      pillX.value = lastIndex * ((width - PAD_X * 2) / TABS.length);
     }
   };
 

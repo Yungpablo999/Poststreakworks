@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, View, Modal, Pressable, Platform } from 'react-native';
 import Animated, {
   Easing,
@@ -20,11 +20,16 @@ import { AppButton } from './ui/AppButton';
 import { ds } from '../theme/colors';
 import { LiveMascot } from './mascot/LiveMascot';
 import { react, type Emotion, type MascotEvent } from '../mascot/mascot';
+import { DEMO_SCREENS_ENABLED } from '../config/features';
+import { getStreakState, subscribeToStreak } from '../api/streak';
 
 // The app's celebration pop-up (post scheduled, quest started, draft saved…).
 // Calm and warm: the card eases in (no spring bounce), a ring draws itself
 // around the ghost, a tick appears, a few sparkles drift out once and the XP
 // counts up. No gold (Pro only), no emoji, no streak-loss language.
+// XP is sample data (nothing stores it), so the XP chip only shows while that is
+// on (src/config/features.ts). The streak chip shows the creator's real streak
+// (the backend's count) once it has loaded; a number passed in is sample data too.
 
 export interface AnimatedCompletionModalProps {
   visible: boolean;
@@ -112,14 +117,17 @@ export const AnimatedCompletionModal: React.FC<AnimatedCompletionModalProps> = (
   title = 'Nice work!',
   subtitle = 'Your post is saved.',
   badgeText = 'DONE',
-  xpEarned = 50,
-  streakCount = 1,
+  xpEarned = 0,
+  streakCount,
   speechBubble,
   actionText = 'Continue',
   onAction,
   onDismiss,
   emotion,
 }) => {
+  const realStreak = useSyncExternalStore(subscribeToStreak, getStreakState, getStreakState).snapshot?.currentDays ?? 0;
+  const xp = DEMO_SCREENS_ENABLED ? xpEarned : 0;
+  const streakDay = DEMO_SCREENS_ENABLED ? (streakCount ?? 1) : realStreak;
   const [autoEmotion, event] = pick(`${title} ${badgeText}`);
   const mascotEmotion = emotion ?? autoEmotion;
   const reduceMotion = useReducedMotion();
@@ -228,21 +236,21 @@ export const AnimatedCompletionModal: React.FC<AnimatedCompletionModalProps> = (
           ) : null}
 
           <Animated.View entering={FadeIn.delay(450).duration(300)} style={styles.chips}>
-            {xpEarned > 0 && (
+            {xp > 0 && (
               <View style={styles.chip}>
                 <Svg width={13} height={13} viewBox="0 0 24 24" fill={ds.purple}>
                   <Path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
                 </Svg>
-                <CountUp to={xpEarned} play={play} />
+                <CountUp to={xp} play={play} />
               </View>
             )}
-            {streakCount > 0 && (
+            {streakDay > 0 && (
               <View style={styles.chip}>
                 <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
                   <Circle cx="12" cy="12" r="9" stroke={ds.purple} strokeWidth={2.4} />
                   <Path d="M8 12.5l2.5 2.5L16 9.5" stroke={ds.purple} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
                 </Svg>
-                <Text style={styles.chipValue}>Day {streakCount}</Text>
+                <Text style={styles.chipValue}>Day {streakDay}</Text>
               </View>
             )}
           </Animated.View>

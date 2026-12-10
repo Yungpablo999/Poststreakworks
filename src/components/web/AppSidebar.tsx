@@ -12,26 +12,30 @@ import { HomeNavIcon, CreateNavIcon, QuestsNavIcon, GrowthNavIcon } from '../Flo
 import type { UserProfileData } from '../UserProfileModal';
 import { ds, goldTokens } from '../../theme/colors';
 import { SIDEBAR_W } from '../../hooks/useBreakpoint';
+import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED } from '../../config/features';
+import { SIDEBAR_MAIN_IDS, SIDEBAR_STUDIO_IDS, visibleSidebar, type SidebarId } from '../../navigation/appNav';
 
 // Desktop side menu (the web app on big screens). Replaces the bottom tab
-// bar: the four main pages, the studios, a Pro card for free creators and
-// the creator's profile at the bottom. Frosted glass like the rest of the
-// app; the highlight glides between items (no bounce).
+// bar: the main pages, the studios and the creator's profile at the bottom.
+// Only pages that are in the app are listed (src/navigation/appNav.ts); the Pro
+// card waits for payments and the preview switches for sample data
+// (src/config/features.ts). Frosted glass like the rest of the app; the
+// highlight glides between items (no bounce).
 
-export type SidebarId = 'home' | 'create' | 'quests' | 'growth' | 'schedule' | 'repurpose' | 'hook-studio' | 'voice-studio';
+export type { SidebarId } from '../../navigation/appNav';
 
 type Item = { id: SidebarId; label: string; icon: (c: string) => React.ReactNode; pro?: boolean };
 
 const stroke = (c: string) => ({ stroke: c, strokeWidth: 2.2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' });
 
-const MAIN: Item[] = [
+const ALL_MAIN: Item[] = [
   { id: 'home', label: 'Home', icon: (c) => <HomeNavIcon color={c} /> },
   { id: 'create', label: 'Create', icon: (c) => <CreateNavIcon color={c} /> },
   { id: 'quests', label: 'Quests', icon: (c) => <QuestsNavIcon color={c} /> },
   { id: 'growth', label: 'Growth', icon: (c) => <GrowthNavIcon color={c} /> },
 ];
 
-const STUDIOS: Item[] = [
+const ALL_STUDIOS: Item[] = [
   {
     id: 'schedule',
     label: 'Schedule',
@@ -75,6 +79,13 @@ const STUDIOS: Item[] = [
   },
 ];
 
+const shown = (items: Item[], ids: readonly SidebarId[]) => {
+  const keep = visibleSidebar(ids);
+  return items.filter((i) => keep.includes(i.id));
+};
+const MAIN = shown(ALL_MAIN, SIDEBAR_MAIN_IDS);
+const STUDIOS = shown(ALL_STUDIOS, SIDEBAR_STUDIO_IDS);
+
 const ITEM_H = 44;
 const smooth = { duration: 280, easing: Easing.out(Easing.cubic) };
 const pointer = Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null;
@@ -97,7 +108,7 @@ function NavItem({ item, on, onPress, onLayout }: { item: Item; on: boolean; onP
       <Text style={[styles.itemLabel, { color }]} numberOfLines={1}>
         {item.label}
       </Text>
-      {item.pro ? (
+      {item.pro && PAYMENTS_ENABLED ? (
         <View style={[styles.proTag, on && styles.proTagOn]}>
           <Text style={[styles.proTagText, on && { color: '#FFFFFF' }]}>PRO</Text>
         </View>
@@ -162,11 +173,12 @@ export function AppSidebar({
   profile?: UserProfileData;
   onNavigate: (id: SidebarId) => void;
   onOpenProfile: () => void;
-  onOpenPro: () => void;
-  /** Preview switches (sample data): free/Pro and new/returning creator */
-  persona: 'new' | 'returning';
-  onToggleTier: () => void;
-  onTogglePersona: () => void;
+  /** The Pro card (only while payments are on) */
+  onOpenPro?: () => void;
+  /** Preview switches (only while sample data is on): free/Pro and new/returning creator */
+  persona?: 'new' | 'returning';
+  onToggleTier?: () => void;
+  onTogglePersona?: () => void;
   /** Fill its container (the phone menu drawer) instead of the fixed desktop width */
   fill?: boolean;
 }) {
@@ -191,7 +203,7 @@ export function AppSidebar({
           <NavGroup items={STUDIOS} active={active} onNavigate={onNavigate} />
         </TourTarget>
 
-        {!isPro ? (
+        {PAYMENTS_ENABLED && !isPro && onOpenPro ? (
           <Pressable onPress={onOpenPro} accessibilityRole="button" style={({ pressed }) => [styles.proCard, pointer, pressed && { transform: [{ scale: 0.98 }] }]}>
             <View style={styles.proCardHead}>
               <Bloub size={22} expression="heureux" />
@@ -205,19 +217,21 @@ export function AppSidebar({
         ) : null}
       </ScrollView>
 
-      {/* Preview the four versions of the app (sample data for now) */}
-      {/* The live mascot keeps you company, next to the preview switches */}
+      {/* The live mascot keeps you company. The switches that preview the four versions of the
+          app (free/Pro, new/returning) are sample data: only shown while that is on. */}
       <View style={styles.buddyRow}>
         <TourTarget id="ghost" style={styles.buddy}>
           <LiveMascot size={64} bubble="top" bubbleWidth={220} face="bloub" />
         </TourTarget>
-        <View style={[styles.preview, styles.flex]}>
-          <Text style={styles.previewLabel}>Preview as</Text>
-          <View style={styles.previewRow}>
-            <Segment options={['Free', 'Pro']} value={isPro ? 1 : 0} onChange={onToggleTier} />
-            <Segment options={['New', 'Returning']} value={persona === 'returning' ? 1 : 0} onChange={onTogglePersona} />
+        {DEMO_SCREENS_ENABLED && onToggleTier && onTogglePersona ? (
+          <View style={[styles.preview, styles.flex]}>
+            <Text style={styles.previewLabel}>Preview as</Text>
+            <View style={styles.previewRow}>
+              <Segment options={['Free', 'Pro']} value={isPro ? 1 : 0} onChange={onToggleTier} />
+              <Segment options={['New', 'Returning']} value={persona === 'returning' ? 1 : 0} onChange={onTogglePersona} />
+            </View>
           </View>
-        </View>
+        ) : null}
       </View>
 
       <Pressable onPress={onOpenProfile} accessibilityRole="button" accessibilityLabel="Your profile" style={({ pressed }) => [styles.me, pointer, pressed && { opacity: 0.85 }]}>
@@ -239,9 +253,12 @@ export function AppSidebar({
             {profile?.handle || ''}
           </Text>
         </View>
-        <View style={[styles.plan, isPro && styles.planPro]}>
-          <Text style={[styles.planText, isPro && styles.planTextPro]}>{isPro ? 'PRO' : 'FREE'}</Text>
-        </View>
+        {/* A plan badge only for Pro members: v1 is free-only, so there is no plan to show */}
+        {isPro || PAYMENTS_ENABLED ? (
+          <View style={[styles.plan, isPro && styles.planPro]}>
+            <Text style={[styles.planText, isPro && styles.planTextPro]}>{isPro ? 'PRO' : 'FREE'}</Text>
+          </View>
+        ) : null}
       </Pressable>
     </View>
   );

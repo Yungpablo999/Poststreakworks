@@ -37,6 +37,7 @@ import { UserProfileModal, UserProfileData } from '../components/UserProfileModa
 import { BrandToast } from '../components/BrandToast';
 import { sFont, sPadding, moderateScale, isNarrowScreen } from '../utils/responsive';
 import { HeaderDualModePills, UserPersona } from '../components/HeaderDualModePills';
+import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED } from '../config/features';
 import { NotificationsSheet, useUnreadNotifications } from '../components/notifications/NotificationsSheet';
 import { firstNameOf } from '../auth/profile';
 import { JarvisOrb } from '../components/JarvisOrb';
@@ -959,13 +960,16 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             <View style={styles.headerLeftGroup}>
               {!onDesktop && <BrandLogo size="sm" isDark={isDark} />}
 
-              <HeaderDualModePills
-                tier={tier === 'pro' ? 'pro' : 'free'}
-                persona={isNewUser ? 'new' : 'returning'}
-                onToggleTier={tier === 'pro' ? onSwitchToFree : onSwitchToPro || onOpenJarvisPro}
-                onTogglePersona={onTogglePersona}
-                isDark={isDark}
-              />
+              {/* Free/Pro and new/returning preview switches: sample data, out of v1 */}
+              {DEMO_SCREENS_ENABLED && (
+                <HeaderDualModePills
+                  tier={tier === 'pro' ? 'pro' : 'free'}
+                  persona={isNewUser ? 'new' : 'returning'}
+                  onToggleTier={tier === 'pro' ? onSwitchToFree : onSwitchToPro || onOpenJarvisPro}
+                  onTogglePersona={onTogglePersona}
+                  isDark={isDark}
+                />
+              )}
             </View>
 
             {/* Right: Notification & Person Profile Photo Upload */}
@@ -1062,9 +1066,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             />
           )}
 
-          {/* 9. UNLOCK JARVIS PRO (gold = Pro only; members don't see it).
-              On desktop the side menu already offers Pro, so it isn't repeated here. */}
-          {tier !== 'pro' && !onDesktop && (
+          {/* 9. UNLOCK JARVIS PRO (gold = Pro only; members don't see it). Only while payments are
+              on (v1 is free-only). On desktop the side menu offers Pro, so it isn't repeated here. */}
+          {PAYMENTS_ENABLED && tier !== 'pro' && !onDesktop && (
           <Reanimated.View entering={FadeInUp.delay(360).duration(550)} style={styles.proUpsell}>
             <ProUpsellCard onUpgrade={() => (onOpenJarvisPro ? onOpenJarvisPro() : openProModal())} />
           </Reanimated.View>

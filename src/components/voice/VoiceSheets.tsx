@@ -302,71 +302,7 @@ function VoiceRow({
   );
 }
 
-// ─── Buy more minutes ───────────────────────────────────────────────────────
-// Placeholder prices — set the real ones before launch.
-export const MINUTE_PACKS = [
-  { minutes: 30, price: '$4.99' },
-  { minutes: 60, price: '$8.99', note: 'Most picked' },
-  { minutes: 150, price: '$19.99', note: 'Best value' },
-];
-
-export function BuyMinutesSheet({ visible, onClose, minutesLeft }: { visible: boolean; onClose: () => void; minutesLeft: number; onBuy?: (minutes: number) => void }) {
-  const [pick, setPick] = useState(60);
-  const pack = MINUTE_PACKS.find((p) => p.minutes === pick)!;
-  return (
-    <Sheet
-      visible={visible}
-      onClose={onClose}
-      title="Get more minutes"
-      subtitle={`You have ${minutesLeft} left this month`}
-      footer={
-        <>
-          {/* Buying minutes is not available yet: nothing is credited */}
-          <AppButton title="Coming soon" variant="gold" size="lg" disabled />
-          <Text style={styles.buyNote}>Extra minutes stay until you use them. Your monthly minutes still reset as usual.</Text>
-        </>
-      }
-    >
-      <View style={styles.packs}>
-        {MINUTE_PACKS.map((p) => {
-          const on = p.minutes === pick;
-          return (
-            <Pressable
-              key={p.minutes}
-              onPress={() => {
-                tick();
-                setPick(p.minutes);
-              }}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
-              style={({ pressed }) => [styles.pack, on && styles.packOn, pressed && { transform: [{ scale: 0.98 }] }, pointer]}
-            >
-              <View style={styles.flex}>
-                <View style={styles.nameRow}>
-                  <Text style={styles.packMinutes}>{p.minutes} minutes</Text>
-                  {p.note && (
-                    <View style={styles.packNote}>
-                      <Text style={styles.packNoteText}>{p.note}</Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={styles.packSub}>About {Math.round(p.minutes * 4)} short voiceovers</Text>
-              </View>
-              <Text style={styles.packPrice}>{p.price}</Text>
-              <View style={[styles.radio, on && styles.radioGold]}>
-                {on && (
-                  <Svg width={11} height={11} viewBox="0 0 24 24" fill="none">
-                    <Path d="M20 6L9 17l-5-5" stroke="#FFFFFF" strokeWidth={3.6} strokeLinecap="round" strokeLinejoin="round" />
-                  </Svg>
-                )}
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
-    </Sheet>
-  );
-}
+// No "buy more minutes" sheet: v1 is free-only (see PAYMENTS_ENABLED in src/config/features.ts).
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },

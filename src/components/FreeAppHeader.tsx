@@ -20,6 +20,7 @@ import { UserProfileData } from './UserProfileModal';
 import { NotificationsSheet, useUnreadNotifications } from './notifications/NotificationsSheet';
 
 import { HeaderDualModePills, UserPersona, UserTier } from './HeaderDualModePills';
+import { DEMO_SCREENS_ENABLED } from '../config/features';
 
 export interface FreeAppHeaderProps {
   onBack?: () => void;
@@ -141,13 +142,16 @@ export const FreeAppHeader: React.FC<FreeAppHeaderProps> = ({
         <View style={styles.headerBrandStack}>
           {!onDesktop && <BrandLogo size="sm" isDark={isDark} />}
 
-          <HeaderDualModePills
-            tier={currentTier}
-            persona={currentPersona}
-            onToggleTier={handleToggleTier}
-            onTogglePersona={onTogglePersona}
-            isDark={isDark}
-          />
+          {/* Free/Pro and new/returning preview switches: sample data, out of v1 */}
+          {DEMO_SCREENS_ENABLED && (
+            <HeaderDualModePills
+              tier={currentTier}
+              persona={currentPersona}
+              onToggleTier={handleToggleTier}
+              onTogglePersona={onTogglePersona}
+              isDark={isDark}
+            />
+          )}
         </View>
       </View>
 

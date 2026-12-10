@@ -49,10 +49,15 @@ describe('parseLandingParams', () => {
 });
 
 describe('landingNotice', () => {
-  it('says something for each kind', () => {
-    expect(landingNotice(parseLandingParams('?payment=success'))).toMatch(/Payment received/);
-    expect(landingNotice(parseLandingParams('?cancelled=true'))).toMatch(/cancelled/);
+  it('says something for each kind (payments on)', () => {
+    expect(landingNotice(parseLandingParams('?payment=success'), true)).toMatch(/Payment received/);
+    expect(landingNotice(parseLandingParams('?cancelled=true'), true)).toMatch(/cancelled/);
     expect(landingNotice(parseLandingParams('?connected=threads'))).toBe('Threads connected');
+  });
+  it('says nothing about payments while v1 is free-only', () => {
+    expect(landingNotice(parseLandingParams('?payment=success'))).toBeNull();
+    expect(landingNotice(parseLandingParams('?cancelled=true'))).toBeNull();
+    expect(landingNotice(parseLandingParams('?payment=success&connected=tiktok'))).toBe('TikTok connected');
   });
   it('names the platform in connect errors, and covers each code', () => {
     expect(landingNotice(parseLandingParams('?error=linkedin_denied'))).toBe('You cancelled connecting LinkedIn.');

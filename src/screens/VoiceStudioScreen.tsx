@@ -29,7 +29,7 @@ import { FloatingTabBar, TabType } from '../components/FloatingTabBar';
 import { UserProfileModal, UserProfileData } from '../components/UserProfileModal';
 import type { UserPersona } from '../components/HeaderDualModePills';
 import { getVoiceCloneSummary } from '../data';
-import { BuyMinutesSheet, VoiceAvatar, VoiceLibrarySheet, VOICES } from '../components/voice/VoiceSheets';
+import { VoiceAvatar, VoiceLibrarySheet, VOICES } from '../components/voice/VoiceSheets';
 import { ds, goldTokens } from '../theme/colors';
 
 // Voice Studio (Pro). New creators set up their voice first (read a short
@@ -347,8 +347,8 @@ export const VoiceStudioScreen: React.FC<VoiceStudioScreenProps> = ({
   const [voice, setVoice] = useState<string>(summary.voiceName ? 'mine' : 'ava');
   const [expression, setExpression] = useState<(typeof EXPRESSION)[number]>('Natural');
   const [showLibrary, setShowLibrary] = useState(false);
-  const [showBuy, setShowBuy] = useState(false);
-  const [extra, setExtra] = useState(0);
+  // Extra minutes can't be bought in v1 (free-only), so there are none
+  const extra = 0;
   const [script, setScript] = useState(initialScript || DEFAULT_SCRIPT);
   const [focused, setFocused] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -449,12 +449,6 @@ export const VoiceStudioScreen: React.FC<VoiceStudioScreenProps> = ({
                       <Animated.View style={[styles.meterFill, meterStyle]} />
                     </View>
                     {extra > 0 && <Text style={styles.extraNote}>{Math.max(0, included - used)} monthly + {extra} extra you bought</Text>}
-                    <Pressable onPress={() => setShowBuy(true)} accessibilityRole="button" style={({ pressed }) => [styles.buyLink, pressed && styles.pressed, pointer]}>
-                      <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
-                        <Path d="M12 5v14M5 12h14" stroke={goldTokens.dark} strokeWidth={2.6} strokeLinecap="round" />
-                      </Svg>
-                      <Text style={styles.buyLinkText}>Get more minutes</Text>
-                    </Pressable>
                   </GlassCard>
                 </Animated.View>
 
@@ -624,16 +618,6 @@ export const VoiceStudioScreen: React.FC<VoiceStudioScreenProps> = ({
           setVoice(id);
           if (phase === 'ready') setPhase('idle');
           setTimeout(() => setShowLibrary(false), 250);
-        }}
-      />
-      <BuyMinutesSheet
-        visible={showBuy}
-        onClose={() => setShowBuy(false)}
-        minutesLeft={left}
-        onBuy={(m) => {
-          setExtra((x) => x + m);
-          setShowBuy(false);
-          showToast(`${m} minutes added`);
         }}
       />
       {toast && <AppToast message={toast} />}

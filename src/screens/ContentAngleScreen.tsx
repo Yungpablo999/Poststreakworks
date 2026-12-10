@@ -28,6 +28,7 @@ import { ChipRow, TopPickCard, IdeaRow, IdeaRowSkeleton, QuotaCard, SavedRow, To
 import { ComposerToast } from '../components/composer/ComposerBlocks';
 import { getIdeaFeed, getTopicIdeas, IDEA_GOALS, NICHE_LABELS, normalizeNiches, type IdeaGoal } from '../data';
 import { ds } from '../theme/colors';
+import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED } from '../config/features';
 
 interface ContentAngleScreenProps {
   onBack: () => void;
@@ -203,7 +204,8 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
   const [isHeroSaved, setIsHeroSaved] = useState(false);
   const [allIdeas, setAllIdeas] = useState<IdeaCardItem[]>(ALL_IDEAS_LIST);
   const [showAllIdeas, setShowAllIdeas] = useState(false);
-  const [savedIdeasList, setSavedIdeasList] = useState<SavedIdeaItem[]>(INITIAL_SAVED_IDEAS);
+  // The sample saved ideas are demo data: a creator starts with only what they save
+  const [savedIdeasList, setSavedIdeasList] = useState<SavedIdeaItem[]>(DEMO_SCREENS_ENABLED ? INITIAL_SAVED_IDEAS : []);
   const [showAllSavedIdeas, setShowAllSavedIdeas] = useState(false);
   const [quotaUsed, setQuotaUsed] = useState(3);
   const [selectedAngleFilters, setSelectedAngleFilters] = useState<string[]>(['faster']);
@@ -350,7 +352,7 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
       ]);
       setCelebrationTitle('Idea Saved!');
       setCelebrationSubtitle('"One thing I wish I knew before I started creating" has been saved to your vault.');
-      setCelebrationSpeech('Day 1 idea saved! Ready to turn into a post anytime.');
+      setCelebrationSpeech('Idea saved! Ready to turn into a post anytime.');
       setShowCelebrationModal(true);
     } else {
       setSavedIdeasList((prev) => prev.filter((s) => s.id !== 'saved_hero'));
@@ -390,7 +392,7 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
       ]);
       setCelebrationTitle('Idea Saved!');
       setCelebrationSubtitle(`"${savedTitle}" has been saved to your vault.`);
-      setCelebrationSpeech('Day 1 idea saved! Ready in your vault.');
+      setCelebrationSpeech('Idea saved! It’s with your saved ideas.');
       setShowCelebrationModal(true);
     } else {
       setSavedIdeasList((prev) => prev.filter((s) => s.id !== `saved_${id}`));
@@ -418,7 +420,7 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
       if (Platform.OS !== 'web') {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       }
-      if (onOpenJarvisPro) onOpenJarvisPro();
+      if (PAYMENTS_ENABLED && onOpenJarvisPro) onOpenJarvisPro();
       return;
     }
     if (Platform.OS !== 'web') {
@@ -438,7 +440,7 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
     setAllIdeas([newIdea, ...allIdeas]);
     setCelebrationTitle('New Ideas Generated!');
     setCelebrationSubtitle('Fresh angles tailored for your niche are ready to create.');
-    setCelebrationSpeech('Day 1 momentum active! Keep up this awesome focus.');
+    setCelebrationSpeech('Nice focus! Keep it going.');
     setShowCelebrationModal(true);
   };
 
