@@ -23,7 +23,9 @@ import { consentStore } from './src/consent/consentStore';
 import { ageConfirmationData, confirmAge, declineAge, needsAgeGate } from './src/compliance/age';
 import { AgeGate } from './src/components/AgeGate';
 import { getSupabase } from './src/auth/supabase';
-import { deleteMyAccount } from './src/api/account';
+import { createAccountDeleter, runAccountDeletion } from './src/api/account';
+import { authFetch } from './src/api/authFetch';
+import { AccountActionsContext } from './src/components/accountActions';
 import {
   claimStoredReferral,
   hasLandingParams,
@@ -116,6 +118,9 @@ type Screen =
   | 'voice-studio'
   | 'hook-studio'
   | 'autopilot';
+
+// One account deletion at a time, with the session's Bearer token (src/api/account.ts)
+const deleteAccount = createAccountDeleter({ send: (path, body) => authFetch(path, { method: 'POST', body }) });
 
 export default function App() {
   // Brand fonts (Plus Jakarta Sans + Playfair Display italic for "Earn.").
@@ -520,13 +525,17 @@ export default function App() {
     navigateTo(Platform.OS === 'web' ? 'signin' : 'welcome');
   };
 
-  // Permanent deletion: the backend removes the data and the sign-in; then this device signs out like a normal logout
-  const handleDeleteAccount = async (typed: string): Promise<string | null> => {
-    const result = await deleteMyAccount(typed, { post: (endpoint, body) => apiClient.post(endpoint, body) });
-    if (!result.ok) return result.message;
-    handleLogout();
-    return null;
-  };
+  // Permanent deletion: the backend removes the data and the sign-in; then this device signs out like a normal logout.
+  // A 401 means the session is no longer good: sign out too, so the creator can sign in again and retry.
+  const handleDeleteAccount = (typed: string): Promise<string | null> =>
+    runAccountDeletion(typed, {
+      deleteAccount,
+      logout: handleLogout,
+      notify: (message) => {
+        if (Platform.OS === 'web' && typeof window !== 'undefined') window.alert(message);
+        else Alert.alert('Signed out', message);
+      },
+    });
 
   // The profile (name, handle, photo) is the signed-in user's: built from the
   // session at startup and on every auth change, and cleared on sign-out so the
@@ -882,6 +891,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+    <AccountActionsContext.Provider value={{ onLogout: handleLogout, onDeleteAccount: handleDeleteAccount }}>
       <View style={styles.container} onStartShouldSetResponderCapture={() => { if (Platform.OS !== 'web') mascotActivity(); return false; }}>
         <StatusBar style="dark" />
         <BrandToast message={connectNotice ?? planNotice ?? landingToast} />
@@ -1585,6 +1595,7 @@ export default function App() {
 
         {/* Global Animated Ghost Page Transition Loader */}
       </View>
+    </AccountActionsContext.Provider>
     </SafeAreaProvider>
   );
 }

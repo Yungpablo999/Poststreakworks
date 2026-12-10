@@ -66,6 +66,12 @@ describe('screens a free creator can reach', () => {
     expectNothingFake(await renderText(screen(file, props)));
   });
 
+  it('Welcome makes no earning claim', async () => {
+    const text = await renderText(screen('WelcomeScreen'));
+    expect(text).toContain('Create. Post. Grow.');
+    expect(text).not.toMatch(/\bEarn|money|income|\$/i);
+  });
+
   it('Home has no rows for pages that are not in v1', async () => {
     const text = await renderText(screen('DashboardScreen'));
     expect(text).toContain('Plan your first post');
