@@ -14,6 +14,7 @@ import { signInWithGoogle } from './src/auth/google';
 import { signInWithApple } from './src/auth/apple';
 import type { SocialProvider } from './src/components/auth/SocialButton';
 import { sendEmailOtp, verifyEmailOtp } from './src/auth/email';
+import { signInWithReviewPassword } from './src/auth/reviewLogin';
 import { getCurrentSession, onAuthChange, signOut } from './src/auth/session';
 import { fetchPlan, type Plan } from './src/api/plan';
 import { apiClient } from './src/api/apiClient';
@@ -474,6 +475,22 @@ export default function App() {
       navigateTo('verify-code');
     } finally {
       emailBusy.current = false;
+    }
+  };
+
+  // App Review account only (EXPO_PUBLIC_REVIEW_EMAIL): password instead of an emailed code.
+  // The sign-in screen shows the error under the field; the session is saved as after a code.
+  const handleReviewPasswordSignIn = async (email: string, password: string): Promise<string | null> => {
+    try {
+      const result = await signInWithReviewPassword(email, password);
+      if (result.status !== 'signedIn') return result.message;
+      setAuthEmail(email);
+      setVerifyMode('signin');
+      navigateTo('dashboard');
+      return null;
+    } catch (err) {
+      console.error('[auth] review sign-in failed:', err instanceof Error ? err.message : err);
+      return err instanceof Error ? err.message : "Couldn't sign in. Try again.";
     }
   };
 
@@ -993,6 +1010,7 @@ export default function App() {
             onBack={Platform.OS === 'web' ? undefined : handleBackFromSignIn}
             onCreateAccount={handleCreateAccountFromSignIn}
             onSubmit={handleSignInSubmit}
+            onPasswordSubmit={handleReviewPasswordSignIn}
             onSocialSignIn={(provider) => void handleProviderSignIn(provider, 'signin')}
           />
         )}
