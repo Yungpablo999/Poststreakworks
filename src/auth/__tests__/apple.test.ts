@@ -3,6 +3,7 @@ const mockUpdateUser = jest.fn();
 const mockGetSupabase = jest.fn();
 const mockAppleSignIn = jest.fn();
 const mockAppleIsAvailable = jest.fn();
+const mockGetRandomBytesAsync = jest.fn();
 
 jest.mock('../supabase', () => ({ getSupabase: () => mockGetSupabase() }));
 jest.mock('expo-apple-authentication', () => ({
@@ -16,7 +17,10 @@ jest.mock('expo-crypto', () => {
   const nodeCrypto = jest.requireActual('crypto');
   return {
     CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-    getRandomBytes: (count: number) => new Uint8Array(nodeCrypto.randomBytes(count)),
+    getRandomBytes: () => {
+      throw new Error('use getRandomBytesAsync');
+    },
+    getRandomBytesAsync: (count: number) => mockGetRandomBytesAsync(count),
     digestStringAsync: async (algorithm: string, data: string) => {
       if (algorithm !== 'SHA-256') throw new Error(`unexpected digest ${algorithm}`);
       return nodeCrypto.createHash('sha256').update(data, 'utf8').digest('hex');
@@ -25,7 +29,12 @@ jest.mock('expo-crypto', () => {
 });
 
 import { Platform } from 'react-native';
-import { appleFullName, createNonce, isAppleSignInAvailable, signInWithApple } from '../apple';
+import { APPLE_AUTHORIZATION_PATH, appleFullName, createNonce, isAppleSignInAvailable, signInWithApple } from '../apple';
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+const originalFetch = global.fetch;
+const originalApiUrl = process.env.EXPO_PUBLIC_API_URL;
+let mockFetch: jest.Mock;
 
 const sha256Hex = (value: string): string =>
   jest.requireActual('crypto').createHash('sha256').update(value, 'utf8').digest('hex');
@@ -44,6 +53,10 @@ const codedError = (code: string, message: string) => Object.assign(new Error(me
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockGetRandomBytesAsync.mockImplementation(async (count: number) => new Uint8Array(jest.requireActual('crypto').randomBytes(count)));
+  process.env.EXPO_PUBLIC_API_URL = 'https://api.example.test/';
+  mockFetch = jest.fn().mockResolvedValue({ ok: true, status: 200 });
+  global.fetch = mockFetch as unknown as typeof fetch;
   mockGetSupabase.mockReturnValue({ auth: { signInWithIdToken: mockSignInWithIdToken, updateUser: mockUpdateUser } });
   mockSignInWithIdToken.mockResolvedValue({
     data: { session: { access_token: 't' }, user: { id: 'u1', user_metadata: {} } },
@@ -54,6 +67,9 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.restoreAllMocks();
+  global.fetch = originalFetch;
+  if (originalApiUrl === undefined) delete process.env.EXPO_PUBLIC_API_URL;
+  else process.env.EXPO_PUBLIC_API_URL = originalApiUrl;
 });
 
 describe('isAppleSignInAvailable', () => {
@@ -86,6 +102,11 @@ describe('createNonce', () => {
     expect(raw.length).toBeGreaterThanOrEqual(32);
     expect(hashed).toBe(sha256Hex(raw));
     expect(hashed).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('draws its 32 random bytes with the async API', async () => {
+    await createNonce();
+    expect(mockGetRandomBytesAsync).toHaveBeenCalledWith(32);
   });
 
   it('is different every time', async () => {
@@ -164,6 +185,87 @@ describe('signInWithApple', () => {
     mockUpdateUser.mockResolvedValue({ data: { user: null }, error: { message: 'network' } });
 
     await expect(signInWithApple()).resolves.toEqual({ status: 'signedIn' });
+  });
+
+  it('stays signed in if saving the name throws, and logs no personal data', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mockAppleSignIn.mockResolvedValue(credential({ ...noName, givenName: 'Ada', familyName: 'Lovelace' }));
+    mockUpdateUser.mockRejectedValue(new Error('offline Ada Lovelace'));
+
+    await expect(signInWithApple()).resolves.toEqual({ status: 'signedIn' });
+    expect(warn).toHaveBeenCalled();
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/Ada|Lovelace/);
+  });
+
+  it('sends the Apple authorization code to the backend with the session token', async () => {
+    mockAppleSignIn.mockResolvedValue({ ...credential(), authorizationCode: 'apple-auth-code' });
+
+    await expect(signInWithApple()).resolves.toEqual({ status: 'signedIn' });
+    await flush();
+
+    expect(APPLE_AUTHORIZATION_PATH).toBe('/api/auth/apple/authorization');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [url, init] = mockFetch.mock.calls[0];
+    expect(url).toBe('https://api.example.test/api/auth/apple/authorization');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toEqual(
+      expect.objectContaining({ Authorization: 'Bearer t', 'Content-Type': 'application/json' }),
+    );
+    expect(JSON.parse(init.body)).toEqual({ authorizationCode: 'apple-auth-code' });
+  });
+
+  it('stays signed in when the backend rejects the code, and never logs the code or token', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mockAppleSignIn.mockResolvedValue({ ...credential(), authorizationCode: 'apple-auth-code' });
+    mockFetch.mockResolvedValue({ ok: false, status: 502 });
+
+    await expect(signInWithApple()).resolves.toEqual({ status: 'signedIn' });
+    await flush();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('502'));
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/apple-auth-code|Bearer/);
+  });
+
+  it('stays signed in when sending the code fails on the network', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mockAppleSignIn.mockResolvedValue({ ...credential(), authorizationCode: 'apple-auth-code' });
+    mockFetch.mockRejectedValue(new TypeError('Network request failed'));
+
+    await expect(signInWithApple()).resolves.toEqual({ status: 'signedIn' });
+    await flush();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not wait for the backend before reporting sign-in', async () => {
+    mockAppleSignIn.mockResolvedValue({ ...credential(), authorizationCode: 'apple-auth-code' });
+    mockFetch.mockReturnValue(new Promise(() => undefined)); // never answers
+
+    await expect(signInWithApple()).resolves.toEqual({ status: 'signedIn' });
+  });
+
+  it('sends nothing when Apple returns no authorization code', async () => {
+    mockAppleSignIn.mockResolvedValue({ ...credential(), authorizationCode: null });
+
+    await expect(signInWithApple()).resolves.toEqual({ status: 'signedIn' });
+    await flush();
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('skips sending the code quietly when the backend URL is not set', async () => {
+    delete process.env.EXPO_PUBLIC_API_URL;
+    mockAppleSignIn.mockResolvedValue({ ...credential(), authorizationCode: 'apple-auth-code' });
+
+    await expect(signInWithApple()).resolves.toEqual({ status: 'signedIn' });
+    await flush();
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('does not send the code when Supabase sign-in fails', async () => {
+    mockAppleSignIn.mockResolvedValue({ ...credential(), authorizationCode: 'apple-auth-code' });
+    mockSignInWithIdToken.mockResolvedValue({ data: { session: null, user: null }, error: { message: 'nope' } });
+
+    await signInWithApple();
+    await flush();
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it('treats closing the Apple sheet as a quiet cancel', async () => {
