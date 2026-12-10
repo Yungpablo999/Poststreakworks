@@ -8,7 +8,8 @@ import { Text, TextInput } from '../ui/AppText';
 import { GlassCard } from '../glass/GlassCard';
 import { JarvisOrb } from '../JarvisOrb';
 import { PlatformLogo, type PlatformLogoType } from '../onboarding/PlatformLogo';
-import { getTopicIdeas, type FeedIdea } from '../../data';
+import { describeIdeasError, type AiIdea } from '../../api/aiIdeas';
+import { nicheBrief, profileNiches, useIdeaBuffer } from '../../hooks/useIdeaBuffer';
 import { useQueue } from '../../hooks/useQueue';
 import { ds } from '../../theme/colors';
 import { isHiddenScreen } from '../../config/features';
@@ -17,7 +18,7 @@ import { isHiddenScreen } from '../../config/features';
 // get useful things instead of empty space. Ask Jarvis for an idea (it
 // appears right here), see the week and tap a day, follow the weekly
 // challenge (only while its page is in the app: src/config/features.ts), and
-// read Jarvis's tips. Smooth, non-bouncy motion throughout.
+// read general tips. Smooth, non-bouncy motion throughout.
 
 export const RAIL_W = 340;
 
@@ -27,32 +28,38 @@ const ease = Easing.out(Easing.cubic);
 // ─── Ask Jarvis ─────────────────────────────────────────────────────────────
 const QUICK = ['Morning routine', 'A day in my life', 'Quick tip', 'Behind the scenes'];
 
-function AskJarvis({ onUseIdea }: { onUseIdea: (title: string) => void }) {
+function AskJarvis({ onUseIdea, niche }: { onUseIdea: (title: string) => void; niche: string }) {
   const [topic, setTopic] = useState('');
   const [asked, setAsked] = useState<string | null>(null);
-  const [round, setRound] = useState(0);
-  const [thinking, setThinking] = useState(false);
+  const [idea, setIdea] = useState<AiIdea | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [focus, setFocus] = useState(false);
+  const ideas = useIdeaBuffer(niche);
+  const thinking = ideas.loading;
+
+  // Real ideas from Jarvis for the topic (a batch per topic, so "Another" is usually instant)
+  const fetchIdea = async (q: string, skip: string | null) => {
+    setError(null);
+    react('thinking');
+    try {
+      const next = await ideas.next({ topic: q, skip });
+      if (next) {
+        setIdea(next);
+        react('ideaReady');
+      }
+    } catch (e) {
+      setError(describeIdeasError(e));
+    }
+  };
 
   const ask = (t: string) => {
     const q = t.trim();
-    if (!q) return;
+    if (!q || thinking) return;
     setTopic(q);
     setAsked(q);
-    setRound(0);
-    setThinking(true);
-    react('thinking');
+    setIdea(null);
+    void fetchIdea(q, null);
   };
-  useEffect(() => {
-    if (!thinking) return;
-    const id = setTimeout(() => {
-      setThinking(false);
-      react('ideaReady');
-    }, 700);
-    return () => clearTimeout(id);
-  }, [thinking]);
-
-  const idea: FeedIdea | null = useMemo(() => (asked ? getTopicIdeas(asked, 'often', '30-second Reel', round)[0] ?? null : null), [asked, round]);
 
   return (
     <TourTarget id="ask-jarvis">
@@ -97,16 +104,18 @@ function AskJarvis({ onUseIdea }: { onUseIdea: (title: string) => void }) {
               <ActivityIndicator color={ds.purple} />
               <Text style={styles.muted}>Jarvis is thinking…</Text>
             </View>
+          ) : error ? (
+            <Text style={styles.error} accessibilityRole="alert">{error}</Text>
           ) : idea ? (
-            <Animated.View key={`${asked}-${round}`} entering={FadeInUp.duration(320).easing(ease)} style={styles.idea}>
+            <Animated.View key={`${asked}-${idea.title}`} entering={FadeInUp.duration(320).easing(ease)} style={styles.idea}>
               <Text style={styles.ideaTitle}>{idea.title}</Text>
-              <Text style={styles.ideaHook}>“{idea.hook}”</Text>
-              <Text style={styles.ideaMeta}>{idea.format}</Text>
+              {!!idea.hook && <Text style={styles.ideaHook}>“{idea.hook}”</Text>}
+              {!!idea.angle && <Text style={styles.ideaMeta}>{idea.angle}</Text>}
               <View style={styles.ideaActions}>
                 <Pressable onPress={() => onUseIdea(idea.title)} accessibilityRole="button" style={({ pressed }) => [styles.useBtn, pointer, pressed && { transform: [{ translateY: 2 }] }]}>
                   <Text style={styles.useText}>Use this idea</Text>
                 </Pressable>
-                <Pressable onPress={() => { setRound((r) => r + 1); setThinking(true); }} accessibilityRole="button" style={[styles.anotherBtn, pointer]}>
+                <Pressable onPress={() => asked && void fetchIdea(asked, idea.title)} disabled={thinking} accessibilityRole="button" style={[styles.anotherBtn, pointer]}>
                   <Text style={styles.anotherText}>Another</Text>
                 </Pressable>
               </View>
@@ -192,6 +201,13 @@ function YourWeek({ persona, onPlan }: { persona: 'new' | 'returning'; onPlan: (
 }
 
 // ─── Weekly challenge ───────────────────────────────────────────────────────
+/** Posts that actually went out this week (from the creator's queue), for the challenge ring */
+function RealChallenge({ persona, onOpen }: { persona: 'new' | 'returning'; onOpen: () => void }) {
+  const queue = useQueue(persona);
+  const posted = queue.week.days.reduce((n, d) => n + d.posts.filter((p) => p.status === 'posted').length, 0);
+  return <Challenge posted={Math.min(3, posted)} onOpen={onOpen} />;
+}
+
 function Challenge({ posted, onOpen }: { posted: number; onOpen: () => void }) {
   const r = 26;
   const c = 2 * Math.PI * r;
@@ -235,18 +251,11 @@ function Challenge({ posted, onOpen }: { posted: number; onOpen: () => void }) {
 }
 
 // ─── Jarvis tips ────────────────────────────────────────────────────────────
-const TIPS: Record<'new' | 'returning', string[]> = {
-  new: [
-    'Your first week is about finding a rhythm, not going viral. Three posts is a great start.',
-    'Not sure what to post? Ask me above and I’ll shape an idea around something you already do.',
-    'Connect an account and I’ll start learning what works for you.',
-  ],
-  returning: [
-    'Openings that start with a mistake kept people watching longest for you.',
-    'Most of your audience is online between 7 and 9 PM.',
-    'Your carousels got the most saves this month. Worth another one this week.',
-  ],
-};
+// General advice only: the app has no analytics yet, so nothing here claims to know the creator's results.
+const TIPS: string[] = [
+  'Your first week is about finding a rhythm, not going viral. Three posts is a great start.',
+  'Not sure what to post? Ask me above and I’ll shape an idea around something you already do.',
+];
 
 /** Rotating tips from Jarvis (every 7s, or tap a dot) */
 export function TipsCard({ tips }: { tips: string[] }) {
@@ -277,11 +286,14 @@ export function TipsCard({ tips }: { tips: string[] }) {
 
 export function TodayRail({
   persona,
+  niches,
   onUseIdea,
   onPlan,
   onOpenChallenge,
 }: {
   persona: 'new' | 'returning';
+  /** The creator's niches (profile), sent with each idea request */
+  niches?: string[];
   onUseIdea: (title: string) => void;
   onPlan: () => void;
   /** The weekly challenge card, only while the challenge page is in the app */
@@ -291,18 +303,18 @@ export function TodayRail({
     <View style={styles.rail}>
       <ScrollView contentContainerStyle={styles.railScroll} showsVerticalScrollIndicator={false}>
         <Animated.View entering={FadeInUp.duration(450).easing(ease)}>
-          <AskJarvis onUseIdea={onUseIdea} />
+          <AskJarvis onUseIdea={onUseIdea} niche={nicheBrief(profileNiches(niches), 'often')} />
         </Animated.View>
         <Animated.View entering={FadeInUp.delay(80).duration(450).easing(ease)}>
           <YourWeek persona={persona} onPlan={onPlan} />
         </Animated.View>
         {onOpenChallenge && !isHiddenScreen('challenge-detail') && (
           <Animated.View entering={FadeInUp.delay(160).duration(450).easing(ease)}>
-            <Challenge posted={persona === 'new' ? 0 : 2} onOpen={onOpenChallenge} />
+            <RealChallenge persona={persona} onOpen={onOpenChallenge} />
           </Animated.View>
         )}
         <Animated.View entering={FadeInUp.delay(240).duration(450).easing(ease)}>
-          <TipsCard tips={TIPS[persona]} />
+          <TipsCard tips={TIPS} />
         </Animated.View>
       </ScrollView>
     </View>
@@ -333,6 +345,7 @@ const styles = StyleSheet.create({
   idea: { padding: 12, borderRadius: 16, backgroundColor: 'rgba(245, 243, 255, 0.95)' },
   ideaTitle: { fontSize: 14.5, fontWeight: '800', color: ds.ink },
   ideaHook: { fontSize: 13, lineHeight: 18, color: ds.text2, marginTop: 4 },
+  error: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: ds.text2, paddingVertical: 6 },
   ideaMeta: { fontSize: 11.5, fontWeight: '700', color: ds.text3, marginTop: 6 },
   ideaActions: { flexDirection: 'row', gap: 8, marginTop: 10 },
   useBtn: { flex: 1, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: ds.purple, shadowColor: ds.purpleLedge, shadowOpacity: 1, shadowRadius: 0, shadowOffset: { width: 0, height: 3 } },

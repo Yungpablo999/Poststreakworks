@@ -1574,6 +1574,7 @@ export default function App() {
             {showRail && (
               <TodayRail
                 persona={desktopPersona}
+                niches={userProfile?.niches}
                 onUseIdea={(title) => openBlankComposer(title)}
                 onPlan={() => navigateTo('schedule')}
               />
