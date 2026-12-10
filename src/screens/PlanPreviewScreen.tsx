@@ -1,13 +1,12 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { MascotSays } from '../components/mascot/MascotSays';
-import { useMascotThinking } from '../mascot/mascot';
 import { useWebFrame, useWideFrame } from '../components/web/WebAuthHeader';
-import { StyleSheet, View, ScrollView, Pressable, Platform, ActivityIndicator } from 'react-native';
+import { StyleSheet, View, ScrollView, Pressable, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeInUp, useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
+import Animated, { FadeInUp, useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { BlurView } from 'expo-blur';
-import Svg, { Path, Circle } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { Text } from '../components/ui/AppText';
 import { AppButton } from '../components/ui/AppButton';
 import { FitLines } from '../components/ui/FitLines';
@@ -22,8 +21,8 @@ import { DEMO_SCREENS_ENABLED } from '../config/features';
 
 // Onboarding step 3: value before sign-up, built to be scanned in seconds —
 // (1) where their account is and what they're missing, (2) their first post.
-
-const THINK_MS = 600;
+// The first-post ideas are a fixed, hand-written starter list picked by their topics
+// (not written by Jarvis and not timed to their audience), and the screen says so.
 
 interface PlanPreviewScreenProps {
   niches: string[];
@@ -38,9 +37,6 @@ export const PlanPreviewScreen: React.FC<PlanPreviewScreenProps> = ({ niches, pl
   const ideas = useMemo(() => getStarterIdeas(niches, platforms), [niches, platforms]);
   const snapshots = useMemo(() => getAccountSnapshots(platforms), [platforms]);
   const [index, setIndex] = useState(0);
-  const [thinking, setThinking] = useState(false);
-  useMascotThinking(thinking);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idea = ideas[index % ideas.length];
 
   // Shuffle icon spins a full turn on each tap
@@ -48,19 +44,10 @@ export const PlanPreviewScreen: React.FC<PlanPreviewScreenProps> = ({ niches, pl
   const spinStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value * 360}deg` }] }));
 
   const shuffle = () => {
-    if (thinking) return;
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     spin.value = withTiming(spin.value + 1, { duration: 500, easing: Easing.out(Easing.cubic) });
-    setThinking(true);
-    timer.current = setTimeout(() => {
-      setIndex((i) => i + 1);
-      setThinking(false);
-    }, THINK_MS);
+    setIndex((i) => i + 1);
   };
-
-  React.useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
 
   const handleSave = () => {
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -104,13 +91,13 @@ export const PlanPreviewScreen: React.FC<PlanPreviewScreenProps> = ({ niches, pl
 
         <ScrollView contentContainerStyle={[styles.scroll, wideFrame && webStyles.scroll]} showsVerticalScrollIndicator={false}>
           {/* The mascot guides each step and reacts to your choices */}
-          <MascotSays text={'Look! I made you a starter plan.'} />
+          <MascotSays text={'Here is a starter plan to get you going.'} />
           <Animated.View entering={FadeInUp.delay(120).duration(550)}>
             <FitLines
-              lines={['Jarvis made you a', <Text key="s" style={styles.titleAccent}>starter plan</Text>]}
+              lines={['Here is your', <Text key="s" style={styles.titleAccent}>starter plan</Text>]}
               textStyle={styles.title}
               maxFontSize={40}
-              accessibilityLabel="Jarvis made you a starter plan"
+              accessibilityLabel="Here is your starter plan"
             />
           </Animated.View>
 
@@ -144,25 +131,15 @@ export const PlanPreviewScreen: React.FC<PlanPreviewScreenProps> = ({ niches, pl
                 </Pressable>
               </View>
 
-              {thinking ? (
-                <Animated.View entering={FadeIn.duration(120)} style={styles.thinking}>
-                  <ActivityIndicator color={ds.purple} />
-                </Animated.View>
-              ) : (
-                <Animated.View key={idea.id} entering={FadeInUp.duration(350)} style={styles.ideaBody}>
-                  <Text style={styles.ideaTitle}>{idea.title}</Text>
-                  <Text style={styles.hook} numberOfLines={2}>“{idea.hook}”</Text>
-                  <View style={styles.metaRow}>
-                    <Text style={styles.meta}>{idea.format}</Text>
-                    <View style={styles.metaDot} />
-                    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
-                      <Circle cx="12" cy="12" r="9" stroke={ds.text2} strokeWidth={2.2} />
-                      <Path d="M12 7v5l3 2" stroke={ds.text2} strokeWidth={2.2} strokeLinecap="round" />
-                    </Svg>
-                    <Text style={styles.meta}>{idea.bestTime}</Text>
-                  </View>
-                </Animated.View>
-              )}
+              <Animated.View key={idea.id} entering={FadeInUp.duration(350)} style={styles.ideaBody}>
+                <Text style={styles.ideaTitle}>{idea.title}</Text>
+                <Text style={styles.hook} numberOfLines={2}>“{idea.hook}”</Text>
+                <View style={styles.metaRow}>
+                  <Text style={styles.meta}>{idea.format}</Text>
+                  <View style={styles.metaDot} />
+                  <Text style={styles.meta}>Starter idea</Text>
+                </View>
+              </Animated.View>
             </GlassCard>
             <Text style={styles.nextSteps}>Then a quick check-in on day 2, and idea #2 on day 3.</Text>
           </Animated.View>
@@ -214,7 +191,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(237, 233, 254, 0.9)',
   },
   shuffleText: { fontSize: 12.5, fontWeight: '800', color: ds.purple },
-  thinking: { height: 104, alignItems: 'center', justifyContent: 'center' },
   ideaBody: { minHeight: 104, marginTop: 12 },
   ideaTitle: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: ds.ink, letterSpacing: -0.3 },
   hook: { fontSize: 14.5, lineHeight: 21, color: ds.text2, marginTop: 6 },

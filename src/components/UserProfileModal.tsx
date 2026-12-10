@@ -33,7 +33,7 @@ import { describeEmailPrefError, getProductEmails, setProductEmails } from '../a
 
 // "Your profile": one glass sheet for every creator (free or Pro, new or
 // returning). Tabs: Profile (photo, name, what you make, topics), Accounts
-// (connect where you post) and Settings (reminders, sign out). The badge tab
+// (connect where you post) and Settings (emails, privacy, sign out). The badge tab
 // is Stage 2 (Creator Passport) and stays hidden until then.
 // The hero card updates live while you type; one button saves (or closes).
 
@@ -130,8 +130,8 @@ const tick = () => {
 };
 
 // ─── Settings (kept for the session until there's a backend) ───────────────
-type Prefs = { reminder: boolean; bestTime: boolean; weekly: boolean; vibration: boolean };
-let prefs: Prefs = { reminder: true, bestTime: true, weekly: true, vibration: true };
+type Prefs = { vibration: boolean };
+let prefs: Prefs = { vibration: true };
 const prefListeners = new Set<() => void>();
 const setPrefs = (p: Prefs) => {
   prefs = p;
@@ -760,20 +760,15 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
 
   const settingsTab = (
     <>
-      <Text style={[styles.section, { marginTop: 0 }]}>Notifications</Text>
-      <GlassCard strong radius={22} padding={0}>
-        <SettingRow title="Posting reminder" body="A gentle note at the time you usually post" value={settings.reminder} onChange={(v) => setPrefs({ ...settings, reminder: v })} />
-        <View style={styles.setLine} />
-        <SettingRow title="Best time to post" body="When most of your audience is online" value={settings.bestTime} onChange={(v) => setPrefs({ ...settings, bestTime: v })} />
-        <View style={styles.setLine} />
-        <SettingRow title="Weekly recap" body="A short look at your week, every Monday" value={settings.weekly} onChange={(v) => setPrefs({ ...settings, weekly: v })} />
-        {productEmails !== null ? (
-          <>
-            <View style={styles.setLine} />
+      {/* Only real, server-backed notification settings live here. */}
+      {productEmails !== null ? (
+        <>
+          <Text style={[styles.section, { marginTop: 0 }]}>Notifications</Text>
+          <GlassCard strong radius={22} padding={0}>
             <SettingRow title="Product emails" body="Tips and updates from PostStreak. Account and payment emails always come through" value={productEmails} onChange={changeProductEmails} />
-          </>
-        ) : null}
-      </GlassCard>
+          </GlassCard>
+        </>
+      ) : null}
 
       {Platform.OS !== 'web' ? (
         <>

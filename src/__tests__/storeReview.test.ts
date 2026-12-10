@@ -84,6 +84,23 @@ describe('screens a free creator can reach', () => {
     expect(text).not.toMatch(/Sample|of your last \d+ posts|× a week/);
   });
 
+  it('onboarding starter ideas show no fixed posting time and are not passed off as Jarvis-made', async () => {
+    const { getStarterIdeas } = require('../data');
+    for (const platforms of [['tiktok'], ['instagram', 'youtube'], ['threads']]) {
+      const text = await renderText(screen('PlanPreviewScreen', { niches: ['lifestyle', 'comedy'], platforms }));
+      expect(text).toContain('starter plan');
+      expect(text).toContain('Starter idea');
+      expect(text).not.toMatch(/\b\d{1,2}:\d{2}\s?(AM|PM)\b|Best at|Jarvis made you/i);
+    }
+    // The fixed list itself carries no times to show
+    getStarterIdeas(['lifestyle', 'comedy', 'food'], ['tiktok']).forEach((i: { bestTime: string }) => expect(i.bestTime).toBe(''));
+  });
+
+  it('Create’s idea card shows no fixed posting time or audience claim', async () => {
+    const text = await renderText(screen('CreateScreen'));
+    expect(text).not.toMatch(/Best at|Based on what your audience liked/);
+  });
+
   it('connecting an account does not promise growth tracking v1 does not have', async () => {
     const text = await renderText(screen('PlatformConnectScreen', {}));
     expect(text).toContain('LinkedIn');

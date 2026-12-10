@@ -78,6 +78,18 @@ describe('Settings: legal rows', () => {
   });
 });
 
+describe('Settings: notifications', () => {
+  it('has no switches that do nothing (posting reminder, best time, weekly recap)', async () => {
+    const r = await mount(sheet({}));
+    const text = visibleText(r);
+    expect(text).not.toMatch(/Posting reminder|Best time to post|When most of your audience is online|Weekly recap/);
+    // The real rows are still there
+    expect(text).toContain('Usage analytics');
+    expect(text).toContain('Privacy Policy');
+    act(() => r.unmount());
+  });
+});
+
 describe('Settings: Delete account', () => {
   it('asks first, says it is permanent and what goes, and only then deletes', async () => {
     const onDeleteAccount = jest.fn(async () => null);
