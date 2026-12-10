@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeInUp, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { Text } from '../ui/AppText';
 import { GlassCard } from '../glass/GlassCard';
 import { JarvisOrb } from '../JarvisOrb';
@@ -42,13 +42,7 @@ function IdeaCard({ idea, index }: { idea: FeedIdea; index: number }) {
               <View style={styles.format}>
                 <Text style={styles.formatText}>{idea.format}</Text>
               </View>
-              <View style={styles.time}>
-                <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
-                  <Circle cx="12" cy="12" r="9" stroke={ds.text3} strokeWidth={2.2} />
-                  <Path d="M12 7v5l3 2" stroke={ds.text3} strokeWidth={2.2} strokeLinecap="round" />
-                </Svg>
-                <Text style={styles.timeText}>{idea.bestTime}</Text>
-              </View>
+              {/* No per-idea "best time": the app has no audience data to pick one from */}
             </View>
             <Text style={styles.ideaTitle} numberOfLines={2}>{idea.title}</Text>
             <Text style={styles.hook} numberOfLines={3}>“{idea.hook}”</Text>
@@ -127,8 +121,6 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   format: { paddingHorizontal: 8, height: 22, borderRadius: 999, justifyContent: 'center', backgroundColor: ds.lavender },
   formatText: { fontSize: 11, fontWeight: '800', color: ds.purple },
-  time: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  timeText: { fontSize: 11.5, fontWeight: '700', color: ds.text3 },
   ideaTitle: { fontSize: 15.5, fontWeight: '800', color: ds.ink, marginTop: 10 },
   hook: { fontSize: 13, lineHeight: 18, color: ds.text2, marginTop: 4, flex: 1 },
   start: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 12 },

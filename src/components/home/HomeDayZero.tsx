@@ -24,9 +24,12 @@ import { ds, goldTokens } from '../../theme/colors';
 import { CheckInCard } from '../CheckInCard';
 import { CalendarSheet } from './CalendarSheet';
 import { isHiddenScreen, PAYMENTS_ENABLED } from '../../config/features';
+import { homeStatLines, scheduleRowBody, type HomeSummary } from '../../api/homeSummary';
 
-// Day-0 Home for brand-new creators. No stats, no streak counts, no fake
-// numbers: a warm welcome, one clear next step, and a gentle check-in.
+// Home. Day 0 for brand-new creators: no stats, no streak counts, no fake numbers, a warm
+// welcome, one clear next step, and a gentle check-in. Once the creator has published, scheduled
+// or drafted anything (`summary`, built from the streak row and the post queue), the same card
+// says "Welcome back" and shows only those real counts.
 // Glass cards rise in one after another; the ghost floats; the three steps
 // Jarvis helps with light up in turn so the first action explains itself.
 
@@ -39,6 +42,8 @@ interface HomeDayZeroProps {
   onOpenGrowth?: () => void;
   onOpenQuests?: () => void;
   onOpenVoiceStudio?: () => void;
+  /** Real counts (src/api/homeSummary.ts). Missing or no activity: the day-one layout */
+  summary?: HomeSummary;
 }
 
 const STEP_MS = 1400;
@@ -52,7 +57,7 @@ export function FloatingGhost() {
   );
 }
 
-// ─── Idea → Caption → Best time, lighting up in turn ────────────────────────
+// ─── Idea → Caption → Schedule, lighting up in turn ────────────────────────
 const STEPS = [
   {
     key: 'idea',
@@ -74,7 +79,7 @@ const STEPS = [
   },
   {
     key: 'time',
-    label: 'Best time',
+    label: 'Schedule',
     icon: (c: string) => (
       <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
         <Circle cx="12" cy="12" r="9" stroke={c} strokeWidth={2} />
@@ -114,7 +119,7 @@ function StepPath() {
   }, [reduceMotion]);
 
   return (
-    <View style={styles.stepRow} accessibilityLabel="Jarvis helps with the idea, the caption and the best time to post">
+    <View style={styles.stepRow} accessibilityLabel="Jarvis helps with the idea, the caption and scheduling the post">
       {STEPS.map((s, i) => (
         <React.Fragment key={s.key}>
           {i > 0 && <View style={[styles.stepLink, i <= active && styles.stepLinkOn]} />}
@@ -194,15 +199,18 @@ export function HomeDayZero({
   onOpenGrowth,
   onOpenQuests,
   onOpenVoiceStudio,
+  summary,
 }: HomeDayZeroProps) {
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const active = !!summary?.hasActivity;
+  const stats = active && summary ? homeStatLines(summary) : [];
   // Each row opens a page (`screen`); rows for pages that are out of v1 (src/config/features.ts) are left out.
   const allPreviews: { key: string; screen: string; title: string; body: string; icon: React.ReactNode; onPress?: () => void; pro?: boolean }[] = [
     {
       key: 'schedule',
       screen: 'schedule',
       title: 'Your schedule',
-      body: 'Posts you plan will line up here.',
+      body: active && summary ? scheduleRowBody(summary) : 'Posts you plan will line up here.',
       icon: (
         <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
           <Rect x="3" y="4" width="18" height="17" rx="3" stroke={ds.purple} strokeWidth={2} />
@@ -264,21 +272,42 @@ export function HomeDayZero({
             <View style={styles.welcomeText}>
               <View style={styles.dayChip}>
                 <View style={styles.dayChipDot} />
-                <Text style={styles.dayChipText}>DAY 1</Text>
+                <Text style={styles.dayChipText}>{active ? 'TODAY' : 'DAY 1'}</Text>
               </View>
-              <FitLines
-                lines={[firstName ? 'Welcome,' : 'Welcome to', <Text key="n" style={styles.welcomeName}>{firstName ?? 'PostStreak'}</Text>]}
-                textStyle={styles.welcomeTitle}
-                maxFontSize={30}
-                minFontSize={22}
-                align="left"
-                accessibilityLabel={`Welcome${firstName ? `, ${firstName}` : ' to PostStreak'}`}
-              />
+              {active ? (
+                <FitLines
+                  lines={firstName ? ['Welcome back,', <Text key="n" style={styles.welcomeName}>{firstName}</Text>] : ['Welcome back']}
+                  textStyle={styles.welcomeTitle}
+                  maxFontSize={30}
+                  minFontSize={22}
+                  align="left"
+                  accessibilityLabel={`Welcome back${firstName ? `, ${firstName}` : ''}`}
+                />
+              ) : (
+                <FitLines
+                  lines={[firstName ? 'Welcome,' : 'Welcome to', <Text key="n" style={styles.welcomeName}>{firstName ?? 'PostStreak'}</Text>]}
+                  textStyle={styles.welcomeTitle}
+                  maxFontSize={30}
+                  minFontSize={22}
+                  align="left"
+                  accessibilityLabel={`Welcome${firstName ? `, ${firstName}` : ' to PostStreak'}`}
+                />
+              )}
             </View>
             <FloatingGhost />
           </View>
 
-          <Text style={styles.welcomeBody}>Let's plan your first post together.</Text>
+          <Text style={styles.welcomeBody}>{active ? 'Ready for the next one? Jarvis can help.' : "Let's plan your first post together."}</Text>
+
+          {stats.length > 0 && (
+            <View style={styles.statRow}>
+              {stats.map((s) => (
+                <View key={s} style={styles.statChip}>
+                  <Text style={styles.statText}>{s}</Text>
+                </View>
+              ))}
+            </View>
+          )}
 
           <View style={styles.jarvisRow}>
             <JarvisOrb size={22} />
@@ -288,7 +317,7 @@ export function HomeDayZero({
 
           <TourTarget id="first-post" style={styles.cta}>
             <AppButton
-              title="Plan your first post"
+              title={active ? 'Plan your next post' : 'Plan your first post'}
               size="lg"
               onPress={onPlanFirstPost}
               iconRight={
@@ -310,8 +339,8 @@ export function HomeDayZero({
       <Animated.View entering={FadeInUp.delay(240).duration(550)}>
         <GlassCard radius={26} padding={0}>
           <View style={styles.previewHeader}>
-            <Text style={styles.cardTitle}>Coming up on your Home</Text>
-            <Text style={styles.cardSub}>Fills in as you post</Text>
+            <Text style={styles.cardTitle}>{active ? 'At a glance' : 'Coming up on your Home'}</Text>
+            <Text style={styles.cardSub}>{active ? 'Tap to see more' : 'Fills in as you post'}</Text>
           </View>
           {previews.map((p, i) => (
             <PreviewRow key={p.key} first={i === 0} title={p.title} body={p.body} icon={p.icon} pro={p.pro} onPress={p.onPress} />
@@ -350,6 +379,9 @@ const styles = StyleSheet.create({
   ghostImage: { width: 64, height: 64 },
   ghostShadow: { width: 30, height: 5, borderRadius: 3, backgroundColor: 'rgba(63, 37, 191, 0.14)', marginTop: 0 },
   welcomeBody: { fontSize: 15.5, lineHeight: 22, color: ds.text2, marginTop: 10 },
+  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
+  statChip: { paddingHorizontal: 10, height: 28, borderRadius: 999, justifyContent: 'center', backgroundColor: ds.lavenderSoft },
+  statText: { fontSize: 12.5, fontWeight: '800', color: ds.ink },
   jarvisRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
   jarvisText: { fontSize: 12.5, fontWeight: '700', color: ds.text3 },
   stepRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },

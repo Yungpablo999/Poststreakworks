@@ -260,15 +260,15 @@ export function PlatformMixCard({ mix }: { mix: { platform: string; count: numbe
   );
 }
 
-// ─── Jarvis best time ───────────────────────────────────────────────────────
+// ─── A common posting time (general advice: the app has no audience data to pick one from) ───────────────────────────────────────────────────────
 export function BestTimeCard({ orb, time, isNewUser, onUse }: { orb: React.ReactNode; time: string; isNewUser: boolean; onUse: () => void }) {
   return (
     <GlassCard strong radius={26} padding={20}>
       <View style={styles.row}>
         {orb}
         <View style={styles.flex}>
-          <Text style={styles.eyebrow}>JARVIS SUGGESTS</Text>
-          <Text style={styles.cardTitle}>{isNewUser ? 'A good time for your first post' : 'Your best time today'}</Text>
+          <Text style={styles.eyebrow}>GENERAL TIP</Text>
+          <Text style={styles.cardTitle}>{isNewUser ? 'A popular time for your first post' : 'A popular time to post'}</Text>
         </View>
       </View>
       <View style={styles.timeBox}>
@@ -277,7 +277,7 @@ export function BestTimeCard({ orb, time, isNewUser, onUse }: { orb: React.React
           <Path d="M12 7v5l3 2" stroke={ds.purple} strokeWidth={2.2} strokeLinecap="round" />
         </Svg>
         <Text style={styles.timeBig}>{time}</Text>
-        <Text style={styles.timeSub}>{isNewUser ? 'When most people scroll' : 'Your audience is most active'}</Text>
+        <Text style={styles.timeSub}>Evenings are busy on most apps. Not based on your own stats.</Text>
       </View>
       <AppButton title="Use this time" variant="quiet" onPress={onUse} />
     </GlassCard>
