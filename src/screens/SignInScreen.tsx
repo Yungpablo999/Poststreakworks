@@ -16,9 +16,12 @@ import { SocialButton, type SocialProvider } from '../components/auth/SocialButt
 import { AppleSignInButton } from '../components/auth/AppleSignInButton';
 import { openLegalPage } from '../compliance/legal';
 import { ds } from '../theme/colors';
+import { getReviewEmail, isReviewEmail } from '../auth/reviewLogin';
 
 // Sign in: one-tap Apple (iOS only) / Google first (same as sign-up), or an email code.
 // The email path goes to the Verify screen (without the sign-up progress card).
+// App Review: the one email named by EXPO_PUBLIC_REVIEW_EMAIL gets a password field instead of a
+// code (src/auth/reviewLogin.ts); every other email keeps the code path.
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -29,9 +32,13 @@ interface SignInScreenProps {
   onSubmit?: (email: string) => void;
   /** One-tap sign-in: runs the provider's sign-in (src/auth/apple.ts, src/auth/google.ts). */
   onSocialSignIn?: (provider: SocialProvider) => void;
+  /** App Review account only: signs in with a password. Resolves an error message, or null on success. */
+  onPasswordSubmit?: (email: string, password: string) => Promise<string | null>;
+  /** The review account's email; defaults to EXPO_PUBLIC_REVIEW_EMAIL (null: feature off) */
+  reviewEmail?: string | null;
 }
 
-export const SignInScreen: React.FC<SignInScreenProps> = ({ onBack, onCreateAccount, onSubmit, onSocialSignIn }) => {
+export const SignInScreen: React.FC<SignInScreenProps> = ({ onBack, onCreateAccount, onSubmit, onSocialSignIn, onPasswordSubmit, reviewEmail = getReviewEmail() }) => {
   const webFrame = useWebFrame();
   const wideFrame = useWideFrame();
   const [email, setEmail] = useState('');
@@ -41,6 +48,32 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({ onBack, onCreateAcco
   const trimmed = email.trim();
   const valid = EMAIL_RE.test(trimmed);
   const showHint = touched && trimmed.length > 0 && !valid;
+  // Only the review account, and only when the app can sign it in
+  const passwordMode = Boolean(onPasswordSubmit) && isReviewEmail(trimmed, reviewEmail);
+  const [password, setPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+
+  const handlePasswordSignIn = async () => {
+    if (!passwordMode || !onPasswordSubmit || signingIn) return;
+    if (!password) {
+      setPasswordError('Enter your password.');
+      return;
+    }
+    setPasswordError(null);
+    setSigningIn(true);
+    try {
+      const error = await onPasswordSubmit(trimmed, password);
+      if (error) {
+        setPasswordError(error);
+        setPassword('');
+      }
+    } catch {
+      setPasswordError("Couldn't sign in. Try again.");
+    } finally {
+      setSigningIn(false);
+    }
+  };
 
   const handleSocial = (provider: SocialProvider) => {
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -125,8 +158,8 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({ onBack, onCreateAcco
                     autoComplete="email"
                     textContentType="emailAddress"
                     autoCorrect={false}
-                    returnKeyType="go"
-                    onSubmitEditing={handleSendCode}
+                    returnKeyType={passwordMode ? 'next' : 'go'}
+                    onSubmitEditing={passwordMode ? undefined : handleSendCode}
                     style={styles.input}
                     accessibilityLabel="Email address"
                   />
@@ -138,9 +171,48 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({ onBack, onCreateAcco
                     </Text>
                   </Animated.View>
                 )}
-                <View style={styles.sendBtn}>
-                  <AppButton title="Send me a code" onPress={handleSendCode} disabled={!valid} />
-                </View>
+                {passwordMode ? (
+                  <>
+                    <Text style={[styles.label, styles.passwordLabel]}>Password</Text>
+                    <View style={[styles.inputWrap, passwordError ? styles.inputWrapHint : null]}>
+                      <TextInput
+                        value={password}
+                        onChangeText={(v: string) => {
+                          setPassword(v);
+                          if (passwordError) setPasswordError(null);
+                        }}
+                        placeholder="Password"
+                        placeholderTextColor={ds.text3}
+                        secureTextEntry
+                        autoCapitalize="none"
+                        autoComplete="password"
+                        textContentType="password"
+                        autoCorrect={false}
+                        returnKeyType="go"
+                        onSubmitEditing={() => void handlePasswordSignIn()}
+                        style={styles.input}
+                        accessibilityLabel="Password"
+                        testID="review-password"
+                      />
+                    </View>
+                    {passwordError && (
+                      <Text style={styles.hint} accessibilityRole="alert" testID="review-password-error">
+                        {passwordError}
+                      </Text>
+                    )}
+                    <View style={styles.sendBtn}>
+                      <AppButton
+                        title={signingIn ? 'Signing in…' : 'Sign in'}
+                        onPress={() => void handlePasswordSignIn()}
+                        disabled={signingIn || password.length === 0}
+                      />
+                    </View>
+                  </>
+                ) : (
+                  <View style={styles.sendBtn}>
+                    <AppButton title="Send me a code" onPress={handleSendCode} disabled={!valid} />
+                  </View>
+                )}
               </GlassCard>
             </Animated.View>
 
@@ -224,6 +296,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, fontSize: 16, color: ds.ink, height: '100%', ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}) },
   hint: { fontSize: 12.5, lineHeight: 17, color: ds.purple, marginTop: 8, fontWeight: '600' },
   sendBtn: { marginTop: 14 },
+  passwordLabel: { marginTop: 14 },
   switchRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 20 },
   switchText: { fontSize: 14, color: ds.text2 },
   switchLink: { fontSize: 14, fontWeight: '800', color: ds.purple },

@@ -263,7 +263,11 @@ export const AutopilotScreen: React.FC<AutopilotScreenProps> = ({
                       );
                     })}
                   </View>
-                  <Text style={styles.footnote}>Connect these accounts in Settings so posts can go out.</Text>
+                  <Text style={styles.footnote}>
+                    {config.mode === 'auto'
+                      ? 'Connect these accounts in Settings so posts can go out.'
+                      : 'No account needed: in Review first, Jarvis writes drafts you can edit, copy or schedule later. Connect an account in Settings when you want posts to go out.'}
+                  </Text>
                 </Animated.View>
 
                 {/* Mode */}

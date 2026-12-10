@@ -41,7 +41,8 @@ const PLATFORMS: PlatformItem[] = [
 interface PlatformConnectScreenProps {
   onBack: () => void;
   onContinue: (connectedPlatforms: string[]) => void;
-  /** Kept for compatibility; the "connect more later" link was removed (it dropped the connected list). */
+  /** Kept for compatibility. With nothing connected the main button skips via onContinue([]),
+   *  so "Your plan" still shows; App.tsx's onSkipLater would jump past it. */
   onSkipLater: () => void;
 }
 
@@ -71,8 +72,10 @@ export const PlatformConnectScreen: React.FC<PlatformConnectScreenProps> = ({ on
     }
   }, [count, counterScale]);
 
+  // Connecting is optional: before sign-up there is no account to connect to yet, and the app
+  // works as a writing and scheduling tool without any platform. With none connected the
+  // button skips this step (an empty list) instead of being a dead end.
   const handleContinue = () => {
-    if (count === 0) return;
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onContinue(connected);
   };
@@ -80,9 +83,8 @@ export const PlatformConnectScreen: React.FC<PlatformConnectScreenProps> = ({ on
   // The one action: a sticky footer on phones, right under the content on desktop web
   const cta = (
     <AppButton
-      title={count === 0 ? 'Connect one to continue' : 'Continue'}
+      title={count === 0 ? 'Skip for now' : 'Continue'}
       size="lg"
-      disabled={count === 0}
       onPress={handleContinue}
       iconRight={
         count > 0 ? (
@@ -128,7 +130,7 @@ export const PlatformConnectScreen: React.FC<PlatformConnectScreenProps> = ({ on
               accessibilityLabel="Connect your creator platforms"
             />
             <Text style={styles.subtitle}>
-              Connect at least one, so PostStreak can post for you.
+              Connect one so PostStreak can post for you, or skip and connect later. You can write, save and schedule drafts without one.
             </Text>
           </Animated.View>
 
