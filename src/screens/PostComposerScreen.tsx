@@ -24,7 +24,6 @@ import { FreeAppHeader } from '../components/FreeAppHeader';
 import { sFont, sPadding, isNarrowScreen } from '../utils/responsive';
 import Reanimated, { FadeIn, FadeInUp, FadeOut, Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import {
-  getStarterIdeas,
   getFilmPlan,
   getSoundIdeas,
   getDefaultFilmStyle,
@@ -56,6 +55,8 @@ import {
   type ComposerFormat,
 } from '../config/platforms';
 import { useDrafts } from '../hooks/useDrafts';
+import { nicheBrief, profileNiches, useIdeaBuffer } from '../hooks/useIdeaBuffer';
+import { describeIdeasError } from '../api/aiIdeas';
 import { usePlatforms } from '../hooks/usePlatforms';
 import { useConnect } from '../hooks/useConnect';
 import { checkInAndSync, refreshStreak } from '../api/streak';
@@ -110,17 +111,6 @@ interface PostComposerScreenProps {
   onSaveProfile?: (updated: UserProfileData) => void;
 }
 
-interface NotificationItem {
-  id: string;
-  title: string;
-  body: string;
-  time: string;
-  unread: boolean;
-  iconEmoji: string;
-  badgeBg: string;
-  badgeBorder: string;
-}
-
 interface PlatformOption {
   id: string;
   name: string;
@@ -131,37 +121,6 @@ interface PlatformOption {
   gradient?: string[];
   iconType: 'tiktok' | 'instagram' | 'youtube' | 'threads' | 'pinterest' | 'facebook' | 'linkedin';
 }
-
-const NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: 'n1',
-    title: 'Peak Reach Window Active',
-    body: '7:30 PM is your optimal viral slot on TikTok & Instagram.',
-    time: '5m ago',
-    unread: true,
-    iconEmoji: '⚡',
-    badgeBg: '#EDE9FE',
-    badgeBorder: '#DDD6FE',
-  },
-  {
-    id: 'n2',
-    title: 'Streak Saver Ready',
-    body: "Convert today's idea into a post to kick off your creator streak.",
-    time: '2h ago',
-    unread: true,
-    iconEmoji: '🔥',
-    badgeBg: '#FEF3C7',
-    badgeBorder: '#FDE68A',
-  },
-];
-
-// TODO(demo): sample ideas are static demo content; see FEATURE_MAP
-const SAMPLE_IDEAS = [
-  'One thing I wish I knew before I started creating',
-  'The #1 habit that doubled my views in 30 days',
-  '3 mistakes almost every beginner creator makes',
-  'How I batch-film 10 videos in 2 hours',
-];
 
 // Built from the shared platform list (src/config/platforms.ts), the same for every screen
 const ALL_AVAILABLE_PLATFORMS: PlatformOption[] = POST_PLATFORMS.map((p) => ({ ...p, iconType: p.id }));
@@ -397,24 +356,19 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   const publishingRef = useRef(false);
   // Which platforms are connected comes from the backend
   const { isConnected, loading: platformsLoading, platforms: connectedPlatforms } = usePlatforms();
-  const connectedIds = React.useMemo(() => connectedPlatforms.map((p) => p.platform), [connectedPlatforms]);
   // Connecting: the real provider flow; the list refreshes when it finishes so the chip becomes selectable
   const connect = useConnect(isConnected);
   const { save: saveDraftToBackend } = useDrafts();
 
   // Modals
   const [showPlatformsModal, setShowPlatformsModal] = useState(false);
-  const [showChangeIdeaModal, setShowChangeIdeaModal] = useState(false);
   const [showScheduleSheet, setShowScheduleSheet] = useState(false);
-  const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showChatModal, setShowChatModal] = useState(false);
   const [showCelebrationModal, setShowCelebrationModal] = useState(false);
   const [celebrationTitle, setCelebrationTitle] = useState('Post Scheduled!');
   const [celebrationSubtitle, setCelebrationSubtitle] = useState('Your post has been scheduled for Today at 7:30 PM.');
   const [celebrationSpeech, setCelebrationSpeech] = useState('Your post is lined up.');
-
-  const [notificationsList, setNotificationsList] = useState<NotificationItem[]>(NOTIFICATIONS);
 
   // Animations & Navigation Refs
   const flameFloatY = useRef(new Animated.Value(0)).current;
@@ -981,18 +935,11 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     }
   };
 
-  const unreadNotifCount = notificationsList.filter((n) => n.unread).length;
-
-  // "Another" swaps the idea in place (same as the Create tab): the icon spins,
-  // Jarvis "picks" for a beat, then the next idea slides in.
-  const ideaPool = React.useMemo(() => {
-    const starter = getStarterIdeas(
-      userProfile?.niches?.length ? userProfile.niches : ['lifestyle'],
-      connectedIds,
-    ).map((i) => i.title);
-    return Array.from(new Set([...starter, ...SAMPLE_IDEAS]));
-  }, [userProfile?.niches, connectedIds]);
-  const [ideaThinking, setIdeaThinking] = useState(false);
+  // "Another" asks Jarvis for a real idea in the creator's niche. Ideas come in a small batch,
+  // so most taps are answered straight away; the spinner shows only while the server is asked.
+  const ideaNiche = nicheBrief(profileNiches(userProfile?.niches), ideaGoal?.goal ?? 'often');
+  const ideaBuffer = useIdeaBuffer(ideaNiche);
+  const ideaThinking = ideaBuffer.loading;
 
   // Short video: film in TikTok / Reels / Shorts (sounds + filters) or upload
   const [pendingHandoff, setPendingHandoff] = useState<HandoffPlatform | null>(null);
@@ -1044,25 +991,18 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     setCelebrationSpeech('Posted is better than perfect.');
     setShowCelebrationModal(true);
   };
-  const ideaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ideaSpin = useSharedValue(0);
   const ideaSpinStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${ideaSpin.value * 360}deg` }] }));
-  useEffect(
-    () => () => {
-      if (ideaTimer.current) clearTimeout(ideaTimer.current);
-    },
-    [],
-  );
-  const shuffleIdea = () => {
+  const shuffleIdea = async () => {
     if (ideaThinking) return;
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     ideaSpin.value = withTiming(ideaSpin.value + 1, { duration: 500, easing: Easing.out(Easing.cubic) });
-    setIdeaThinking(true);
-    ideaTimer.current = setTimeout(() => {
-      const i = ideaPool.indexOf(currentIdea ?? '');
-      setCurrentIdea(ideaPool[(i + 1) % ideaPool.length]);
-      setIdeaThinking(false);
-    }, 550);
+    try {
+      const idea = await ideaBuffer.next({ skip: currentIdea });
+      if (idea) setCurrentIdea(idea.title);
+    } catch (e) {
+      showToastNotice(describeIdeasError(e));
+    }
   };
 
   // Saves the caption, platforms and format to the backend (media is not saved with a draft yet)
@@ -1119,16 +1059,11 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           backgroundColor="transparent"
           onBack={onBack}
           onOpenJarvisPro={onOpenJarvisPro}
-          onOpenNotifications={() => {
-            triggerModalAnim();
-            setShowNotificationModal(true);
-          }}
           onOpenProfile={() => {
             triggerModalAnim();
             setShowProfileModal(true);
           }}
           userProfile={userProfile}
-          unreadCount={unreadNotifCount}
           isDark={isDark}
         />
 
@@ -1655,56 +1590,6 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           </View>
         </Modal>
 
-        {/* MODAL 1: CHANGE IDEA */}
-        <Modal
-          visible={showChangeIdeaModal}
-          transparent={true}
-          animationType="fade"
-          onRequestClose={() => setShowChangeIdeaModal(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
-              <View style={styles.modalHeaderRow}>
-                <View style={styles.modalTitleContainer}>
-                  <Text style={styles.modalTitle}>Choose Post Idea</Text>
-                  <Text style={styles.modalSubtitle}>Choose an idea from your vault or start with a quick prompt.</Text>
-                </View>
-                <Pressable onPress={() => setShowChangeIdeaModal(false)} style={styles.modalCloseCircle} hitSlop={8}>
-                  <Text style={styles.modalCloseCross}>✕</Text>
-                </Pressable>
-              </View>
-
-              <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
-                {SAMPLE_IDEAS.map((idea, idx) => (
-                  <Pressable
-                    key={idx}
-                    onPress={() => {
-                      setCurrentIdea(idea);
-                      setShowChangeIdeaModal(false);
-                      if (Platform.OS !== 'web') {
-                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                      }
-                    }}
-                    style={[
-                      styles.ideaChoiceItem,
-                      currentIdea === idea && styles.ideaChoiceItemActive,
-                    ]}
-                  >
-                    <Text style={[styles.ideaChoiceText, currentIdea === idea && styles.ideaChoiceTextActive]}>
-                      &ldquo;{idea}&rdquo;
-                    </Text>
-                    {currentIdea === idea && (
-                      <View style={styles.ideaChoiceCheckmark}>
-                        <Text style={styles.ideaChoiceCheckmarkText}>✓</Text>
-                      </View>
-                    )}
-                  </Pressable>
-                ))}
-              </ScrollView>
-            </Animated.View>
-          </View>
-        </Modal>
-
         {/* WHEN TO POST: Jarvis's best times + any day / time in the next two weeks */}
         <ScheduleSheet
           visible={showScheduleSheet}
@@ -1718,57 +1603,6 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
             showToastNotice(`${isNativeFilm ? 'Reminder set for' : 'Scheduled for'} ${label}`);
           }}
         />
-
-        {/* MODAL 3: NOTIFICATIONS CENTER */}
-        <Modal
-          visible={showNotificationModal}
-          transparent={true}
-          animationType="fade"
-          onRequestClose={() => setShowNotificationModal(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
-              <View style={styles.modalHeaderRow}>
-                <View style={styles.modalTitleContainer}>
-                  <Text style={styles.modalTitle}>Notifications</Text>
-                  <Text style={styles.modalSubtitle}>Streak updates &amp; creator alerts</Text>
-                </View>
-                <Pressable
-                  onPress={() => setShowNotificationModal(false)}
-                  style={styles.modalCloseCircle}
-                  hitSlop={8}
-                >
-                  <Text style={styles.modalCloseCross}>✕</Text>
-                </Pressable>
-              </View>
-
-              <ScrollView style={{ maxHeight: 260 }} showsVerticalScrollIndicator={false}>
-                {notificationsList.map((notif) => (
-                  <View key={notif.id} style={[styles.notifCard, notif.unread && styles.notifCardUnread]}>
-                    <View style={[styles.notifBadge, { backgroundColor: notif.badgeBg, borderColor: notif.badgeBorder }]}>
-                      <Text style={{ fontSize: 16 }}>{notif.iconEmoji}</Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.notifTitle}>{notif.title}</Text>
-                      <Text style={styles.notifBody}>{notif.body}</Text>
-                      <Text style={styles.notifTime}>{notif.time}</Text>
-                    </View>
-                  </View>
-                ))}
-              </ScrollView>
-
-              <Pressable
-                style={styles.modalFullBtn}
-                onPress={() => {
-                  setNotificationsList(notificationsList.map((n) => ({ ...n, unread: false })));
-                  setShowNotificationModal(false);
-                }}
-              >
-                <Text style={styles.modalFullBtnText}>Mark All Read &amp; Close</Text>
-              </Pressable>
-            </Animated.View>
-          </View>
-        </Modal>
 
         {/* MODAL 4: CREATOR PROFILE PASSPORT */}
         {/* UNIVERSAL CREATOR PASSPORT & PROFILE MODAL */}
@@ -3865,100 +3699,6 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
 
-  ideaChoiceItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: '#EFECE6',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    marginBottom: 8,
-  },
-  ideaChoiceItemActive: {
-    backgroundColor: '#F5F3FF',
-    borderColor: '#582CDB',
-  },
-  ideaChoiceText: {
-    flex: 1,
-    fontSize: 13,
-    color: '#334155',
-    fontWeight: '600',
-    lineHeight: 18,
-  },
-  ideaChoiceTextActive: {
-    color: '#582CDB',
-    fontWeight: '800',
-  },
-  ideaChoiceCheckmark: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#582CDB',
-    justifyContent: 'center',
-    alignItems: 'center',
-    flexShrink: 0,
-  },
-  ideaChoiceCheckmarkText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-    lineHeight: 14,
-  },
-  notifCard: {
-    flexDirection: 'row',
-    gap: 10,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 14,
-    padding: 10,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: '#F5F2EC',
-  },
-  notifCardUnread: {
-    backgroundColor: '#F5F3FF',
-    borderColor: '#DDD6FE',
-  },
-  notifBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    borderWidth: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  notifTitle: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#171420',
-    marginBottom: 2,
-  },
-  notifBody: {
-    fontSize: 11,
-    color: '#64748B',
-    lineHeight: 15,
-  },
-  notifTime: {
-    fontSize: 10,
-    color: '#94A3B8',
-    marginTop: 4,
-  },
-  modalFullBtn: {
-    backgroundColor: '#582CDB',
-    height: 44,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  modalFullBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
   profileModalCardInner: {
     alignItems: 'center',
     paddingVertical: 14,

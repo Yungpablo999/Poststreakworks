@@ -13,6 +13,7 @@ import { ChipRow, TopPickCard, IdeaRow, IdeaRowSkeleton, NewIdeasCard, SavedRow,
 import { ComposerToast } from '../components/composer/ComposerBlocks';
 import { IDEA_GOALS, NICHE_LABELS, normalizeNiches, type FeedIdea, type IdeaGoal } from '../data';
 import { describeIdeasError, generateIdeas, type AiIdea } from '../api/aiIdeas';
+import { nicheBrief } from '../hooks/useIdeaBuffer';
 import { ds } from '../theme/colors';
 import { sFont } from '../utils/responsive';
 
@@ -39,14 +40,6 @@ interface SavedIdeaItem {
   savedTime: string;
 }
 
-/** What each goal asks Jarvis for, sent with the niche */
-const GOAL_BRIEF: Record<IdeaGoal, string> = {
-  followers: 'ideas people share, to reach new followers',
-  saves: 'useful ideas people save for later',
-  comments: 'ideas that end on a question people want to answer',
-  often: 'quick ideas that are fast to film today',
-};
-
 /** The format the composer opens in for each goal (the route does not suggest one) */
 const GOAL_FORMAT: Record<IdeaGoal, string> = {
   followers: '30-second Reel',
@@ -55,11 +48,8 @@ const GOAL_FORMAT: Record<IdeaGoal, string> = {
   often: '15-second video',
 };
 
-/** "Lifestyle, Food (useful ideas people save for later)": the niche line the ideas route gets */
-export function nicheBrief(niches: string[], goal: IdeaGoal): string {
-  const labels = niches.map((n) => NICHE_LABELS[n] ?? n).filter(Boolean);
-  return labels.length ? `${labels.join(', ')} (${GOAL_BRIEF[goal]})` : '';
-}
+// The niche line sent with each request (shared with the other idea spots)
+export { nicheBrief };
 
 const FEED_COUNT = 5;
 const MORE_COUNT = 3;
