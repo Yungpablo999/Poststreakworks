@@ -11,6 +11,8 @@ import { SignUpScreen } from './src/screens/SignUpScreen';
 import { SignInScreen } from './src/screens/SignInScreen';
 import { VerifyCodeScreen } from './src/screens/VerifyCodeScreen';
 import { signInWithGoogle } from './src/auth/google';
+import { signInWithApple } from './src/auth/apple';
+import type { SocialProvider } from './src/components/auth/SocialButton';
 import { sendEmailOtp, verifyEmailOtp } from './src/auth/email';
 import { getCurrentSession, onAuthChange, signOut } from './src/auth/session';
 import { fetchPlan, type Plan } from './src/api/plan';
@@ -413,29 +415,23 @@ export default function App() {
     }
   };
 
-  // One-tap sign-up. Google is real (Supabase); Apple is still a mock: the
-  // provider has already verified the person, so skip the email code and go
-  // straight to Home
-  const handleSocialSignUp = (provider: 'apple' | 'google', age?: number) => {
-    if (provider === 'google') {
-      // The age screen asks right after sign-in if the account has no confirmation
-      void handleGoogleSignIn('signup');
-      return;
-    }
-    justSignedUp.current = true;
-    setVerifyMode('signup');
-    navigateTo('dashboard');
+  // One-tap sign-up with Apple or Google: the provider has already verified the
+  // person, so there is no email code. The age screen asks right after sign-in if
+  // the account has no confirmation.
+  const handleSocialSignUp = (provider: SocialProvider) => {
+    void handleProviderSignIn(provider, 'signup');
   };
 
-  // Google sign-in / sign-up through Supabase (src/auth/google.ts). On the web the
-  // page leaves for Google and the session is picked up when it comes back (see
-  // the session check below); on phones it finishes here.
-  const googleBusy = React.useRef(false);
-  const handleGoogleSignIn = async (mode: 'signup' | 'signin') => {
-    if (googleBusy.current) return;
-    googleBusy.current = true;
+  // Apple / Google sign-in and sign-up through Supabase (src/auth/apple.ts, src/auth/google.ts).
+  // Google on the web leaves the page and the session is picked up when it comes
+  // back (see the session check below); everything else finishes here.
+  const providerBusy = React.useRef(false);
+  const handleProviderSignIn = async (provider: SocialProvider, mode: 'signup' | 'signin') => {
+    if (providerBusy.current) return;
+    providerBusy.current = true;
+    const label = provider === 'apple' ? 'Apple' : 'Google';
     try {
-      const result = await signInWithGoogle();
+      const result = provider === 'apple' ? await signInWithApple() : await signInWithGoogle();
       if (result.status === 'signedIn') {
         if (mode === 'signup') justSignedUp.current = true;
         setVerifyMode(mode);
@@ -443,13 +439,13 @@ export default function App() {
       } else if (result.status === 'error') {
         showAuthError(result.message);
       }
-      // 'redirecting' (web) and 'cancelled': nothing to do
+      // 'redirecting' (Google on the web) and 'cancelled': nothing to do
     } catch (err) {
       // e.g. EXPO_PUBLIC_SUPABASE_URL / _ANON_KEY not set: say so loudly
-      console.error('[auth] Google sign-in failed:', err);
-      showAuthError(err instanceof Error ? err.message : 'Google sign-in failed.');
+      console.error(`[auth] ${label} sign-in failed:`, err);
+      showAuthError(err instanceof Error ? err.message : `${label} sign-in failed.`);
     } finally {
-      googleBusy.current = false;
+      providerBusy.current = false;
     }
   };
 
@@ -987,14 +983,7 @@ export default function App() {
             onBack={Platform.OS === 'web' ? undefined : handleBackFromSignIn}
             onCreateAccount={handleCreateAccountFromSignIn}
             onSubmit={handleSignInSubmit}
-            onSocialSignIn={(provider) => {
-              if (provider === 'google') {
-                void handleGoogleSignIn('signin');
-                return;
-              }
-              // Apple: still a mock, goes straight in
-              navigateTo('dashboard');
-            }}
+            onSocialSignIn={(provider) => void handleProviderSignIn(provider, 'signin')}
           />
         )}
 

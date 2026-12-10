@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { MascotSays } from '../components/mascot/MascotSays';
 import { useWebFrame, useWideFrame } from '../components/web/WebAuthHeader';
-import { StyleSheet, View, ScrollView, Pressable, Platform, KeyboardAvoidingView, Alert } from 'react-native';
+import { StyleSheet, View, ScrollView, Pressable, Platform, KeyboardAvoidingView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
@@ -15,10 +15,12 @@ import { GlassCard } from '../components/glass/GlassCard';
 import { OnboardingProgress } from '../components/onboarding/OnboardingProgress';
 import { ds } from '../theme/colors';
 import { SocialButton, type SocialProvider } from '../components/auth/SocialButton';
+import { AppleSignInButton } from '../components/auth/AppleSignInButton';
 import { MIN_AGE } from '../compliance/age';
+import { openLegalPage } from '../compliance/legal';
 
 // Onboarding step 4: create an account to save the plan they just made.
-// One-tap Apple / Google first; email-only as the fallback (name comes later).
+// One-tap Apple (iOS only) / Google first; email-only as the fallback (name comes later).
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -28,7 +30,7 @@ interface SignUpScreenProps {
   onSignIn?: () => void;
   /** `age` is the minimum age they confirmed (the box is required before this runs) */
   onSubmit?: (username: string, email: string, age: number) => void;
-  /** One-tap sign-up (mock: continues straight on; a real app runs the provider's sign-in). */
+  /** One-tap sign-up: runs the provider's sign-in (src/auth/apple.ts, src/auth/google.ts). */
   onSocialSignUp?: (provider: SocialProvider, age: number) => void;
   /** The idea they kept on the "Your plan" step, shown as what they're saving. */
   savedIdeaTitle?: string;
@@ -79,12 +81,6 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
     // Name is picked later; use the part before the @ for now
     const handle = trimmed.split('@')[0];
     onSubmit?.(handle, trimmed, age);
-  };
-
-  const showLegal = (which: 'Terms' | 'Privacy') => {
-    const msg = `${which} will open here.`;
-    if (Platform.OS === 'web') window.alert(msg);
-    else Alert.alert(which, msg);
   };
 
   return (
@@ -151,7 +147,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
 
             {/* One tap first */}
             <Animated.View entering={FadeInUp.delay(320).duration(500)} style={styles.socialStack}>
-              <SocialButton provider="apple" onPress={() => handleSocial('apple')} />
+              <AppleSignInButton onPress={() => handleSocial('apple')} />
               <SocialButton provider="google" onPress={() => handleSocial('google')} />
             </Animated.View>
 
@@ -216,8 +212,8 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
 
             <Text style={styles.legal}>
               By continuing you agree to our{' '}
-              <Text style={styles.legalLink} onPress={() => showLegal('Terms')}>Terms</Text> and{' '}
-              <Text style={styles.legalLink} onPress={() => showLegal('Privacy')}>Privacy Policy</Text>.
+              <Text style={styles.legalLink} accessibilityRole="link" onPress={() => void openLegalPage('terms')}>Terms</Text> and{' '}
+              <Text style={styles.legalLink} accessibilityRole="link" onPress={() => void openLegalPage('privacy')}>Privacy Policy</Text>.
             </Text>
           </ScrollView>
         </KeyboardAvoidingView>

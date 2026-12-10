@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { MascotSays } from '../components/mascot/MascotSays';
 import { useWebFrame, useWideFrame } from '../components/web/WebAuthHeader';
-import { StyleSheet, View, ScrollView, Pressable, Platform, KeyboardAvoidingView, Alert } from 'react-native';
+import { StyleSheet, View, ScrollView, Pressable, Platform, KeyboardAvoidingView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
@@ -13,9 +13,11 @@ import { FitLines } from '../components/ui/FitLines';
 import { GlassBackdrop } from '../components/glass/GlassBackdrop';
 import { GlassCard } from '../components/glass/GlassCard';
 import { SocialButton, type SocialProvider } from '../components/auth/SocialButton';
+import { AppleSignInButton } from '../components/auth/AppleSignInButton';
+import { openLegalPage } from '../compliance/legal';
 import { ds } from '../theme/colors';
 
-// Sign in: one-tap Apple / Google first (same as sign-up), or an email code.
+// Sign in: one-tap Apple (iOS only) / Google first (same as sign-up), or an email code.
 // The email path goes to the Verify screen (without the sign-up progress card).
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -25,7 +27,7 @@ interface SignInScreenProps {
   onBack?: () => void;
   onCreateAccount: () => void;
   onSubmit?: (email: string) => void;
-  /** One-tap sign-in (mock: goes straight in; a real app runs the provider's sign-in). */
+  /** One-tap sign-in: runs the provider's sign-in (src/auth/apple.ts, src/auth/google.ts). */
   onSocialSignIn?: (provider: SocialProvider) => void;
 }
 
@@ -52,12 +54,6 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({ onBack, onCreateAcco
     }
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     onSubmit?.(trimmed);
-  };
-
-  const showLegal = (which: 'Terms' | 'Privacy') => {
-    const msg = `${which} will open here.`;
-    if (Platform.OS === 'web') window.alert(msg);
-    else Alert.alert(which, msg);
   };
 
   return (
@@ -96,7 +92,7 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({ onBack, onCreateAcco
             </Animated.View>
 
             <Animated.View entering={FadeInUp.delay(280).duration(500)} style={styles.socialStack}>
-              <SocialButton provider="apple" onPress={() => handleSocial('apple')} />
+              <AppleSignInButton onPress={() => handleSocial('apple')} />
               <SocialButton provider="google" onPress={() => handleSocial('google')} />
             </Animated.View>
 
@@ -160,8 +156,8 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({ onBack, onCreateAcco
 
             <Text style={styles.legal}>
               By continuing you agree to our{' '}
-              <Text style={styles.legalLink} onPress={() => showLegal('Terms')}>Terms</Text> and{' '}
-              <Text style={styles.legalLink} onPress={() => showLegal('Privacy')}>Privacy Policy</Text>.
+              <Text style={styles.legalLink} accessibilityRole="link" onPress={() => void openLegalPage('terms')}>Terms</Text> and{' '}
+              <Text style={styles.legalLink} accessibilityRole="link" onPress={() => void openLegalPage('privacy')}>Privacy Policy</Text>.
             </Text>
           </ScrollView>
         </KeyboardAvoidingView>
