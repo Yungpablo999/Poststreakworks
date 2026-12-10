@@ -982,6 +982,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               {/* Top-Right: Person Icon Placeholder where users add their profile picture */}
               <Pressable
                 onPress={openPhotoModal}
+                accessibilityRole="button"
+                accessibilityLabel="Your profile and settings"
                 style={({ pressed }) => [
                   styles.profilePhotoBtn,
                   currentSelectedAvatar && styles.profilePhotoBtnActive,

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -23,6 +23,8 @@ import { PlatformRow } from './onboarding/PlatformRow';
 import { PlatformLogo, type PlatformLogoType } from './onboarding/PlatformLogo';
 import { ds, goldTokens } from '../theme/colors';
 import { isDeleteConfirmed } from '../api/account';
+import { openLegalPage } from '../compliance/legal';
+import { AccountActionsContext } from './accountActions';
 import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED, STAGE_2_ENABLED } from '../config/features';
 import { consentStore, useConsent } from '../consent/consentStore';
 import { usePlatforms } from '../hooks/usePlatforms';
@@ -330,6 +332,21 @@ function SettingRow({ title, body, value, onChange }: { title: string; body: str
   );
 }
 
+/** A tappable settings row (opens a page or starts an action) */
+function LinkRow({ title, body, onPress, danger, testID }: { title: string; body?: string; onPress: () => void; danger?: boolean; testID?: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} testID={testID} style={({ pressed }) => [styles.setRow, pointer, pressed && { opacity: 0.7 }]}>
+      <View style={styles.flex}>
+        <Text style={[styles.setTitle, danger && { color: '#B91C1C' }]}>{title}</Text>
+        {body ? <Text style={styles.setBody}>{body}</Text> : null}
+      </View>
+      <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+        <Path d="M9 6l6 6-6 6" stroke={danger ? '#B91C1C' : ds.text3} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+    </Pressable>
+  );
+}
+
 // ─── The sheet ──────────────────────────────────────────────────────────────
 export interface UserProfileModalProps {
   visible: boolean;
@@ -352,7 +369,12 @@ const toTab = (t?: UserProfileModalProps['initialSubTab']): Tab => {
   return 'profile';
 };
 
-export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onClose, onLogout, onDeleteAccount, initialProfile, initialSubTab, onSaveProfile }) => {
+export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onClose, onLogout: onLogoutProp, onDeleteAccount: onDeleteAccountProp, initialProfile, initialSubTab, onSaveProfile }) => {
+  // Screens open this sheet themselves (Home's avatar on iPhone); App.tsx provides sign-out and
+  // deletion for all of them, so Delete account is always there for a signed-in creator.
+  const accountActions = useContext(AccountActionsContext);
+  const onLogout = onLogoutProp ?? accountActions.onLogout;
+  const onDeleteAccount = onDeleteAccountProp ?? accountActions.onDeleteAccount;
   const isPro = initialProfile?.tier === 'pro' || initialProfile?.tier === 'founding';
   const isNew = (initialProfile?.userPersona ?? 'new') === 'new';
   const tabs: Tab[] = STAGE_2_ENABLED ? ['profile', 'accounts', 'badge', 'settings'] : ['profile', 'accounts', 'settings'];
@@ -371,6 +393,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   const [deleting, setDeleting] = useState<'idle' | 'confirm' | 'busy'>('idle');
   const [deleteTyped, setDeleteTyped] = useState('');
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // Set synchronously so a fast second tap cannot send a second delete before the state updates
+  const deleteBusy = useRef(false);
   // null until the backend answers; the row stays hidden if it cannot be loaded
   const [productEmails, setProductEmailsState] = useState<boolean | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -546,10 +570,18 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   };
 
   const submitDelete = async () => {
-    if (!onDeleteAccount || deleting === 'busy' || !isDeleteConfirmed(deleteTyped)) return;
+    if (!onDeleteAccount || deleteBusy.current || !isDeleteConfirmed(deleteTyped)) return;
+    deleteBusy.current = true;
     setDeleting('busy');
     setDeleteError(null);
-    const error = await onDeleteAccount(deleteTyped);
+    let error: string | null;
+    try {
+      error = await onDeleteAccount(deleteTyped);
+    } catch {
+      error = 'We could not delete your account. Nothing was lost; please try again.';
+    } finally {
+      deleteBusy.current = false;
+    }
     if (error) {
       setDeleteError(error);
       setDeleting('confirm');
@@ -782,6 +814,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
       </>
       )}
 
+      <Text style={styles.section}>Legal</Text>
+      <GlassCard strong radius={22} padding={0}>
+        <LinkRow title="Privacy Policy" testID="legal-privacy" onPress={() => { tick(); void openLegalPage('privacy'); }} />
+        <View style={styles.setLine} />
+        <LinkRow title="Terms of Service" testID="legal-terms" onPress={() => { tick(); void openLegalPage('terms'); }} />
+      </GlassCard>
+
       {onLogout ? (
         <Pressable onPress={signOut} accessibilityRole="button" style={({ pressed }) => [styles.signOut, confirmOut && styles.signOutConfirm, pointer, pressed && { transform: [{ scale: 0.98 }] }]}>
           <Animated.View key={confirmOut ? 'c' : 'n'} entering={FadeIn.duration(180)} style={styles.signOutInner}>
@@ -795,13 +834,16 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
 
       {onDeleteAccount ? (
         deleting === 'idle' ? (
-          <Pressable onPress={() => { tick(); setDeleting('confirm'); }} accessibilityRole="button" style={({ pressed }) => [styles.deleteLink, pointer, pressed && { opacity: 0.7 }]}>
-            <Text style={styles.deleteLinkText}>Delete account</Text>
-          </Pressable>
+          <>
+            <Text style={styles.section}>Account</Text>
+            <GlassCard strong radius={22} padding={0}>
+              <LinkRow title="Delete account" body="Permanently remove your account and data" danger testID="delete-account" onPress={() => { tick(); setDeleting('confirm'); }} />
+            </GlassCard>
+          </>
         ) : (
           <GlassCard radius={20} padding={16} style={styles.deleteCard}>
             <Text style={styles.setTitle}>Delete your account?</Text>
-            <Text style={styles.setBody}>This permanently removes your posts, connected accounts, drafts, streaks and settings. It cannot be undone. Type DELETE to confirm.</Text>
+            <Text style={styles.setBody}>This permanently deletes your PostStreak account and sign-in, with your posts, connected accounts, media, drafts, streaks and settings. It cannot be undone. Type DELETE to confirm.</Text>
             <View style={{ marginTop: 10 }}>
               <Input value={deleteTyped} onChangeText={setDeleteTyped} placeholder="DELETE" autoCapitalize="none" label="Type DELETE to confirm" />
             </View>
@@ -810,7 +852,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
               <Pressable onPress={() => { setDeleting('idle'); setDeleteTyped(''); setDeleteError(null); }} accessibilityRole="button" disabled={deleting === 'busy'} style={[styles.deleteCancel, pointer]}>
                 <Text style={styles.deleteCancelText}>Cancel</Text>
               </Pressable>
-              <Pressable onPress={submitDelete} accessibilityRole="button" disabled={deleting === 'busy' || !isDeleteConfirmed(deleteTyped)} style={[styles.deleteConfirm, (deleting === 'busy' || !isDeleteConfirmed(deleteTyped)) && { opacity: 0.45 }, pointer]}>
+              <Pressable onPress={submitDelete} accessibilityRole="button" accessibilityLabel="Delete forever" testID="delete-account-confirm" disabled={deleting === 'busy' || !isDeleteConfirmed(deleteTyped)} style={[styles.deleteConfirm, (deleting === 'busy' || !isDeleteConfirmed(deleteTyped)) && { opacity: 0.45 }, pointer]}>
                 <Text style={styles.deleteConfirmText}>{deleting === 'busy' ? 'Deleting…' : 'Delete forever'}</Text>
               </Pressable>
             </View>
@@ -954,8 +996,6 @@ const styles = StyleSheet.create({
   signOut: { marginTop: 20, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(254, 242, 242, 0.9)', borderWidth: 1, borderColor: '#FECACA' },
   signOutConfirm: { backgroundColor: '#DC2626', borderColor: '#DC2626' },
   signOutInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  deleteLink: { marginTop: 14, alignItems: 'center', paddingVertical: 8 },
-  deleteLinkText: { fontSize: 13, fontWeight: '700', color: ds.text3, textDecorationLine: 'underline' },
   deleteCard: { marginTop: 14 },
   deleteError: { marginTop: 8, fontSize: 12.5, fontWeight: '700', color: '#B91C1C' },
   deleteRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
