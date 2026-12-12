@@ -32,11 +32,13 @@ import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED, STAGE_2_ENABLED } from '../conf
 import { consentStore, useConsent } from '../consent/consentStore';
 import { usePlatforms } from '../hooks/usePlatforms';
 import { useConnect } from '../hooks/useConnect';
-import { describeEmailPrefError, getProductEmails, setProductEmails } from '../api/emailPreferences';
+import { describeEmailPrefError, getNotificationPrefs, setNotificationSwitch, setProductEmails, type NotificationPrefs, type NotificationSwitch } from '../api/emailPreferences';
+import { notifyBestTimeSettingChanged } from '../api/bestTime';
+import { isVibrationOn, setVibration, subscribeVibration } from '../haptics/vibration';
 
 // "Your profile": one glass sheet for every creator (free or Pro, new or
 // returning). Tabs: Profile (photo, name, what you make, topics), Accounts
-// (connect where you post) and Settings (emails, privacy, sign out). The badge tab
+// (connect where you post) and Settings (emails, best time, vibration, privacy, sign out). The badge tab
 // is Stage 2 (Creator Passport) and stays hidden until then.
 // The hero card updates live while you type; one button saves (or closes).
 
@@ -130,19 +132,6 @@ const pointer = Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null
 const smooth = { duration: 260, easing: Easing.out(Easing.cubic) };
 const tick = () => {
   if (Platform.OS !== 'web') Haptics.selectionAsync();
-};
-
-// ─── Settings (kept for the session until there's a backend) ───────────────
-type Prefs = { vibration: boolean };
-let prefs: Prefs = { vibration: true };
-const prefListeners = new Set<() => void>();
-const setPrefs = (p: Prefs) => {
-  prefs = p;
-  prefListeners.forEach((l) => l());
-};
-const subscribePrefs = (l: () => void) => {
-  prefListeners.add(l);
-  return () => prefListeners.delete(l);
 };
 
 // ─── Small pieces ───────────────────────────────────────────────────────────
@@ -481,11 +470,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   const [deleteError, setDeleteError] = useState<string | null>(null);
   // Set synchronously so a fast second tap cannot send a second delete before the state updates
   const deleteBusy = useRef(false);
-  // null until the backend answers; the row stays hidden if it cannot be loaded
-  const [productEmails, setProductEmailsState] = useState<boolean | null>(null);
+  // null until the backend answers; the rows stay hidden if they cannot be loaded
+  const [notif, setNotif] = useState<NotificationPrefs | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const outTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const settings = useSyncExternalStore(subscribePrefs, () => prefs, () => prefs);
+  const vibration = useSyncExternalStore(subscribeVibration, isVibrationOn, isVibrationOn);
   const aiConsent = useAIConsent();
 
   // Fresh copy of the profile each time the sheet opens
@@ -508,16 +497,41 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   useEffect(() => {
     if (!visible) return;
     let live = true;
-    getProductEmails().then((v) => live && setProductEmailsState(v)).catch(() => {});
+    getNotificationPrefs().then((v) => live && setNotif(v)).catch(() => {});
     return () => { live = false; };
   }, [visible]);
 
+  // Optimistic: flip at once, keep what the server stored, roll back with a toast if it fails
   const changeProductEmails = (next: boolean) => {
-    const before = productEmails;
-    setProductEmailsState(next);
-    setProductEmails(next).then(setProductEmailsState).catch((e) => {
-      setProductEmailsState(before);
-      showToast(describeEmailPrefError(e));
+    if (!notif) return;
+    const before = notif;
+    setNotif({ ...notif, productEmails: next });
+    setProductEmails(next)
+      .then((stored) => setNotif((cur) => (cur ? { ...cur, productEmails: stored } : cur)))
+      .catch((e) => {
+        setNotif(before);
+        showToast(describeEmailPrefError(e));
+      });
+  };
+
+  const changeSwitch = (key: NotificationSwitch, next: boolean) => {
+    if (!notif) return;
+    const before = notif;
+    setNotif({ ...notif, [key]: next });
+    setNotificationSwitch(key, next)
+      .then((stored) => {
+        setNotif(stored);
+        if (key === 'bestTimeSuggestions') notifyBestTimeSettingChanged();
+      })
+      .catch((e) => {
+        setNotif(before);
+        showToast(describeEmailPrefError(e));
+      });
+  };
+
+  const changeVibration = (next: boolean) => {
+    void setVibration(next).then((saved) => {
+      if (!saved) showToast('Couldn’t save that on this phone. It applies until you close the app.');
     });
   };
 
@@ -846,17 +860,54 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
 
   const settingsTab = (
     <>
+      {/* Only real settings live here: the check-in reminder is a notification set on this phone;
+          the rest are saved on the server (emails, best time). */}
       <Text style={[styles.section, { marginTop: 0 }]}>Notifications</Text>
       <GlassCard strong radius={22} padding={0}>
         <CheckInReminderRow />
-        {productEmails !== null ? <SettingRow title="Product emails" body="Tips and updates from PostStreak. Account and payment emails always come through" value={productEmails} onChange={changeProductEmails} /> : null}
+        {notif !== null ? (
+          <>
+            <SettingRow
+              title="Posting reminder (email)"
+              body="An evening email on days you haven’t posted yet and your streak is on the line"
+              value={notif.postingReminder}
+              onChange={(v) => changeSwitch('postingReminder', v)}
+            />
+            <View style={styles.setLine} />
+            <SettingRow
+              title="Weekly recap"
+              body="A Monday email with your real week: posts published, posts scheduled, your streak"
+              value={notif.weeklyRecap}
+              onChange={(v) => changeSwitch('weeklyRecap', v)}
+            />
+            <View style={styles.setLine} />
+            <SettingRow title="Product emails" body="Tips and updates from PostStreak. Account and payment emails always come through" value={notif.productEmails} onChange={changeProductEmails} />
+          </>
+        ) : null}
       </GlassCard>
+      {notif !== null && !notif.productEmails && (notif.postingReminder || notif.weeklyRecap) ? (
+        <Text style={styles.setNote}>Product emails is off, so the reminder and recap emails won’t be sent either.</Text>
+      ) : null}
+
+      {notif !== null ? (
+        <>
+          <Text style={styles.section}>Scheduling</Text>
+          <GlassCard strong radius={22} padding={0}>
+            <SettingRow
+              title="Suggest my best time"
+              body="Based on your own posts: the hour you publish most often, shown in Schedule"
+              value={notif.bestTimeSuggestions}
+              onChange={(v) => changeSwitch('bestTimeSuggestions', v)}
+            />
+          </GlassCard>
+        </>
+      ) : null}
 
       {Platform.OS !== 'web' ? (
         <>
           <Text style={styles.section}>Feel</Text>
           <GlassCard strong radius={22} padding={0}>
-            <SettingRow title="Vibration" body="Small taps when you press things" value={settings.vibration} onChange={(v) => setPrefs({ ...settings, vibration: v })} />
+            <SettingRow title="Vibration" body="Small taps when you press things. Saved on this phone" value={vibration} onChange={changeVibration} />
           </GlassCard>
         </>
       ) : null}
@@ -1079,6 +1130,7 @@ const styles = StyleSheet.create({
   setLine: { height: 1, marginHorizontal: 14, backgroundColor: 'rgba(23, 20, 32, 0.06)' },
   setTitle: { fontSize: 15, fontWeight: '800', color: ds.ink },
   setBody: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: ds.text3, marginTop: 2 },
+  setNote: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: ds.text3, marginTop: 8, marginHorizontal: 6 },
   switch: { width: 46, height: 26, borderRadius: 13, backgroundColor: '#DDD8CE', overflow: 'hidden', justifyContent: 'center' },
   switchOn: { backgroundColor: ds.purple },
   knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFFFFF', shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },

@@ -171,7 +171,8 @@ export function buildWeekSchedule(posts: QueuePost[], now: Date = new Date(), ch
     platformMix: (Object.keys(counts) as CalendarPlatform[])
       .map((platform) => ({ platform, count: counts[platform]! }))
       .sort((a, b) => b.count - a.count),
-    // TODO(demo): suggested best time is mock until real audience data exists
+    // The general tip only. With "Suggest my best time" on, Schedule shows the creator's own
+    // hour from GET /api/schedule/best-time instead (see api/bestTime.ts).
     bestTime: '7:30 PM',
   };
 }
