@@ -1,6 +1,7 @@
 import { ApiError } from '../createAuthFetch';
 import { MediaUploadError } from '../media';
 import type { TikTokPostOptions } from '../tiktok';
+import type { YouTubePostOptions } from '../youtube';
 import {
   POST_MESSAGES,
   PostInputError,
@@ -25,6 +26,7 @@ const tiktok: TikTokPostOptions = {
   yourBrand: false,
   brandedContent: false,
 };
+const youtube: YouTubePostOptions = { privacyStatus: 'unlisted', title: 'My first upload' };
 const image: LocalMedia = { uri: 'file:///i.jpg', kind: 'image', mimeType: 'image/jpeg' };
 
 function makeDeps(over: Partial<PostDeps> = {}) {
@@ -113,7 +115,7 @@ describe('publishNow', () => {
 
   it('uploads once per media platform and sends its own mediaKey; a text platform gets no video', async () => {
     const { deps, calls } = makeDeps();
-    const r = await publishNow({ content: 'hi', platforms: ['youtube', 'tiktok', 'linkedin'], media: video, tiktok }, deps);
+    const r = await publishNow({ content: 'hi', platforms: ['youtube', 'tiktok', 'linkedin'], media: video, tiktok, youtube }, deps);
     expect(r.allOk).toBe(true);
     expect(deps.readBlob).toHaveBeenCalledTimes(1);
     expect(deps.upload).toHaveBeenCalledTimes(2);
@@ -148,16 +150,52 @@ describe('publishNow', () => {
     expect(deps.post).not.toHaveBeenCalled();
   });
 
-  it('sends publishOptions.tiktok on the TikTok call only', async () => {
+  it('sends publishOptions.tiktok on the TikTok call only, and publishOptions.youtube on the YouTube call only', async () => {
     const { deps, calls } = makeDeps();
-    await publishNow({ content: 'hi', platforms: ['youtube', 'tiktok'], media: video, tiktok }, deps);
-    expect(calls[0].body.publishOptions).toBeUndefined();
+    await publishNow({ content: 'hi', platforms: ['youtube', 'tiktok', 'linkedin'], media: video, tiktok, youtube }, deps);
+    expect(calls[0].body.publishOptions).toEqual({ youtube: { privacyStatus: 'unlisted', title: 'My first upload' } });
     expect(calls[1].body.publishOptions).toEqual({ tiktok });
+    expect(calls[2].body.publishOptions).toBeUndefined();
+  });
+
+  it('sends the YouTube title and visibility in exactly the backend contract shape', async () => {
+    const { deps, calls } = makeDeps();
+    await publishNow(
+      { content: 'hi', platforms: ['youtube'], media: video, youtube: { privacyStatus: 'public', title: '  Spaced title  ' } },
+      deps,
+    );
+    expect(calls[0].body.publishOptions).toStrictEqual({ youtube: { privacyStatus: 'public', title: 'Spaced title' } });
+    expect(Object.keys(calls[0].body.publishOptions.youtube).sort()).toEqual(['privacyStatus', 'title']);
+  });
+
+  it('does not post to YouTube (or upload) without a valid title and visibility', async () => {
+    for (const bad of [
+      undefined,
+      { privacyStatus: 'public', title: '' },
+      { privacyStatus: 'public', title: 'x'.repeat(101) },
+      { privacyStatus: 'public', title: 'a <b> title' },
+      { privacyStatus: 'friends', title: 'ok' },
+      { title: 'ok' },
+    ]) {
+      const { deps } = makeDeps();
+      const r = await publishNow({ content: 'hi', platforms: ['youtube'], media: video, youtube: bad as never }, deps);
+      expect(r.failed).toEqual([{ platform: 'youtube', message: POST_MESSAGES.youtubeSettings }]);
+      expect(deps.post).not.toHaveBeenCalled();
+      expect(deps.upload).not.toHaveBeenCalled();
+    }
+  });
+
+  it('posts the caption exactly as written (only outer whitespace trimmed, nothing appended)', async () => {
+    const { deps, calls } = makeDeps();
+    const caption = 'My own words.\n\nNo tags here';
+    await publishNow({ content: caption, platforms: ['linkedin'] }, deps);
+    expect(calls[0].body.content).toBe(caption);
+    expect(calls[0].body.content).not.toMatch(/#PostStreak/);
   });
 
   it('does not post to TikTok (or upload) without valid TikTok settings', async () => {
     const { deps, calls } = makeDeps();
-    const r = await publishNow({ content: 'hi', platforms: ['youtube', 'tiktok'], media: video }, deps);
+    const r = await publishNow({ content: 'hi', platforms: ['youtube', 'tiktok'], media: video, youtube }, deps);
     expect(r.succeeded).toEqual(['youtube']);
     expect(r.failed).toEqual([{ platform: 'tiktok', message: POST_MESSAGES.tiktokSettings }]);
     expect(calls).toHaveLength(1);
@@ -289,12 +327,19 @@ describe('schedulePost', () => {
 
   it('with media schedules each platform separately with its own upload', async () => {
     const { deps, calls } = makeDeps();
-    const r = await schedulePost({ content: 'hi', platforms: ['youtube', 'tiktok'], scheduledAt: FUTURE, media: video, tiktok }, deps);
+    const r = await schedulePost({ content: 'hi', platforms: ['youtube', 'tiktok'], scheduledAt: FUTURE, media: video, tiktok, youtube }, deps);
     expect(r.allOk).toBe(true);
     expect(calls.map((c) => c.path)).toEqual(['/api/post/schedule', '/api/post/schedule']);
     expect(calls[0].body.mediaKey).not.toBe(calls[1].body.mediaKey);
-    expect(calls[0].body.publishOptions).toBeUndefined();
+    expect(calls[0].body.publishOptions).toEqual({ youtube });
     expect(calls[1].body.publishOptions).toEqual({ tiktok });
+  });
+
+  it('does not schedule YouTube without a title and visibility', async () => {
+    const { deps, calls } = makeDeps();
+    const r = await schedulePost({ content: 'hi', platforms: ['youtube'], scheduledAt: FUTURE, media: video }, deps);
+    expect(r.failed[0].message).toBe(POST_MESSAGES.youtubeSettings);
+    expect(calls).toHaveLength(0);
   });
 
   it('does not schedule TikTok without settings', async () => {
@@ -317,7 +362,7 @@ describe('schedulePost', () => {
         throw new MediaUploadError('Uploads are not available right now.');
       }),
     });
-    const r = await schedulePost({ content: 'hi', platforms: ['youtube'], scheduledAt: FUTURE, media: video }, deps);
+    const r = await schedulePost({ content: 'hi', platforms: ['youtube'], scheduledAt: FUTURE, media: video, youtube }, deps);
     expect(r.failed[0].message).toBe('Uploads are not available right now.');
     expect(deps.post).not.toHaveBeenCalled();
   });
