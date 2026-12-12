@@ -16,6 +16,7 @@ import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import * as Clipboard from 'expo-clipboard';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { FloatingTabBar, TabType } from '../components/FloatingTabBar';
 import { UserProfileModal, UserProfileData } from '../components/UserProfileModal';
@@ -38,6 +39,8 @@ import { FilmMethodPicker, FilmPlanCard, PostedCheck, type FilmMethod } from '..
 import { handOffToPlatform, isHandoffPlatform, HANDOFF_NAMES, type HandoffPlatform } from '../utils/handoff';
 import { useTikTokSettings } from '../hooks/useTikTokSettings';
 import { TikTokSettingsCard } from '../components/composer/TikTokSettingsCard';
+import { YouTubeSettingsCard } from '../components/composer/YouTubeSettingsCard';
+import { toYouTubePostOptions, youtubeFormProblem, type YouTubePrivacyStatus } from '../api/youtube';
 import { captureWithCamera, pickFromLibrary, type PickedMedia } from '../utils/media';
 import { AppState } from 'react-native';
 import { GlassBackdrop } from '../components/glass/GlassBackdrop';
@@ -74,7 +77,7 @@ import {
   CyclePill,
   AiAction,
   EditsMeter,
-  TagChip,
+  SuggestedTagChip,
   ModeSwitch,
   ReadinessCard,
   ComposerToast,
@@ -219,6 +222,12 @@ export const CONTENT_FORMATS: ContentFormatOption[] = [
 
 
 // Official Real Social Media SVG Logos
+/** True when the caption already contains this hashtag as a whole word (case-insensitive) */
+export function captionHasTag(caption: string, tag: string): boolean {
+  const esc = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|\\s)${esc}(?![\\w])`, 'i').test(caption);
+}
+
 const PlatformIcon = ({ iconType, size = 38 }: { iconType: string; size?: number }) => {
   if (iconType === 'linkedin') return <PlatformLogo type="linkedin" size={size} />;
   if (iconType === 'tiktok') {
@@ -349,7 +358,8 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   const [isAiProcessing, setIsAiProcessing] = useState(false);
   const [isCaptionFocused, setIsCaptionFocused] = useState(false);
 
-  // Tags State
+  // Hashtag ideas: optional suggestions only. None is posted unless the creator taps it, which
+  // writes it into the caption text (platform rules: no preset or promotional text on their post).
   const [tags, setTags] = useState<string[]>([
     '#CreatorTips',
     '#ContentCreation',
@@ -359,7 +369,13 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   const [showAddTagInput, setShowAddTagInput] = useState(false);
 
   // Scheduling & Publishing State
-  const [publishMode, setPublishMode] = useState<'now' | 'schedule' | 'draft'>('schedule');
+  const [publishMode, setPublishModeState] = useState<'now' | 'schedule' | 'draft'>('schedule');
+  // Set once the creator picks a mode, so the no-account default below never overrides them
+  const modeChosen = useRef(false);
+  const setPublishMode = (m: 'now' | 'schedule' | 'draft') => {
+    modeChosen.current = true;
+    setPublishModeState(m);
+  };
   // Paid partnership label, sent with the post
   const [disclosure, setDisclosure] = useState<Disclosure>(NO_DISCLOSURE);
   const [scheduledTime, setScheduledTime] = useState('Today, 7:30 PM');
@@ -371,6 +387,15 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   // Connecting: the real provider flow; the list refreshes when it finishes so the chip becomes selectable
   const connect = useConnect(isConnected);
   const { save: saveDraftToBackend } = useDrafts();
+  // No account connected: nothing can be posted or scheduled, so start on "Save draft"
+  const noAccounts = !platformsLoading && connectedPlatforms.length === 0;
+  useEffect(() => {
+    if (noAccounts && !modeChosen.current) setPublishModeState('draft');
+  }, [noAccounts]);
+
+  // YouTube: the creator sets the title and visibility (no defaults)
+  const [ytTitle, setYtTitle] = useState('');
+  const [ytPrivacy, setYtPrivacy] = useState<YouTubePrivacyStatus | null>(null);
 
   // Modals
   const [showPlatformsModal, setShowPlatformsModal] = useState(false);
@@ -413,7 +438,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
         );
         setCaptionTone('Story');
         setCaptionCta('Ask Question');
-        setTags(['#CreatorJourney', '#Storytelling', '#LessonsLearned', '#PostStreak']);
+        setTags(['#CreatorJourney', '#Storytelling', '#LessonsLearned']);
         setSelectedFormat('short_video');
       } else if (lower.includes('habits')) {
         setCaption(
@@ -466,7 +491,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
       setCaptionTone('Story');
       setCaptionCta('Ask Question');
       setSelectedFormat('short_video');
-      setTags(['#Storytelling', '#CreatorJourney', '#LessonsLearned', '#PostStreak']);
+      setTags(['#Storytelling', '#CreatorJourney', '#LessonsLearned']);
     }
   }, [questDraft]);
 
@@ -648,25 +673,25 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     if (Platform.OS !== 'web') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     }
-    const smartTags = getIntelligentTagsForContext(selectedPlatforms, selectedFormat, caption);
+    const smartTags = getIntelligentTagsForContext(selectedPlatforms, selectedFormat, caption).filter(
+      (t) => t.toLowerCase() !== '#poststreak',
+    );
     setTags((prev) => Array.from(new Set([...prev, ...smartTags])));
     if (Platform.OS !== 'web') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
   };
 
-  const removeTag = (tagToRemove: string) => {
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
-    setTags(tags.filter((t) => t !== tagToRemove));
+  /** Writes a hashtag into the caption text (only on the creator's tap) */
+  const insertTag = (tag: string) => {
+    setCaption((prev) => (captionHasTag(prev, tag) ? prev : `${prev.trimEnd()}${prev.trim() ? (/#\S+$/.test(prev.trimEnd()) ? ' ' : '\n\n') : ''}${tag}`));
   };
 
   const handleAddCustomTag = () => {
     if (newTagInput.trim()) {
-      let formatted = newTagInput.trim();
+      let formatted = newTagInput.trim().replace(/\s+/g, '');
       if (!formatted.startsWith('#')) formatted = '#' + formatted;
-      setTags([...tags, formatted]);
+      insertTag(formatted);
       setNewTagInput('');
       setShowAddTagInput(false);
     }
@@ -693,6 +718,10 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   // TikTok settings: the card shows only with TikTok selected and a video attached
   const tiktokActive = selectedPlatforms.includes('tiktok') && pickedMedia?.kind === 'video';
   const tiktok = useTikTokSettings({ active: tiktokActive, videoDurationSec: pickedMedia?.duration ?? null });
+  // YouTube card: whenever YouTube is picked for a real upload (filming in the app posts nothing)
+  const youtubeActive =
+    selectedPlatforms.includes('youtube') && !(selectedFormat === 'short_video' && filmMethod === 'native');
+  const youtubeProblem = youtubeActive ? youtubeFormProblem({ title: ytTitle, privacyStatus: ytPrivacy }) : null;
   const wantsVideo = selectedFormat === 'short_video' || selectedFormat === 'long_video';
   const acceptMedia = (m: PickedMedia | null) => {
     if (!m) return;
@@ -744,7 +773,15 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
       }
 
       if (!isPlatformsReady) {
-        showToastNotice('Select at least one platform before scheduling');
+        showToastNotice(
+          noAccounts && !isNativeFilm
+            ? 'Connect an account in Settings, or save this as a draft'
+            : tiktokActive && tiktok.problem
+            ? tiktok.problem
+            : youtubeProblem
+            ? youtubeProblem
+            : `Select at least one platform before ${publishMode === 'now' ? 'posting' : 'scheduling'}`,
+        );
         navigateToSection('platforms');
       } else if (!isMediaReady) {
         showToastNotice('Add your media before scheduling');
@@ -798,6 +835,12 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
       navigateToSection('platforms');
       return;
     }
+    if (youtubeProblem) {
+      // The YouTube card sits under the platforms step: title and visibility are required
+      showToastNotice(youtubeProblem);
+      navigateToSection('platforms');
+      return;
+    }
     let when: Date | null = null;
     if (publishMode === 'schedule') {
       const now = new Date();
@@ -815,12 +858,14 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     let summary: PostSummary;
     try {
       const input = {
-        content: [caption.trim(), tags.join(' ')].filter(Boolean).join('\n\n'),
+        // Exactly what the creator wrote: nothing is added to their caption
+        content: caption.trim(),
         platforms: connected,
         media: pickedMedia
           ? { uri: pickedMedia.uri, kind: pickedMedia.kind, mimeType: pickedMedia.mimeType, sizeBytes: pickedMedia.sizeBytes }
           : null,
         tiktok: tiktokActive ? tiktok.options : null,
+        youtube: youtubeActive ? toYouTubePostOptions({ title: ytTitle, privacyStatus: ytPrivacy }) : null,
       };
       summary = when ? await schedulePost({ ...input, scheduledAt: when }) : await publishNow(input);
     } catch (e) {
@@ -905,7 +950,8 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   const isFormatReady = Boolean(selectedFormat);
   const isCaptionReady = caption.trim().length >= 10;
   const isNativeFilm = selectedFormat === 'short_video' && filmMethod === 'native';
-  const isPlatformsReady = selectedPlatforms.some((p) => isNativeFilm || isConnected(p)) && !(tiktokActive && tiktok.problem);
+  const isPlatformsReady =
+    selectedPlatforms.some((p) => isNativeFilm || isConnected(p)) && !(tiktokActive && tiktok.problem) && !youtubeProblem;
   const isCameraFilm = selectedFormat === 'short_video' && filmMethod === 'camera';
   const isMediaReady = mediaRequired === 'none' || selectedFormat === 'text' || hasMedia || isNativeFilm;
   const isScheduleReady =
@@ -992,7 +1038,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
 
   const openPlatformToFilm = async (p: HandoffPlatform) => {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const text = [caption.trim(), tags.join(' ')].filter(Boolean).join('\n\n');
+    const text = caption.trim();
     showToastNotice(`Caption copied. Paste it in ${HANDOFF_NAMES[p]}.`);
     setPendingHandoff(p);
     await handOffToPlatform(p, text);
@@ -1050,6 +1096,21 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   };
   const saveDraft = () => {
     void persistDraft();
+  };
+  // Copy the finished post (works with no account connected: paste it anywhere)
+  const copyCaption = async () => {
+    const text = caption.trim();
+    if (!text) {
+      showToastNotice('Write a caption first');
+      return;
+    }
+    try {
+      await Clipboard.setStringAsync(text);
+      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToastNotice('Caption copied');
+    } catch {
+      showToastNotice("Couldn't copy. Select the caption and copy it.");
+    }
   };
   const captionTones: ('Helpful' | 'Viral' | 'Story')[] = ['Helpful', 'Viral', 'Story'];
   const captionCtas: ('Ask Question' | 'Save Post' | 'Share Thoughts')[] = ['Ask Question', 'Save Post', 'Share Thoughts'];
@@ -1199,6 +1260,15 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           )}
 
           {tiktokActive && <TikTokSettingsCard settings={tiktok} />}
+          {youtubeActive && (
+            <YouTubeSettingsCard
+              title={ytTitle}
+              privacyStatus={ytPrivacy}
+              problem={youtubeProblem}
+              onTitle={setYtTitle}
+              onPrivacy={setYtPrivacy}
+            />
+          )}
 
           {/* 2. FORMAT */}
           <StepHeader
@@ -1259,7 +1329,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
               mode={isCameraFilm ? 'camera' : 'native'}
               overlayText={overlayText}
               onOverlayChange={setOverlayText}
-              recording={hasMedia && pickedMedia?.kind === 'video' ? { duration: pickedMedia.duration } : null}
+              recording={hasMedia && pickedMedia?.kind === 'video' ? { duration: pickedMedia.duration, uri: pickedMedia.uri } : null}
               onRecord={addFromCamera}
               onRemoveRecording={clearMedia}
             />
@@ -1276,6 +1346,8 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
             cameraLabel={wantsVideo ? 'Record with camera' : 'Take a photo'}
             onThumbnail={() => setHasThumbnail(!hasThumbnail)}
             onRemove={clearMedia}
+            preview={pickedMedia ? { uri: pickedMedia.uri, kind: pickedMedia.kind, duration: pickedMedia.duration } : null}
+            showThumbnail={!selectedPlatforms.includes('youtube')}
           />
           )}
 
@@ -1357,13 +1429,14 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           </Text>
 
           {/* 5. TAGS */}
-          <StepHeader n={5} title="Tags" done={tags.length > 0} />
+          <StepHeader n={5} title="Hashtags (optional)" done={/(^|\s)#\w/.test(caption)} />
           <GlassCard strong radius={22} padding={16}>
-            <View style={styles.tagsWrap}>
+            <Text style={styles.noTags}>Tap a hashtag to add it to your caption. Only what's in your caption is posted.</Text>
+            <View style={[styles.tagsWrap, { marginTop: 10 }]}>
               {tags.map((tag) => (
-                <TagChip key={tag} tag={tag} onRemove={() => removeTag(tag)} />
+                <SuggestedTagChip key={tag} tag={tag} added={captionHasTag(caption, tag)} onAdd={() => insertTag(tag)} />
               ))}
-              {tags.length === 0 && <Text style={styles.noTags}>No tags yet</Text>}
+              {tags.length === 0 && <Text style={styles.noTags}>No suggestions yet. Tap Suggest.</Text>}
             </View>
             {showAddTagInput && (
               <View style={styles.addTagRow}>
@@ -1384,7 +1457,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
             )}
             <View style={styles.tagActions}>
               <View style={styles.flex1}>
-                <AppButton title={showAddTagInput ? 'Cancel' : 'Add tag'} variant="outline" onPress={() => setShowAddTagInput(!showAddTagInput)} />
+                <AppButton title={showAddTagInput ? 'Cancel' : 'Type a hashtag'} variant="outline" onPress={() => setShowAddTagInput(!showAddTagInput)} />
               </View>
               <View style={styles.flex1}>
                 <AppButton title="Suggest" variant="quiet" onPress={handleGenerateTags} />
@@ -1501,6 +1574,12 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
               <View style={styles.secondaryAction}>
                 <AppButton title="Save as draft" variant="glass" onPress={saveDraft} />
               </View>
+            )}
+            <View style={styles.secondaryAction}>
+              <AppButton title="Copy caption" variant="glass" onPress={() => void copyCaption()} />
+            </View>
+            {noAccounts && !isNativeFilm && (
+              <Text style={styles.note}>No account connected yet. Connect one in Settings to post, or copy your caption and post it yourself.</Text>
             )}
           </View>
 

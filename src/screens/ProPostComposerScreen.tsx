@@ -225,7 +225,7 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
         lower.includes('started creating')
       ) {
         setCaptionText(
-          'When I first started creating content, I delayed posting for months waiting for everything to be perfect.\n\nWhen I finally hit record on my phone and shared one honest lesson, my 3rd video hit 50k views.\n\nKey lesson: Storytelling and consistency beat high production every time.\n\nWhat is one lesson you learned the hard way? Drop it below 👇\n\n#Storytelling #CreatorJourney #LessonsLearned #PostStreak'
+          'When I first started creating content, I delayed posting for months waiting for everything to be perfect.\n\nWhen I finally hit record on my phone and shared one honest lesson, my 3rd video hit 50k views.\n\nKey lesson: Storytelling and consistency beat high production every time.\n\nWhat is one lesson you learned the hard way? Drop it below 👇'
         );
         setSelectedCategoryChip('Personal Lesson');
       } else if (lower.includes('habits')) {
@@ -241,7 +241,7 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
     if (questDraft) {
       if (questDraft.title) setCurrentIdea(questDraft.title);
       setCaptionText(
-        `${questDraft.hook}\n\n${questDraft.story}\n\nKey lesson: ${questDraft.lesson}\n\n${questDraft.cta}\n\n#Storytelling #CreatorJourney #LessonsLearned #PostStreak`
+        `${questDraft.hook}\n\n${questDraft.story}\n\nKey lesson: ${questDraft.lesson}\n\n${questDraft.cta}`
       );
       setSelectedCategoryChip('Personal Lesson');
     }
