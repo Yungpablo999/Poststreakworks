@@ -12,6 +12,7 @@ import { checkInAndSync } from '../api/streak';
 import { saveDraft, type FeedIdea, type Persona } from '../data';
 import { AI_MESSAGES, askJarvis, describeAiError, isSignedOutError, type AgentTurn } from '../api/ai';
 import { express, react } from '../mascot/mascot';
+import { withAIConsent } from '../config/consent';
 import { isHiddenPlace } from '../navigation/appNav';
 
 // ─── Ghost's jobs ───────────────────────────────────────────────────────────
@@ -92,8 +93,11 @@ export function useJarvisChat() {
 }
 
 export function openJarvis(question?: string) {
-  set({ open: true });
-  if (question) ask(question);
+  // Jarvis is AI: ask for consent the first time (see config/consent)
+  withAIConsent(() => {
+    set({ open: true });
+    if (question) ask(question);
+  });
 }
 export function closeJarvis() {
   set({ open: false });

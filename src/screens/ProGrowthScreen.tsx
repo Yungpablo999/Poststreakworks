@@ -7,12 +7,12 @@ import {
   ScrollView,
   Platform,
   Image,
-  SafeAreaView,
   StatusBar,
   Animated,
   Modal,
   Dimensions,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { isStage1Platform, STAGE_2_ENABLED } from '../config/features';
 import { GrowthDayZeroPreview } from '../components/growth/GrowthDayZeroPreview';
@@ -243,12 +243,12 @@ export const TinyGoldCheck = ({ size = 13 }: { size?: number }) => (
       width: size,
       height: size,
       borderRadius: size / 2,
-      backgroundColor: '#F59E0B',
+      backgroundColor: '#F2C14E',
       borderWidth: 1.5,
       borderColor: '#FFFFFF',
       justifyContent: 'center',
       alignItems: 'center',
-      shadowColor: '#F59E0B',
+      shadowColor: '#F2C14E',
       shadowOffset: { width: 0, height: 1 },
       shadowOpacity: 0.12,
       shadowRadius: 2,
@@ -1093,7 +1093,7 @@ export const ProGrowthScreen: React.FC<ProGrowthScreenProps> = ({
                 <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
                   <Path
                     d="M20 21V19C20 17.9 19.5 16.9 18.7 16.2C17.9 15.5 16.9 15 15.8 15H8.2C7.1 15 6.1 15.5 5.3 16.2C4.5 16.9 4 17.9 4 19V21"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -1102,7 +1102,7 @@ export const ProGrowthScreen: React.FC<ProGrowthScreenProps> = ({
                     cx="12"
                     cy="7"
                     r="4"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                   />
                 </Svg>
@@ -3350,13 +3350,13 @@ const styles = StyleSheet.create({
     paddingVertical: 2.5,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FEF3C7',
-    backgroundColor: '#FFFBEB',
+    borderColor: '#FEF6E0',
+    backgroundColor: '#FFFBEF',
   },
   proHeaderBadgeText: {
     fontSize: 9.5,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
     letterSpacing: 0.3,
   },
   headerRightGroup: {
@@ -3406,7 +3406,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   profilePhotoBtnPro: {
-    borderColor: '#D97706',
+    borderColor: '#D9A532',
     borderWidth: 1.5,
   },
   headerCustomAvatarImage: {
@@ -3467,18 +3467,18 @@ const styles = StyleSheet.create({
   },
   proAnalyticsActivePill: {
     alignSelf: 'flex-start',
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     paddingHorizontal: 7.5,
     paddingVertical: 2.5,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FEF3C7',
+    borderColor: '#FEF6E0',
     marginBottom: 7,
   },
   proAnalyticsActiveText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
   },
   mainSubtitleText: {
     fontSize: 13,
@@ -3719,7 +3719,7 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     borderWidth: 1.5,
-    borderColor: 'rgba(245, 158, 11, 0.4)',
+    borderColor: 'rgba(242, 193, 78, 0.4)',
   },
   xAxisLabelsRow: {
     position: 'absolute',

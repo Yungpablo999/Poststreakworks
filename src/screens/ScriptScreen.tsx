@@ -4,10 +4,10 @@ import {
   View,
   ScrollView,
   Platform,
-  SafeAreaView,
   StatusBar,
   KeyboardAvoidingView,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text } from '../components/ui/AppText';
 import * as Haptics from 'expo-haptics';
 import Svg, { Path, Rect } from 'react-native-svg';

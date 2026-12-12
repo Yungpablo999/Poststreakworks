@@ -1,4 +1,5 @@
-import { ApiError, authFetch as realAuthFetch } from './authFetch';
+import { ApiError } from './authFetch';
+import { AiConsentDeclinedError, aiAuthFetch as realAuthFetch } from './aiFetch';
 import type { AuthFetch } from './createAuthFetch';
 
 // Jarvis on the real backend (no UI in here). Same Bearer auth as everything else (src/api/authFetch.ts).
@@ -28,6 +29,7 @@ const defaults = (): AiDeps => ({ authFetch: realAuthFetch });
 /** Turns anything thrown by these calls into one short sentence for a toast */
 export function describeAiError(e: unknown): string {
   if (e instanceof AiInputError) return e.message;
+  if (e instanceof AiConsentDeclinedError) return e.message;
   if (e instanceof ApiError) {
     if (e.status === 401) return AI_MESSAGES.signedOut;
     if (e.status === 429) return AI_MESSAGES.tooMany;

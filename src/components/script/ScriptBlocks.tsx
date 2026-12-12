@@ -7,6 +7,7 @@ import { Text, TextInput } from '../ui/AppText';
 import { GlassCard } from '../glass/GlassCard';
 import { JarvisOrb } from '../JarvisOrb';
 import { ds } from '../../theme/colors';
+import { ReportAIButton } from '../ai/ReportAIButton';
 
 // Building blocks for the Script page: a timeline of how long each part takes
 // to say, one card per part (edit, Jarvis rewrite) and a read-through. Calm, eased motion; no emoji.
@@ -224,6 +225,7 @@ export function ReadThrough({
             </Text>
           ))}
       </View>
+      <ReportAIButton surface="script" content={parts.map((p) => `${p.label}: ${p.text.trim()}`).join('\n')} />
     </GlassCard>
   );
 }

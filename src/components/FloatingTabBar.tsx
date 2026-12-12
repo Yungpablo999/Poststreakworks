@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { TabRailHostContext, UnderlayContext } from './TabRailHost';
+import { BleedContext } from './glass/GlassBackdrop';
 import { TourTarget } from './tour/GhostTour';
 import { StyleSheet, View, Pressable, Platform, ViewStyle, LayoutChangeEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -154,8 +157,63 @@ function TabSlot({
 export const FloatingTabBar: React.FC<FloatingTabBarProps> = (props) => {
   const bp = useBreakpoint();
   // In a browser the web header and menu replace the app's tab bar
-  if (bp === 'desktop' || IS_WEB_APP) return null;
+  const bleed = useContext(BleedContext);
+  const host = useContext(TabRailHostContext);
+  const underlay = useContext(UnderlayContext);
+  const owner = useRef({}).current;
+  // Big screens with room beside the page (the open iPhone Duo, tablets):
+  // a slim bar in the left margin, so it never sits across the fold. The app
+  // draws it at screen level so it can be tapped.
+  const rail = !IS_WEB_APP && bp !== 'desktop' && bleed.gap >= RAIL_WIDTH + 24 && Boolean(host);
+  useEffect(() => {
+    if (!rail || underlay || !host) return;
+    host.show(owner, { activeTab: props.activeTab, onTabPress: props.onTabPress });
+  });
+  useEffect(() => () => host?.show(owner, null), [host, owner]);
+  if (bp === 'desktop' || IS_WEB_APP || rail) return null;
   return <FloatingTabBarInner {...props} />;
+};
+
+export const RAIL_WIDTH = 72;
+const RAIL_SLOT = 62;
+
+/** The side tab bar, drawn by the app at screen level; `left` is from the screen edge */
+export const FloatingTabRail: React.FC<FloatingTabBarProps & { left: number }> = ({ activeTab, onTabPress, left }) => {
+  const activeIndex = TAB_INDICES[activeTab] ?? 0;
+  const pillY = useSharedValue(lastIndex * RAIL_SLOT);
+
+  useEffect(() => {
+    const moved = lastIndex !== activeIndex;
+    lastIndex = activeIndex;
+    pillY.value = moved ? withSpring(activeIndex * RAIL_SLOT, PILL_SPRING) : activeIndex * RAIL_SLOT;
+  }, [activeIndex, pillY]);
+
+  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateY: pillY.value }] }));
+
+  const handlePress = (tab: TabType) => {
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    onTabPress(tab);
+  };
+
+  return (
+    <View style={[styles.railWrapper, { left }]} pointerEvents="box-none">
+      <TourTarget id="tab-bar" style={styles.railBar}>
+        {Platform.OS !== 'web' && (
+          <BlurView intensity={40} tint="light" style={[StyleSheet.absoluteFill, { borderRadius: 28, overflow: 'hidden' }]} />
+        )}
+        <View style={styles.railCol}>
+          <Animated.View style={[styles.railPill, pillStyle]} pointerEvents="none">
+            <LinearGradient colors={['#6A4BF0', '#5B3EE8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.activeCapsule} />
+          </Animated.View>
+          {TABS.map((tab) => (
+            <View key={tab.id} style={styles.railSlot}>
+              <TabSlot tab={tab} active={activeTab === tab.id} onPress={() => handlePress(tab.id)} />
+            </View>
+          ))}
+        </View>
+      </TourTarget>
+    </View>
+  );
 };
 
 const FloatingTabBarInner: React.FC<FloatingTabBarProps> = ({ activeTab, onTabPress, style }) => {
@@ -164,6 +222,11 @@ const FloatingTabBarInner: React.FC<FloatingTabBarProps> = ({ activeTab, onTabPr
   const tabWidth = rowWidth > 0 ? (rowWidth - PAD_X * 2) / TABS.length : 0;
   const pillX = useSharedValue(0);
   const stretch = useSharedValue(1);
+  // Pages scroll under the home bar now, so the bar adds the home-bar space
+  // itself (whatever the page around it hasn't already added)
+  const insets = useSafeAreaInsets();
+  const bleed = useContext(BleedContext);
+  const lift = Platform.OS === 'web' ? 0 : Math.max(0, insets.bottom - bleed.bottom);
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const width = e.nativeEvent.layout.width;
@@ -196,7 +259,7 @@ const FloatingTabBarInner: React.FC<FloatingTabBarProps> = ({ activeTab, onTabPr
   };
 
   return (
-    <View style={[styles.floatingWrapper, style]} pointerEvents="box-none">
+    <View style={[styles.floatingWrapper, lift > 0 && { bottom: (Platform.OS === 'ios' ? 24 : 16) + lift }, style]} pointerEvents="box-none">
       <TourTarget id="tab-bar" style={styles.glassBarContainer}>
         {Platform.OS !== 'web' && (
           <BlurView intensity={40} tint="light" style={[StyleSheet.absoluteFill, { borderRadius: 30, overflow: 'hidden' }]} />
@@ -217,6 +280,29 @@ const FloatingTabBarInner: React.FC<FloatingTabBarProps> = ({ activeTab, onTabPr
 };
 
 const styles = StyleSheet.create({
+  railWrapper: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: RAIL_WIDTH,
+    zIndex: 999,
+    justifyContent: 'center',
+  },
+  railBar: {
+    width: RAIL_WIDTH,
+    backgroundColor: 'rgba(255, 255, 255, 0.6)',
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    shadowColor: '#171420',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 24,
+    elevation: 8,
+  },
+  railCol: { paddingVertical: 6, paddingHorizontal: 6 },
+  railSlot: { height: RAIL_SLOT, flexDirection: 'row' },
+  railPill: { position: 'absolute', top: 6, left: 6, right: 6, height: RAIL_SLOT, zIndex: 1 },
   floatingWrapper: {
     position: 'absolute',
     bottom: Platform.OS === 'ios' ? 24 : 16,

@@ -9,10 +9,10 @@ import {
   Modal,
   Image,
   Dimensions,
-  SafeAreaView,
   StatusBar,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -45,6 +45,10 @@ import { GlassCard } from '../components/glass/GlassCard';
 import { FitLines } from '../components/ui/FitLines';
 import { AppButton } from '../components/ui/AppButton';
 import { JarvisOrb } from '../components/JarvisOrb';
+import { STAGE_1_PLATFORMS } from '../config/features';
+import { TikTokPrivateNote } from '../components/composer/TikTokPrivateNote';
+import { track } from '../config/analytics';
+import { NO_DISCLOSURE, PaidPartnershipCard, disclosureIncomplete, type Disclosure } from '../components/composer/PaidPartnershipCard';
 import { isProTier, showAutoPostUpsell } from '../config/features';
 import {
   POST_PLATFORMS,
@@ -76,6 +80,7 @@ import {
   ComposerToast,
 } from '../components/composer/ComposerBlocks';
 import { ds } from '../theme/colors';
+import { useStripPad } from '../components/glass/dialog';
 
 interface PostComposerScreenProps {
   ideaTitle?: string;
@@ -105,6 +110,8 @@ interface PostComposerScreenProps {
   onBack: () => void;
   onLogout?: () => void;
   onOpenSchedule?: () => void;
+  /** Viral Coach: check the video before posting */
+  onOpenViralCoach?: () => void;
   onOpenJarvisPro?: () => void;
   onNavigateTab?: (tab: TabType) => void;
   userProfile?: UserProfileData;
@@ -306,11 +313,14 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   onBack,
   onLogout,
   onOpenSchedule,
+  onOpenViralCoach,
   onOpenJarvisPro,
   onNavigateTab,
   userProfile,
   onSaveProfile,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   const isDark = false;
   const [activeTab, setActiveTab] = useState<TabType>('create');
   const [currentIdea, setCurrentIdea] = useState(ideaTitle);
@@ -350,6 +360,8 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
 
   // Scheduling & Publishing State
   const [publishMode, setPublishMode] = useState<'now' | 'schedule' | 'draft'>('schedule');
+  // Paid partnership label, sent with the post
+  const [disclosure, setDisclosure] = useState<Disclosure>(NO_DISCLOSURE);
   const [scheduledTime, setScheduledTime] = useState('Today, 7:30 PM');
   // The moment picked in ScheduleSheet; null until the creator confirms one
   const [scheduledAt, setScheduledAt] = useState<Date | null>(null);
@@ -713,6 +725,12 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   }, [connect.message]);
 
   const handlePublishOrSchedule = async () => {
+    // A brand post needs its label picked before it can go out
+    if (publishMode !== 'draft' && disclosureIncomplete(disclosure)) {
+      showToastNotice('Pick who this post promotes, or turn off “Promoting a brand?”');
+      return;
+    }
+    track('post_created', { mode: publishMode, platforms: selectedPlatforms.length, pro: false });
     // 1. Allow saving draft anytime without restriction
     if (publishMode === 'draft') {
       await persistDraft();
@@ -1050,7 +1068,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
       : ALL_AVAILABLE_PLATFORMS.filter((p) => ['tiktok', 'instagram'].includes(p.id));
 
   return (
-    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <View style={[styles.container, isDark && { backgroundColor: '#0C0A12' }]}>
         <GlassBackdrop />
@@ -1216,6 +1234,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
             ))}
           </View>
           {selectedFormat === 'short_video' && <FilmMethodPicker method={filmMethod} onChange={setFilmMethod} />}
+          <TikTokPrivateNote platforms={selectedPlatforms} postsForYou={!isNativeFilm} />
           {incompatiblePlatforms.length > 0 && (
             <Text style={styles.note}>
               {incompatiblePlatforms.map((p) => ALL_AVAILABLE_PLATFORMS.find((x) => x.id === p)?.name).join(' & ')} will adapt your{' '}
@@ -1373,6 +1392,11 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
             </View>
           </GlassCard>
 
+          {/* Paid partnership label (the law and each platform ask for it) */}
+          <View style={styles.disclosure}>
+            <PaidPartnershipCard value={disclosure} onChange={setDisclosure} platforms={selectedPlatforms} />
+          </View>
+
           {/* 6. WHEN */}
           <StepHeader
             n={6}
@@ -1506,7 +1530,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowPlatformsModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={styles.modalTitleContainer}>
@@ -1679,6 +1703,7 @@ const styles = StyleSheet.create({
   questReqText: { flex: 1, fontSize: 13.5, lineHeight: 19, color: ds.text2 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 },
   note: { fontSize: 12.5, lineHeight: 18, color: ds.text3, marginTop: 10 },
+  disclosure: { marginTop: 18 },
   tilesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
   captionCard: {
     borderRadius: 22,
@@ -1852,7 +1877,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4.5,
     paddingHorizontal: 12,
     borderRadius: 100,
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 6,
@@ -2220,17 +2245,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAF8FE',
   },
   formatBestFitPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 2,
     paddingHorizontal: 6,
     borderRadius: 6,
     borderWidth: 0.5,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   formatBestFitPillText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   formatsGrid: {
     flexDirection: 'row',
@@ -2310,16 +2335,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     padding: 10,
     marginBottom: 16,
   },
   formatIncompatibleText: {
     fontSize: 11,
-    color: '#92400E',
+    color: '#7A570C',
     lineHeight: 15,
     flex: 1,
   },
@@ -3004,10 +3029,10 @@ const styles = StyleSheet.create({
   streakBannerCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     padding: 14,
     gap: 10,
     marginBottom: 18,
@@ -3016,13 +3041,13 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     justifyContent: 'center',
     alignItems: 'center',
   },
   streakBannerTitle: {
     fontSize: 12.5,
-    color: '#B45309',
+    color: '#946B0F',
     lineHeight: 17,
     marginBottom: 6,
   },
@@ -3032,7 +3057,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   streakXpPill: {
-    backgroundColor: '#FDE68A',
+    backgroundColor: '#F6DC94',
     paddingVertical: 2.5,
     paddingHorizontal: 8,
     borderRadius: 6,
@@ -3040,13 +3065,13 @@ const styles = StyleSheet.create({
   streakXpText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.4,
   },
   streakMissionFraction: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.4,
   },
 
@@ -3111,18 +3136,18 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   jarvisScorePill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 3,
     paddingHorizontal: 8,
     borderRadius: 100,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     flexShrink: 0,
   },
   jarvisScoreText: {
     fontSize: sFont(10),
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.3,
   },
   jarvisWritingTitle: {
@@ -3185,14 +3210,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1.2,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     borderRadius: 14,
     paddingVertical: 10,
     paddingHorizontal: 14,
     marginBottom: 12,
-    shadowColor: '#B45309',
+    shadowColor: '#946B0F',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.08,
     shadowRadius: 6,
@@ -3204,7 +3229,7 @@ const styles = StyleSheet.create({
   composerToastText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#92400E',
+    color: '#7A570C',
     flex: 1,
   },
 
@@ -3461,17 +3486,17 @@ const styles = StyleSheet.create({
     color: '#582CDB',
   },
   smartSlotRecBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 2,
     paddingHorizontal: 7,
     borderRadius: 6,
     borderWidth: 0.5,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   smartSlotRecBadgeText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   smartSlotRadioCircle: {
     width: 18,
@@ -3621,7 +3646,7 @@ const styles = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
   },
   calSectionHeader: {
     fontSize: 11,
@@ -3726,17 +3751,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   profileModalLevelPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 100,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   profileModalLevelText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   chatCard: {
     backgroundColor: '#FAF8F5',

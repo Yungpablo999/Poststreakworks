@@ -65,7 +65,7 @@ describe('celebrations', () => {
 
 describe('App.tsx', () => {
   it('starts a creator from the empty new-creator profile', () => {
-    expect(readFileSync(join(ROOT, 'App.tsx'), 'utf8')).toMatch(/useState<UserProfileData>\(NEW_CREATOR_PROFILE\)/);
+    expect(readFileSync(join(ROOT, 'App.tsx'), 'utf8')).toMatch(/useState<UserProfileData>\((kept\.userProfile \?\? )?NEW_CREATOR_PROFILE\)/); // kept: the same profile carried across a light/dark redraw
   });
 
   const app = readFileSync(join(ROOT, 'App.tsx'), 'utf8');

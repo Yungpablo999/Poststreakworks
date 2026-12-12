@@ -83,7 +83,7 @@ function useIsSpeaker(wants: boolean) {
 
 const ease = Easing.out(Easing.cubic);
 const glide = Easing.inOut(Easing.sin);
-const CONFETTI = ['#5B3EE8', '#A99BFF', '#F472B6', '#38BDF8', '#34D399', '#FBBF24'];
+const CONFETTI = ['#5B3EE8', '#A99BFF', '#F472B6', '#38BDF8', '#34D399', '#F6D27A'];
 
 function Piece({ i, go, size }: { i: number; go: number; size: number }) {
   const t = useSharedValue(0);

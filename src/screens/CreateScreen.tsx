@@ -8,11 +8,11 @@ import {
   ScrollView,
   Platform,
   Image,
-  SafeAreaView,
   StatusBar,
   Animated,
   Modal,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { useQueue } from '../hooks/useQueue';
 import { useDrafts } from '../hooks/useDrafts';
@@ -34,6 +34,7 @@ import { IdeaHeroCard } from '../components/create/IdeaHeroCard';
 import { usePlatforms } from '../hooks/usePlatforms';
 import { ToolTile, GlassRow, AllowanceMeter, DraftRow, DraftsEmpty, VoiceStudioProCard, VoiceStudioCard, UnlimitedChip, ProTag } from '../components/create/CreateBlocks';
 import { ds } from '../theme/colors';
+import { useStripPad } from '../components/glass/dialog';
 import { isHiddenScreen, PAYMENTS_ENABLED } from '../config/features';
 
 const SCHEDULE_DATE_OPTIONS = (() => {
@@ -131,6 +132,9 @@ interface CreateScreenProps {
   tier?: 'free' | 'pro';
   onOpenVoiceStudio?: () => void;
   onOpenHookStudio?: () => void;
+  /** Video Lab (clips, editing, sound, dubbing) and Viral Coach */
+  onOpenVideoLab?: () => void;
+  onOpenViralCoach?: () => void;
   onOpenAutopilot?: () => void;
   userProfile?: UserProfileData;
   onSaveProfile?: (updated: UserProfileData) => void;
@@ -192,7 +196,7 @@ const NOTIFICATIONS: NotificationItem[] = [
     unread: true,
     iconEmoji: '🔥',
     badgeBg: 'rgba(254, 243, 199, 0.9)',
-    badgeBorder: '#FDE68A',
+    badgeBorder: '#F6DC94',
   },
   {
     id: 'notif_2',
@@ -235,10 +239,14 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
   tier = 'free',
   onOpenVoiceStudio,
   onOpenHookStudio,
+  onOpenVideoLab,
+  onOpenViralCoach,
   onOpenAutopilot,
   userProfile,
   onSaveProfile,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   const { platforms: connectedPlatforms } = usePlatforms();
   const connectedIds = React.useMemo(() => connectedPlatforms.map((p) => p.platform), [connectedPlatforms]);
   // Lets Ghost's tour scroll this page
@@ -483,7 +491,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
   const unreadNotifCount = notificationsList.filter((n) => n.unread).length;
 
   return (
-    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <View style={[styles.container, isDark && { backgroundColor: '#0C0A12' }]}>
         <GlassBackdrop />
@@ -604,6 +612,28 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
                 </Svg>
               }
             />
+            <GlassRow
+              title="Video Lab"
+              subtitle="Clips from long videos, auto-editing, captions, studio sound"
+              onPress={() => onOpenVideoLab?.()}
+              extra={isPro ? <View style={{ marginTop: 8 }}><ProTag /></View> : undefined}
+              icon={
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                  <Rect x="3" y="5" width="13" height="14" rx="3" stroke={ds.purple} strokeWidth={2.1} />
+                  <Path d="M16 10l5-3v10l-5-3" stroke={ds.purple} strokeWidth={2.1} strokeLinejoin="round" />
+                </Svg>
+              }
+            />
+            <GlassRow
+              title="Viral Coach"
+              subtitle="Score your video before you post"
+              onPress={() => onOpenViralCoach?.()}
+              icon={
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                  <Path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 01-10 0c0-2.2 1.2-3.6 2.4-4.6.3 1.6 1 2.6 2 3 0-3.2.2-5.8.6-8.4z" stroke={ds.purple} strokeWidth={2.1} strokeLinejoin="round" />
+                </Svg>
+              }
+            />
             {isPro && (
               <GlassRow
                 title="Hook Studio"
@@ -711,7 +741,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowNewPostModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
@@ -949,7 +979,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowIdeasModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
@@ -998,7 +1028,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowScriptModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
@@ -1068,7 +1098,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowCaptionModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
@@ -1138,7 +1168,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowDraftModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
@@ -1189,7 +1219,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowAllDraftsModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
@@ -1248,7 +1278,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowNotificationModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
@@ -1308,7 +1338,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowChatModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
@@ -1969,21 +1999,21 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     borderWidth: 1.5,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     borderStyle: 'dashed',
     paddingVertical: 14,
     paddingHorizontal: 16,
     alignItems: 'center',
     marginBottom: 8,
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.05,
     shadowRadius: 10,
   },
   voiceStudioProPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     paddingVertical: 2.5,
     paddingHorizontal: 9,
     borderRadius: 100,
@@ -1992,7 +2022,7 @@ const styles = StyleSheet.create({
   voiceStudioProPillText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.5,
   },
   voiceStudioTitle: {
@@ -2022,7 +2052,7 @@ const styles = StyleSheet.create({
     height: 30,
     borderRadius: 15,
     backgroundColor: 'rgba(234, 179, 8, 0.16)',
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.1,
     shadowRadius: 16,
@@ -2044,7 +2074,7 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 100,
     overflow: 'hidden',
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.12,
     shadowRadius: 6,

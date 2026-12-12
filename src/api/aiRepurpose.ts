@@ -1,4 +1,5 @@
-import { ApiError, authFetch as realAuthFetch } from './authFetch';
+import { ApiError } from './authFetch';
+import { aiAuthFetch as realAuthFetch } from './aiFetch';
 import { AI_MESSAGES, AiEmptyError, AiInputError, describeAiError, type AiDeps } from './ai';
 
 // Repurpose on the real backend (no UI in here). Same Bearer auth as every other AI call.

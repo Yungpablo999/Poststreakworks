@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { MascotSays } from '../components/mascot/MascotSays';
 import { useWebFrame, useWideFrame } from '../components/web/WebAuthHeader';
-import { StyleSheet, View, ScrollView, Pressable, Platform, KeyboardAvoidingView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, View, ScrollView, Pressable, Platform, KeyboardAvoidingView, Alert } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { BlurView } from 'expo-blur';
@@ -107,7 +107,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
 
           <ScrollView contentContainerStyle={[styles.scroll, wideFrame && webStyles.scroll]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {/* The mascot guides each step and reacts to your choices */}
-            <MascotSays text={'Almost there! Let’s make your account.'} />
+            <MascotSays text="Almost there! Let’s make your account." />
             <Animated.View entering={FadeInUp.delay(120).duration(550)}>
               <FitLines
                 lines={['Save your', <Text key="p" style={styles.titleAccent}>starter plan</Text>]}
@@ -256,6 +256,7 @@ const styles = StyleSheet.create({
   },
   savedChipText: { flexShrink: 1, fontSize: 13, fontWeight: '700', color: ds.purple },
   socialStack: { gap: 12, marginTop: 20 },
+  ageStep: { marginTop: 20 },
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 18 },
   dividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(23, 20, 32, 0.15)' },
   dividerText: { fontSize: 12.5, fontWeight: '700', color: ds.text3 },

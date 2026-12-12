@@ -1,4 +1,5 @@
-import { ApiError, authFetch as realAuthFetch } from './authFetch';
+import { ApiError } from './authFetch';
+import { aiAuthFetch as realAuthFetch } from './aiFetch';
 import { AI_MESSAGES, AiEmptyError, AiInputError, describeAiError, type AiDeps } from './ai';
 
 // Post ideas from Jarvis on the real backend (no UI in here). Same Bearer auth as the other AI calls.

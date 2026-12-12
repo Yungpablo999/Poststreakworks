@@ -22,12 +22,12 @@ export const TinyGoldCheck = ({ size = 13 }: { size?: number }) => (
       width: size,
       height: size,
       borderRadius: size / 2,
-      backgroundColor: '#F59E0B',
+      backgroundColor: '#F2C14E',
       borderWidth: 1.5,
       borderColor: '#FFFFFF',
       justifyContent: 'center',
       alignItems: 'center',
-      shadowColor: '#F59E0B',
+      shadowColor: '#F2C14E',
       shadowOffset: { width: 0, height: 1 },
       shadowOpacity: 0.12,
       shadowRadius: 2,
@@ -571,7 +571,7 @@ const styles = StyleSheet.create({
   },
   milestoneBadgePill: {
     alignSelf: 'center',
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
@@ -580,7 +580,7 @@ const styles = StyleSheet.create({
   milestoneBadgePillText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
   },
 
   // BOTTOM BAR

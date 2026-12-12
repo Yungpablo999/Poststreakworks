@@ -10,10 +10,10 @@ import {
   Animated,
   Modal,
   Image,
-  SafeAreaView,
   StatusBar,
   KeyboardAvoidingView,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -36,6 +36,8 @@ import { CaptionOptionCard } from '../components/caption/CaptionBlocks';
 import { ComposerToast } from '../components/composer/ComposerBlocks';
 import { describeCaptionShape, saveDraft, removeDraft, IDEA_GOALS, CAPTION_TONES, type IdeaGoal } from '../data';
 import { ds } from '../theme/colors';
+import { withAIConsent } from '../config/consent';
+import { useStripPad } from '../components/glass/dialog';
 import { captionBrief, composeCaptionOptions, composePost, describeAiError, splitCaption, type WrittenOption } from '../api/ai';
 
 interface CaptionScreenProps {
@@ -82,8 +84,8 @@ const NOTIFICATIONS: NotificationItem[] = [
     time: '2h ago',
     unread: true,
     iconEmoji: '🔥',
-    badgeBg: '#FEF3C7',
-    badgeBorder: '#FDE68A',
+    badgeBg: '#FEF6E0',
+    badgeBorder: '#F6DC94',
   },
 ];
 
@@ -165,6 +167,8 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
   tier = 'free',
   onSwitchToFree,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   const onDesktop = useBreakpoint() === 'desktop';
   const isDark = false;
   const [activeTab, setActiveTab] = useState<TabType>('create');
@@ -403,12 +407,12 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goal, tones.join('|'), round]);
 
-  const newOptions = () => {
+  const newOptions = () => withAIConsent(() => {
     if (thinking) return;
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     spin.value = withTiming(spin.value + 1, { duration: 500, easing: Easing.out(Easing.cubic) });
     setRound((r) => r + 1);
-  };
+  });
 
   // Quick Jarvis touches on the caption, with a short thinking beat
   const TOUCH_ASK: Record<'short' | 'personal' | 'opening', string> = {
@@ -449,7 +453,7 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -666,7 +670,7 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
             animationType="fade"
             onRequestClose={() => setShowGoalModal(false)}
           >
-            <View style={styles.modalOverlay}>
+            <View style={[styles.modalOverlay, stripPad]}>
               <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
                 <View style={styles.modalHeaderRow}>
                   <View style={styles.modalTitleCol}>
@@ -728,7 +732,7 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
             animationType="fade"
             onRequestClose={() => setShowNotificationModal(false)}
           >
-            <View style={styles.modalOverlay}>
+            <View style={[styles.modalOverlay, stripPad]}>
               <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
                 <View style={styles.modalHeaderRow}>
                   <View style={styles.modalTitleCol}>
@@ -1156,10 +1160,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFDF9',
     borderRadius: 20,
     borderWidth: 1.5,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     padding: 16,
     marginBottom: 12,
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 10,
@@ -1171,7 +1175,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   recommendedBadge: {
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     paddingVertical: 3.5,
     paddingHorizontal: 9,
     borderRadius: 6,
@@ -1221,8 +1225,8 @@ const styles = StyleSheet.create({
     color: '#6D28D9',
   },
   strongCtaTagPill: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
+    backgroundColor: '#FEF6E0',
+    borderColor: '#F6DC94',
     paddingVertical: 4,
     paddingHorizontal: 9,
     borderRadius: 8,
@@ -1230,7 +1234,7 @@ const styles = StyleSheet.create({
   },
   strongCtaTagText: {
     fontSize: sFont(11),
-    color: '#B45309',
+    color: '#946B0F',
     fontWeight: '800',
   },
 
@@ -1766,17 +1770,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   profileModalLevelPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 100,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   profileModalLevelText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   chatCard: {
     backgroundColor: '#FAF8F5',

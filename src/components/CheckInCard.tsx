@@ -1,3 +1,4 @@
+import { ReminderOffer } from './ReminderOffer';
 import React, { useEffect } from 'react';
 import { TourTarget } from './tour/GhostTour';
 import { View, StyleSheet, Platform, Pressable } from 'react-native';
@@ -199,7 +200,10 @@ export function CheckInCard({ persona, title = 'Daily check-in', onOpenCalendar 
           </Svg>
           <Text style={styles.donePillText}>Checked in today</Text>
         </Animated.View>
-      ) : (
+      ) : null}
+      {/* Right after checking in: offer a daily nudge (asked once) */}
+      {checkedIn && fire > 0 ? <ReminderOffer /> : null}
+      {checkedIn ? null : (
         <TourTarget id="check-in" style={styles.button}>
           <AppButton title="Check in for today" variant="outline" onPress={handleCheckIn} />
         </TourTarget>

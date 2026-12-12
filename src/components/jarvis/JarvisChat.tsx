@@ -22,6 +22,7 @@ import { Text, TextInput } from '../ui/AppText';
 import { JarvisOrb } from '../JarvisOrb';
 import { MASCOT_IMAGES } from '../mascot/LiveMascot';
 import { ds } from '../../theme/colors';
+import { ReportAIButton } from '../ai/ReportAIButton';
 import { ask, closeJarvis, ideaTasks, openJarvis, resetJarvis, runTask, useJarvisChat, type ChatMessage, type GhostTask, type TaskStatus } from '../../jarvis/chat';
 
 // Chat with Jarvis from anywhere. Jarvis answers; when there's something to
@@ -66,6 +67,18 @@ export function JarvisChatPanel() {
   const { open } = useJarvisChat();
   const { width, height } = useWindowDimensions();
   const docked = width >= 768;
+  // Phones with a side camera strip (iPhone Duo outer screen): the sheet
+  // stops beside it, rounded all the way down on that side
+  const sideInsets = useSafeAreaInsets();
+  const sides =
+    sideInsets.left + sideInsets.right === 0
+      ? null
+      : {
+          left: sideInsets.left,
+          right: sideInsets.right,
+          ...(sideInsets.right > 0 ? { borderBottomRightRadius: 28 } : {}),
+          ...(sideInsets.left > 0 ? { borderBottomLeftRadius: 28 } : {}),
+        };
   const [mounted, setMounted] = useState(open);
   const p = useSharedValue(0);
 
@@ -95,7 +108,7 @@ export function JarvisChatPanel() {
           <Pressable style={StyleSheet.absoluteFill} onPress={closeJarvis} accessibilityLabel="Close chat" />
         </Animated.View>
       )}
-      <Animated.View style={[docked ? [styles.docked, { width: panelW }] : [styles.sheet, { height: height * 0.9 }], panel]} accessibilityViewIsModal={!docked}>
+      <Animated.View style={[docked ? [styles.docked, { width: panelW, top: 12 + sideInsets.top, right: 12 + sideInsets.right, bottom: 12 + sideInsets.bottom }] : [styles.sheet, { height: height * 0.9 }, sides], panel]} accessibilityViewIsModal={!docked}>
         <Chat docked={docked} />
       </Animated.View>
     </View>
@@ -211,6 +224,7 @@ function Message({ m, last, onAsk, closeAfter }: { m: ChatMessage; last: boolean
             </View>
           )}
         </View>
+        <ReportAIButton surface="jarvis" align="left" content={[m.text, ...(m.list ?? []), m.caption ?? ''].filter(Boolean).join('\n')} />
 
         {m.ideas?.map((idea, i) => (
           <Animated.View key={idea.id} entering={FadeInDown.delay(80 + i * 70).duration(260).easing(ease)} style={styles.ideaCard}>

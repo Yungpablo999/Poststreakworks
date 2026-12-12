@@ -1,14 +1,14 @@
 // Gold is reserved for Pro: Pro badges and Pro-only features. Never use it as
 // general decoration, warnings or streak styling.
 export const goldTokens = {
-  primary: '#F59E0B',       // Radiant Metallic Amber Gold
-  light: '#FEF3C7',         // Soft Cream Gold Surface
-  border: '#FDE68A',        // Crisp Gold Border
-  dark: '#B45309',          // Deep High-Contrast Bronze Gold Text
-  gradient: ['#FBBF24', '#F59E0B', '#D97706'] as [string, string, string],
-  lightGradient: ['#FFFBEB', '#FEF3C7'] as [string, string],
-  darkSurface: 'rgba(245, 158, 11, 0.15)',
-  darkBorder: 'rgba(245, 158, 11, 0.30)',
+  primary: '#F2C14E',       // Bright luxe gold (Pro accent)
+  light: '#FEF6E0',         // Soft gold surface
+  border: '#F6DC94',        // Gold border
+  dark: '#946B0F',          // Deep gold text
+  gradient: ['#F6D27A', '#F2C14E', '#D9A532'] as [string, string, string],
+  lightGradient: ['#FFFBEF', '#FEF6E0'] as [string, string],
+  darkSurface: 'rgba(242, 193, 78, 0.15)',
+  darkBorder: 'rgba(242, 193, 78, 0.30)',
 };
 
 export interface ThemeColors {
@@ -48,8 +48,8 @@ export const lightTheme: ThemeColors = {
   textMuted: '#8E869E',
   primary: '#5B3EE8',
   primaryLight: '#EDE9FE',
-  gold: '#F59E0B',
-  goldLight: '#FEF3C7',
+  gold: '#F2C14E',
+  goldLight: '#FEF6E0',
   surfacePill: '#EDE9FE',
   headerBg: '#F7F5F0',
   inputBg: '#FFFFFF',
@@ -71,7 +71,7 @@ export const darkTheme: ThemeColors = {
   textMuted: '#94A3B8', // Refined Muted Slate
   primary: '#5B3EE8', // Single-accent Purple
   primaryLight: '#2A1D4E',
-  gold: '#F59E0B', // Glowing Amber Gold
+  gold: '#F2C14E', // Bright luxe gold
   goldLight: '#382606',
   surfacePill: '#201A2F',
   headerBg: '#0C0A12',
@@ -90,10 +90,10 @@ export const colors = {
   purpleGlow: '#5B3EE8',
   
   // Pro Gold — Pro badges and Pro-only features only
-  gold: '#F59E0B',
-  goldLight: '#FEF3C7',
-  amberDark: '#B45309',
-  proGoldGradient: ['#FBBF24', '#F59E0B', '#D97706'] as [string, string, string],
+  gold: '#F2C14E',
+  goldLight: '#FEF6E0',
+  amberDark: '#946B0F',
+  proGoldGradient: ['#F6D27A', '#F2C14E', '#D9A532'] as [string, string, string],
   
   // Layout & Surfaces
   background: '#F7F5F0',
@@ -127,8 +127,8 @@ export const colors = {
   // Pill backgrounds
   purplePillBg: '#EDE9FE',
   purplePillText: '#5B3EE8',
-  goldPillBg: '#FEF3C7',
-  goldPillText: '#D97706',
+  goldPillBg: '#FEF6E0',
+  goldPillText: '#D9A532',
   successPillBg: '#DCFCE7',
   successPillText: '#15803D',
   grayPillBg: '#F1F5F9',
@@ -167,9 +167,9 @@ export const ds = {
   lavenderSoft: '#F5F3FF',
 
   // Pro gold (app gold, Pro only)
-  gold: '#F59E0B',
-  goldLedge: '#B45309',
-  goldInk: '#3D2607',
+  gold: '#F2C14E',
+  goldLedge: '#946B0F',
+  goldInk: '#2E1F05',
 
   // Feedback
   green: '#15803D',

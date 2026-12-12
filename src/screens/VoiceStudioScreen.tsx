@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { usePageWidth } from '../hooks/useBreakpoint';
 import { View, ScrollView, Pressable, StyleSheet, Platform, KeyboardAvoidingView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import Animated, {
   Easing,
   FadeIn,
@@ -30,6 +30,8 @@ import { UserProfileModal, UserProfileData } from '../components/UserProfileModa
 import type { UserPersona } from '../components/HeaderDualModePills';
 import { getVoiceCloneSummary } from '../data';
 import { VoiceAvatar, VoiceLibrarySheet, VOICES } from '../components/voice/VoiceSheets';
+import { VoiceSetupFlow } from '../components/voice/VoiceSetupFlow';
+import { useMyVoice } from '../config/myVoice';
 import { ds, goldTokens } from '../theme/colors';
 
 // Voice Studio (Pro). New creators set up their voice first (read a short
@@ -50,8 +52,6 @@ const tick = () => {
   if (Platform.OS !== 'web') Haptics.selectionAsync();
 };
 
-const SETUP_SCRIPT =
-  'Hi, I’m setting up my voice for PostStreak. I make videos about the things I love, and I want my voiceovers to sound just like me.';
 const DEFAULT_SCRIPT =
   'Stop making this mistake if you want to stay consistent. Consistency isn’t about working all day. It’s about a simple system that still works on slow days. Here are the three steps I use.';
 
@@ -83,106 +83,6 @@ function Wave({ active, count = 24, height = 56 }: { active: boolean; count?: nu
         <WaveBar key={i} i={i} active={active} base={0.2 + 0.6 * Math.abs(Math.sin(i * 0.55))} />
       ))}
     </View>
-  );
-}
-
-// ─── Setup: read a short script aloud ───────────────────────────────────────
-function VoiceSetup({ onDone }: { onDone: () => void }) {
-  const [phase, setPhase] = useState<'ready' | 'recording' | 'learning'>('ready');
-  const [secs, setSecs] = useState(0);
-  const [tooShort, setTooShort] = useState(false);
-  const pulse = useSharedValue(0);
-  const learn = useSharedValue(0);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => () => {
-    if (timer.current) clearInterval(timer.current);
-  }, []);
-
-  const start = () => {
-    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setPhase('recording');
-    setSecs(0);
-    setTooShort(false);
-    pulse.value = withRepeat(withTiming(1, { duration: 1100, easing: Easing.out(Easing.cubic) }), -1, false);
-    timer.current = setInterval(() => setSecs((s) => s + 1), 1000);
-  };
-  // Stops the moment it's tapped; too short just asks for another go
-  const stop = () => {
-    if (timer.current) clearInterval(timer.current);
-    cancelAnimation(pulse);
-    pulse.value = 0;
-    if (secs < 5) {
-      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      setTooShort(true);
-      setPhase('ready');
-      return;
-    }
-    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setPhase('learning');
-    learn.value = withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.cubic) });
-    setTimeout(onDone, 2800);
-  };
-
-  const ring = useAnimatedStyle(() => ({ opacity: 0.5 * (1 - pulse.value), transform: [{ scale: 1 + 0.5 * pulse.value }] }));
-  const bar = useAnimatedStyle(() => ({ width: `${learn.value * 100}%` }));
-
-  return (
-    <GlassCard strong radius={26} padding={20}>
-      <View style={styles.setupHead}>
-        <View style={styles.proTag}>
-          <Text style={styles.proTagText}>PRO</Text>
-        </View>
-        <Text style={styles.setupStep}>{phase === 'learning' ? 'Almost done' : 'One-time setup'}</Text>
-      </View>
-      <Text style={styles.cardTitle}>{phase === 'learning' ? 'Jarvis is learning your voice' : 'Read this out loud'}</Text>
-
-      {phase !== 'learning' ? (
-        <>
-          <View style={styles.readBox}>
-            <Text style={styles.readText}>{SETUP_SCRIPT}</Text>
-          </View>
-          <Wave active={phase === 'recording'} count={22} height={44} />
-          <View style={styles.recRow}>
-            <View style={styles.recBtnWrap}>
-              {phase === 'recording' && <Animated.View pointerEvents="none" style={[styles.recRing, ring]} />}
-              <Pressable
-                onPress={phase === 'ready' ? start : stop}
-                accessibilityRole="button"
-                accessibilityLabel={phase === 'ready' ? 'Start recording' : 'Stop recording'}
-                style={({ pressed }) => [styles.recBtn, phase === 'recording' && styles.recBtnOn, pressed && styles.pressed, pointer]}
-              >
-                {phase === 'ready' ? (
-                  <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
-                    <Rect x="9" y="2" width="6" height="12" rx="3" fill="#FFFFFF" />
-                    <Path d="M5 11a7 7 0 0014 0M12 18v4" stroke="#FFFFFF" strokeWidth={2.2} strokeLinecap="round" />
-                  </Svg>
-                ) : (
-                  <View style={styles.stopSquare} />
-                )}
-              </Pressable>
-            </View>
-            <Text style={styles.recHint}>
-              {phase === 'recording'
-                ? `${clock(secs)} · tap to stop`
-                : tooShort
-                  ? 'That was a little short. Read the whole sentence, then stop.'
-                  : 'Tap to start. Somewhere quiet works best.'}
-            </Text>
-          </View>
-        </>
-      ) : (
-        <Animated.View entering={FadeIn.duration(240)}>
-          <View style={styles.learnRow}>
-            <JarvisOrb size={34} />
-            <Text style={styles.learnText}>Picking up your tone and pace…</Text>
-          </View>
-          <View style={styles.learnTrack}>
-            <Animated.View style={[styles.learnFill, bar]} />
-          </View>
-        </Animated.View>
-      )}
-    </GlassCard>
   );
 }
 
@@ -343,6 +243,14 @@ export const VoiceStudioScreen: React.FC<VoiceStudioScreenProps> = ({
   const summary = getVoiceCloneSummary(isNew ? 'new' : 'returning');
   const [showProfile, setShowProfile] = useState(false);
   const [myVoice, setMyVoice] = useState<string | null>(summary.voiceName ? 'My voice' : null);
+  // Your own voice, set up on this phone (or deleted in Settings)
+  const ownVoice = useMyVoice();
+  useEffect(() => {
+    if (!ownVoice.loaded || summary.voiceName) return;
+    if (ownVoice.status !== 'none' && myVoice === null) setMyVoice('My voice');
+    if (ownVoice.status === 'none' && myVoice === 'My voice') setMyVoice(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ownVoice.loaded, ownVoice.status]);
   const [used, setUsed] = useState(summary.minutesUsed);
   const [voice, setVoice] = useState<string>(summary.voiceName ? 'mine' : 'ava');
   const [expression, setExpression] = useState<(typeof EXPRESSION)[number]>('Natural');
@@ -419,11 +327,11 @@ export const VoiceStudioScreen: React.FC<VoiceStudioScreenProps> = ({
 
             {!myVoice ? (
               <Animated.View entering={enter(80)}>
-                <VoiceSetup
+                <VoiceSetupFlow
                   onDone={() => {
                     setMyVoice('My voice');
                     setVoice('mine');
-                    showToast('Your voice is ready');
+                    showToast('Got it. Your voice will be ready shortly');
                   }}
                 />
                 <Pressable onPress={() => setMyVoice('skip')} accessibilityRole="button" style={({ pressed }) => [styles.skip, pressed && styles.pressed, pointer]}>

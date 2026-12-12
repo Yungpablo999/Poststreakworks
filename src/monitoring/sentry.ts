@@ -12,7 +12,7 @@ export type SentryEvent = {
   event_id: string
   timestamp: number
   platform: 'javascript'
-  level: 'error'
+  level: 'error' | 'warning' | 'info'
   environment?: string
   message?: string
   exception?: { values: Array<{ type: string; value: string; stacktrace?: { frames: Array<{ filename?: string; function?: string; lineno?: number; colno?: number }> } }> }
@@ -122,6 +122,44 @@ export async function captureException(err: unknown, route?: string, deps: Deps 
       headers: { 'Content-Type': 'application/x-sentry-envelope', 'X-Sentry-Auth': `Sentry sentry_version=7, sentry_key=${dsn.key}, sentry_client=poststreak-app-lite/1.0` },
       body,
       
+    })
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Sends one plain message (no error), e.g. feedback on an AI result. Same privacy rules as errors:
+ * the text is scrubbed and only the tags given here are attached. Never throws.
+ */
+export async function captureMessage(
+  message: string,
+  level: 'info' | 'warning',
+  tags: Record<string, string> = {},
+  deps: Deps = {},
+): Promise<boolean> {
+  try {
+    const dsn = parseDsn(deps.dsn ?? process.env.EXPO_PUBLIC_SENTRY_DSN)
+    if (!dsn) return false
+    const id = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('')
+    const event = scrubEvent({
+      event_id: id,
+      timestamp: Date.now() / 1000,
+      platform: 'javascript',
+      level,
+      environment: deps.environment ?? process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT ?? 'production',
+      message,
+      tags,
+    } as SentryEvent)
+    const body =
+      JSON.stringify({ event_id: event.event_id, sent_at: new Date().toISOString() }) + '\n' +
+      JSON.stringify({ type: 'event' }) + '\n' +
+      JSON.stringify(event)
+    const res = await (deps.fetchFn ?? fetch)(dsn.endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-sentry-envelope', 'X-Sentry-Auth': `Sentry sentry_version=7, sentry_key=${dsn.key}, sentry_client=poststreak-app-lite/1.0` },
+      body,
     })
     return res.ok
   } catch {

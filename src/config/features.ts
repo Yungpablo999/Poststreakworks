@@ -17,6 +17,12 @@ export const FREE_REPURPOSES_PER_WEEK = 1;
 export const isStage1Platform = (id: string): id is Stage1Platform =>
   (STAGE_1_PLATFORMS as readonly string[]).includes(id);
 
+/**
+ * Until TikTok approves our Content Posting audit, every post PostStreak sends
+ * to TikTok goes out as private (only the creator sees it). Flip this to true
+ * once the audit is approved (board step n-tt3).
+ */
+export const TIKTOK_PUBLIC_POSTING = false;
 // v1 ships free-only (App Store and Google Play): no purchase, upgrade or pricing UI anywhere.
 // While this is false the Pro page is hidden and every upgrade card, Pro tag, Pro-only row and
 // payment notice is left out; nothing is credited. Prices are never written in the app: when
@@ -54,6 +60,13 @@ export const DEMO_SCREENS = [
   'post-performance',
   'voice-studio',
   'idea-detail',
+  // Video Lab and Viral Coach: designed, but nothing behind them is real yet
+  'video-lab',
+  'clip-maker',
+  'video-editor',
+  'studio-sound',
+  'video-packs',
+  'viral-coach',
 ] as const;
 
 /** Screens that only sell Pro. Hidden while payments are off (v1 is free-only). */

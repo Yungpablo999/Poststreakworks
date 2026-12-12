@@ -15,6 +15,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
+import { tc } from '../../theme/appearance';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../ui/AppText';
 import { GlassCard } from '../glass/GlassCard';
@@ -91,9 +92,13 @@ export function PlatformChip({
   useEffect(() => {
     on.value = withTiming(selected ? 1 : 0, { duration: 200, easing: Easing.out(Easing.cubic) });
   }, [selected, on]);
+  // Colours for the current light/dark mode, worked out before the animation runs
+  const lineFrom = tc('borderColor', 'rgba(255,255,255,0.95)');
+  const bgFrom = tc('backgroundColor', 'rgba(255,255,255,0.7)');
+  const bgTo = tc('backgroundColor', 'rgba(237,233,254,0.95)');
   const style = useAnimatedStyle(() => ({
-    borderColor: interpolateColor(on.value, [0, 1], ['rgba(255,255,255,0.95)', ds.purple]),
-    backgroundColor: interpolateColor(on.value, [0, 1], ['rgba(255,255,255,0.7)', 'rgba(237,233,254,0.95)']),
+    borderColor: interpolateColor(on.value, [0, 1], [lineFrom, ds.purple]),
+    backgroundColor: interpolateColor(on.value, [0, 1], [bgFrom, bgTo]),
   }));
   return (
     <Pressable

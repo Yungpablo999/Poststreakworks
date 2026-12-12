@@ -20,7 +20,8 @@ import { ds } from '../../theme/colors';
 // Sign-up progress: frosted card with a smoothly filling bar and step dots
 // (done = purple tick, current = pulsing ring, upcoming = soft lavender).
 
-export const ONBOARDING_STEPS = ['Niche', 'Platforms', 'Your plan', 'Account', 'Verify'] as const;
+// Step 1 "You" covers the Niche and About you screens
+export const ONBOARDING_STEPS = ['You', 'Platforms', 'Your plan', 'Account', 'Verify'] as const;
 
 interface OnboardingProgressProps {
   /** Index of the step the user is on (0 = Niche). */

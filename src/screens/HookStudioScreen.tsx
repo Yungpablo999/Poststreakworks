@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } fro
 import { useMascotThinking } from '../mascot/mascot';
 import { usePageWidth } from '../hooks/useBreakpoint';
 import { View, ScrollView, Pressable, StyleSheet, Platform, KeyboardAvoidingView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import Animated, { Easing, FadeIn, FadeInUp, cancelAnimation, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
@@ -19,6 +19,8 @@ import { FloatingTabBar, TabType } from '../components/FloatingTabBar';
 import { UserProfileModal, UserProfileData } from '../components/UserProfileModal';
 import { FILM_STYLES, getDefaultFilmStyle, getSavedHooks, isHookSaved, subscribeToSavedHooks, toggleSavedHook, type FilmStyle } from '../data';
 import { AppToast } from '../components/ui/AppToast';
+import { ReportAIButton } from '../components/ai/ReportAIButton';
+import { withAIConsent } from '../config/consent';
 import { ds, goldTokens } from '../theme/colors';
 import { PAYMENTS_ENABLED } from '../config/features';
 import { describeAiError, generateHooks, hookBrief } from '../api/ai';
@@ -127,6 +129,8 @@ function HookCard({
           <View style={styles.hookTag}>
             <Text style={styles.hookTagText}>{ANGLES.find((a) => a.id === hook.angle)?.label}</Text>
           </View>
+          <View style={{ flex: 1 }} />
+          <ReportAIButton surface="hook" content={hook.line} inline />
           <Pressable
             onPress={() => {
               tick();
@@ -314,7 +318,7 @@ export const HookStudioScreen: React.FC<HookStudioScreenProps> = ({
             {/* Hooks */}
             <View style={styles.hooksHead}>
               <Text style={[styles.section, styles.sectionInline]}>3 hooks to try</Text>
-              <Pressable onPress={() => { tick(); setRound((r) => r + 1); }} accessibilityRole="button" style={({ pressed }) => [styles.newBtn, pressed && styles.pressed, pointer]}>
+              <Pressable onPress={() => { tick(); withAIConsent(() => setRound((r) => r + 1)); }} accessibilityRole="button" style={({ pressed }) => [styles.newBtn, pressed && styles.pressed, pointer]}>
                 <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
                   <Path d="M4 12a8 8 0 0113.7-5.7L20 8M20 3v5h-5M20 12a8 8 0 01-13.7 5.7L4 16M4 21v-5h5" stroke={ds.purple} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
                 </Svg>
@@ -423,7 +427,7 @@ const styles = StyleSheet.create({
   savedUse: { paddingHorizontal: 12, height: 32, borderRadius: 999, justifyContent: 'center', backgroundColor: ds.lavender },
   savedUseText: { fontSize: 12.5, fontWeight: '800', color: ds.purple },
 
-  hookTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  hookTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   hookTag: { paddingHorizontal: 8, height: 22, borderRadius: 999, justifyContent: 'center', backgroundColor: ds.lavender },
   hookTagText: { fontSize: 11, fontWeight: '800', color: ds.purple },
   hookLine: { fontSize: 17, lineHeight: 23, fontWeight: '800', color: ds.ink, marginTop: 10 },

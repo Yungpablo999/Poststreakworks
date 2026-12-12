@@ -20,6 +20,7 @@ import { AppButton } from './ui/AppButton';
 import { ds } from '../theme/colors';
 import { LiveMascot } from './mascot/LiveMascot';
 import { react, type Emotion, type MascotEvent } from '../mascot/mascot';
+import { useStripPad } from './glass/dialog';
 import { DEMO_SCREENS_ENABLED } from '../config/features';
 import { getStreakState, subscribeToStreak } from '../api/streak';
 
@@ -125,6 +126,8 @@ export const AnimatedCompletionModal: React.FC<AnimatedCompletionModalProps> = (
   onDismiss,
   emotion,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   const realStreak = useSyncExternalStore(subscribeToStreak, getStreakState, getStreakState).snapshot?.currentDays ?? 0;
   const xp = DEMO_SCREENS_ENABLED ? xpEarned : 0;
   const streakDay = DEMO_SCREENS_ENABLED ? (streakCount ?? 1) : realStreak;
@@ -174,7 +177,7 @@ export const AnimatedCompletionModal: React.FC<AnimatedCompletionModalProps> = (
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onDismiss} statusBarTranslucent>
-      <View style={styles.root}>
+      <View style={[styles.root, stripPad]}>
         <Animated.View style={[StyleSheet.absoluteFill, scrimStyle]}>
           <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
           <View style={[StyleSheet.absoluteFill, styles.scrim]} />

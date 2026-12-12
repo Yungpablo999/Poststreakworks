@@ -9,12 +9,12 @@ import {
   ScrollView,
   Platform,
   Image,
-  SafeAreaView,
   StatusBar,
   Animated,
   Modal,
   Dimensions,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { isStage1Platform } from '../config/features';
 import type { StudioVideo } from '../data';
@@ -41,6 +41,7 @@ import { ProUpsellCard } from '../components/home/ProUpsellCard';
 import { PressableCard } from '../components/ui/PressableCard';
 import { AudienceEmptyHero, ComingUpCard, JarvisStrategyCard, FirstReportCard } from '../components/growth/GrowthBlocks';
 import { ds } from '../theme/colors';
+import { useStripPad } from '../components/glass/dialog';
 
 
 // AUTHENTIC BRAND SVG ICONS
@@ -194,6 +195,8 @@ const INITIAL_GROWTH_PLATFORMS: GrowthPlatformAccount[] = [
 interface GrowthScreenProps {
   onBackToDashboard?: () => void;
   onOpenPostPerformance?: () => void;
+  /** Viral Coach: a check before posting, receipts after */
+  onOpenViralCoach?: () => void;
   onOpenPlatformGrowth?: () => void;
   onOpenSchedule?: () => void;
   /** Pro members: no upgrade card, Pro rows in "What you'll see here". */
@@ -234,6 +237,7 @@ const AUDIENCE_CHART_POINTS: AudienceChartPoint[] = [
 export const GrowthScreen: React.FC<GrowthScreenProps> = ({
   onBackToDashboard,
   onOpenPostPerformance,
+  onOpenViralCoach,
   onOpenPlatformGrowth,
   onMakeMoreLikeThis,
   onOpenSchedule,
@@ -251,6 +255,8 @@ export const GrowthScreen: React.FC<GrowthScreenProps> = ({
   userProfile,
   onSaveProfile,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   // Lets Ghost's tour scroll this page
   const tourScroll = useTourScroll();
   const isDark = false;
@@ -447,7 +453,7 @@ export const GrowthScreen: React.FC<GrowthScreenProps> = ({
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <View style={[styles.container, isDark && { backgroundColor: '#0C0A12' }]}>
         <GlassBackdrop />
@@ -627,7 +633,7 @@ export const GrowthScreen: React.FC<GrowthScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowPostAnalysisModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View>
@@ -666,7 +672,7 @@ export const GrowthScreen: React.FC<GrowthScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowAudienceModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View>
@@ -762,7 +768,7 @@ export const GrowthScreen: React.FC<GrowthScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowNotificationModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View>
@@ -1833,7 +1839,7 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 100,
     overflow: 'hidden',
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 8,
@@ -2324,7 +2330,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     flexShrink: 0,
   },
   earningsHubStatsRow: {

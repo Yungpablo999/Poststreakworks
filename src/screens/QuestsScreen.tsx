@@ -8,11 +8,11 @@ import {
   ScrollView,
   Platform,
   Image,
-  SafeAreaView,
   StatusBar,
   Animated,
   Modal,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text } from '../components/ui/AppText';
 import { CheckInCard } from '../components/CheckInCard';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
@@ -32,6 +32,7 @@ import { CalendarSheet } from '../components/home/CalendarSheet';
 import { ProUpsellCard } from '../components/home/ProUpsellCard';
 import { TodayQuestCard, QuestRow, LevelCard, ChallengeCard, JarvisTip } from '../components/quests/QuestBlocks';
 import { ds } from '../theme/colors';
+import { useStripPad } from '../components/glass/dialog';
 
 interface QuestsScreenProps {
   onBackToDashboard?: () => void;
@@ -71,6 +72,8 @@ export const QuestsScreen: React.FC<QuestsScreenProps> = ({
   userProfile,
   onSaveProfile,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   // Lets Ghost's tour scroll this page
   const tourScroll = useTourScroll();
   const isNewUser = (userPersona || userProfile?.userPersona) === 'new';
@@ -172,7 +175,7 @@ export const QuestsScreen: React.FC<QuestsScreenProps> = ({
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <View style={[styles.container, isDark && { backgroundColor: '#0C0A12' }]}>
         <GlassBackdrop />
@@ -363,7 +366,7 @@ export const QuestsScreen: React.FC<QuestsScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowNotificationModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
               <View style={styles.modalHeaderRow}>
                 <View>
@@ -579,9 +582,9 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     borderWidth: 1,
-    borderColor: '#FEF3C7',
+    borderColor: '#FEF6E0',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -921,7 +924,7 @@ const styles = StyleSheet.create({
   joinChallengeBtn: {
     borderRadius: 100,
     overflow: 'hidden',
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.12,
     shadowRadius: 6,
@@ -1091,7 +1094,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     flexShrink: 0,
   },
   earningsHubStatsRow: {
@@ -1161,7 +1164,7 @@ const styles = StyleSheet.create({
   brandQuestTag: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#D97706',
+    color: '#D9A532',
     letterSpacing: 0.6,
   },
   stampBadge: {
@@ -1244,7 +1247,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   proGoldBadge: {
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     paddingVertical: 2,
     paddingHorizontal: 7,
     borderRadius: 6,
@@ -1273,7 +1276,7 @@ const styles = StyleSheet.create({
     height: 46,
     borderRadius: 100,
     overflow: 'hidden',
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 8,

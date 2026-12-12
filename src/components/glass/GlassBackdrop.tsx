@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { createContext, useContext, useEffect } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
@@ -62,10 +62,23 @@ function DriftingGlow({ glow, index, width, height }: { glow: Glow; index: numbe
   );
 }
 
+/**
+ * How far a page's backdrop should reach past its own box to meet the screen
+ * edges: the safe-area spacing around it (camera strip, home bar) and, on big
+ * screens, the space either side of the centred page column. `gap` is that
+ * side space alone, which the tab bar uses to sit beside the page.
+ */
+export type Bleed = { top: number; right: number; bottom: number; left: number; gap: number };
+export const BleedContext = createContext<Bleed>({ top: 0, right: 0, bottom: 0, left: 0, gap: 0 });
+
 export function GlassBackdrop() {
   const { width, height } = useWindowDimensions();
+  const b = useContext(BleedContext);
   return (
-    <View style={[StyleSheet.absoluteFill, styles.base]} pointerEvents="none">
+    <View
+      style={[StyleSheet.absoluteFill, styles.base, { top: -b.top, right: -b.right, bottom: -b.bottom, left: -b.left }]}
+      pointerEvents="none"
+    >
       {GLOWS.map((glow, i) => (
         <DriftingGlow key={i} glow={glow} index={i} width={width} height={height} />
       ))}

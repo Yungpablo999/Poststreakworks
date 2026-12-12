@@ -736,7 +736,7 @@ export const ProRepurposeScreen: React.FC<ProRepurposeScreenProps> = ({
 
           {/* Pro Badge Pill */}
           {isPro && (
-            <View style={[styles.proHeaderBadge, { backgroundColor: '#F59E0B' }]}>
+            <View style={[styles.proHeaderBadge, { backgroundColor: '#F2C14E' }]}>
               <Text style={styles.proHeaderBadgeText}>👑 PRO</Text>
             </View>
           )}
@@ -808,7 +808,7 @@ export const ProRepurposeScreen: React.FC<ProRepurposeScreenProps> = ({
               <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
                 <Path
                   d="M20 21V19C20 17.9 19.5 16.9 18.7 16.2C17.9 15.5 16.9 15 15.8 15H8.2C7.1 15 6.1 15.5 5.3 16.2C4.5 16.9 4 17.9 4 19V21"
-                  stroke={isPro ? '#F59E0B' : '#5B3EE8'}
+                  stroke={isPro ? '#F2C14E' : '#5B3EE8'}
                   strokeWidth="2.3"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -817,7 +817,7 @@ export const ProRepurposeScreen: React.FC<ProRepurposeScreenProps> = ({
                   cx="12"
                   cy="7"
                   r="4"
-                  stroke={isPro ? '#F59E0B' : '#5B3EE8'}
+                  stroke={isPro ? '#F2C14E' : '#5B3EE8'}
                   strokeWidth="2.3"
                 />
               </Svg>
@@ -1186,7 +1186,7 @@ export const ProRepurposeScreen: React.FC<ProRepurposeScreenProps> = ({
                 <Text style={styles.metricBarVal}>84%</Text>
               </View>
               <View style={styles.metricBarTrack}>
-                <View style={[styles.metricBarFill, { width: '84%', backgroundColor: '#F59E0B' }]} />
+                <View style={[styles.metricBarFill, { width: '84%', backgroundColor: '#F2C14E' }]} />
               </View>
             </View>
           </View>
@@ -1383,7 +1383,7 @@ export const ProRepurposeScreen: React.FC<ProRepurposeScreenProps> = ({
             }}
           >
             <LinearGradient
-              colors={['#F59E0B', '#D97706']}
+              colors={['#F2C14E', '#D9A532']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.amberScheduleAllGradient}
@@ -1418,7 +1418,7 @@ export const ProRepurposeScreen: React.FC<ProRepurposeScreenProps> = ({
             >
               STREAK SAFETY
             </Text>
-            <Text style={[styles.metricCardValue, { color: '#F59E0B' }]}>47D</Text>
+            <Text style={[styles.metricCardValue, { color: '#F2C14E' }]}>47D</Text>
           </View>
         </View>
 
@@ -1658,7 +1658,7 @@ export const ProRepurposeScreen: React.FC<ProRepurposeScreenProps> = ({
                 {
                   name: 'Platform Versatility',
                   val: '88%',
-                  color: '#F59E0B',
+                  color: '#F2C14E',
                   desc: 'Fits vertical short-form video & text conversations',
                 },
                 {
@@ -2024,14 +2024,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     justifyContent: 'center',
     alignItems: 'center',
   },
   proHeaderBadgeText: {
     fontSize: 10,
     fontWeight: '900',
-    color: '#78350F',
+    color: '#5E430A',
     letterSpacing: 0.4,
   },
   topRightRow: {
@@ -2064,7 +2064,7 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 20,
     borderWidth: 2,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
@@ -2082,7 +2082,7 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderRadius: 7,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1.5,
@@ -2196,7 +2196,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   savePotentialBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 5,
@@ -2204,7 +2204,7 @@ const styles = StyleSheet.create({
   savePotentialBadgeText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
     letterSpacing: 0.3,
   },
   editOriginalIdeaBtn: {
@@ -2489,7 +2489,7 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 24,
     borderWidth: 3.5,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#FEFCE8',
@@ -2586,13 +2586,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   jarvisGoldStrategyPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 10,
     paddingVertical: 5.5,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#FDE68A',
-    shadowColor: '#F59E0B',
+    borderColor: '#F6DC94',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.08,
     shadowRadius: 3,
@@ -2601,7 +2601,7 @@ const styles = StyleSheet.create({
   jarvisGoldStrategyPillText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.3,
   },
   jarvisScheduleBtn: {
@@ -2649,17 +2649,17 @@ const styles = StyleSheet.create({
     color: '#171420',
   },
   jarvisPickBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 5,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   jarvisPickBadgeText: {
     fontSize: sFont(8.5),
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.3,
   },
   scheduleTimePill: {
@@ -2894,17 +2894,17 @@ const styles = StyleSheet.create({
     lineHeight: 13,
   },
   scoreInfoBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   scoreInfoBadgeText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   scoreModalExplanation: {
     fontSize: 12,
@@ -2948,8 +2948,8 @@ const styles = StyleSheet.create({
 
   // JARVIS 3-TIER HIERARCHY
   jarvisPrimaryStrategyBtn: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FCD34D',
+    backgroundColor: '#FEF6E0',
+    borderColor: '#F8DC92',
     borderWidth: 1.5,
     paddingVertical: 9.5,
     paddingHorizontal: 10,
@@ -2958,7 +2958,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     overflow: 'hidden',
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.12,
     shadowRadius: 4,
@@ -2970,14 +2970,14 @@ const styles = StyleSheet.create({
   jarvisPrimaryStrategyText: {
     fontSize: sFont(9.5),
     fontWeight: '800',
-    color: '#92400E',
+    color: '#7A570C',
     letterSpacing: 0.2,
     flexShrink: 1,
   },
   jarvisPrimaryArrow: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#92400E',
+    color: '#7A570C',
   },
   jarvisSecondaryStrategyBtn: {
     flex: 1,
@@ -3183,18 +3183,18 @@ const styles = StyleSheet.create({
     marginVertical: 2,
   },
   queueTimeBox: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 8,
     paddingVertical: 3.5,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     flexShrink: 0,
   },
   queueTimeText: {
     fontSize: 10.5,
     fontWeight: '800',
-    color: '#92400E',
+    color: '#7A570C',
   },
   queueSafetyNotice: {
     backgroundColor: '#F8FAFC',

@@ -4,7 +4,7 @@ import { express, type Emotion } from '../mascot/mascot';
 import { MascotSays } from '../components/mascot/MascotSays';
 import { useWebFrame, useWideFrame } from '../components/web/WebAuthHeader';
 import { StyleSheet, View, ScrollView, Pressable, Modal, Platform, KeyboardAvoidingView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import Animated, {
   FadeIn,
   FadeInUp,
@@ -27,6 +27,7 @@ import { NicheTile } from '../components/onboarding/NicheTile';
 import { JarvisOrb } from '../components/JarvisOrb';
 import type { NicheIconType } from '../components/onboarding/NicheIcon';
 import { ds } from '../theme/colors';
+import { useStripPad } from '../components/glass/dialog';
 
 interface NicheItem {
   id: string;
@@ -67,6 +68,8 @@ interface NicheSelectionScreenProps {
 }
 
 export const NicheSelectionScreen: React.FC<NicheSelectionScreenProps> = ({ onBack, onContinue }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   const webFrame = useWebFrame();
   const wideFrame = useWideFrame();
   const [selectedNiches, setSelectedNiches] = useState<string[]>([]);
@@ -293,7 +296,7 @@ export const NicheSelectionScreen: React.FC<NicheSelectionScreenProps> = ({ onBa
 
       {/* Add-your-own sheet */}
       <Modal visible={showCustomSheet} transparent animationType="fade" onRequestClose={() => setShowCustomSheet(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetBackdrop}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.sheetBackdrop, stripPad]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowCustomSheet(false)} accessibilityLabel="Close" />
           <Animated.View entering={FadeInUp.duration(300)} style={styles.sheetWrap}>
             <GlassCard strong radius={28} padding={20}>

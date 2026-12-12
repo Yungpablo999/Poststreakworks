@@ -45,7 +45,7 @@ const VARIANTS: Record<Variant, { bg: string; bgPressed: string; ledge: string |
   primary: { bg: ds.purple, bgPressed: ds.purplePressed, ledge: ds.purpleLedge, text: '#FFFFFF' },
   outline: { bg: ds.surface, bgPressed: '#F3F0EA', ledge: ds.line, text: ds.ink, border: ds.line },
   quiet: { bg: ds.lavender, bgPressed: '#E4DEFD', ledge: null, text: ds.purple },
-  gold: { bg: ds.gold, bgPressed: '#EA9606', ledge: ds.goldLedge, text: ds.goldInk },
+  gold: { bg: ds.gold, bgPressed: '#E0AE3A', ledge: ds.goldLedge, text: ds.goldInk },
   glass: { bg: 'rgba(255, 255, 255, 0.55)', bgPressed: 'rgba(255, 255, 255, 0.75)', ledge: 'rgba(63, 37, 191, 0.14)', text: ds.ink, border: 'rgba(255, 255, 255, 0.9)' },
 };
 
@@ -130,7 +130,8 @@ export function AppButton({
         {/* Hover shine and press shade, faded in by the animation */}
         <Animated.View pointerEvents="none" style={[styles.overlay, { backgroundColor: SHINE[variant] }, shineStyle]} />
         <Animated.View pointerEvents="none" style={[styles.overlay, { backgroundColor: v.bgPressed }, shadeStyle]} />
-        <Text style={[styles.label, { color: v.text, fontSize: size === 'lg' ? 16 : 15 }]} numberOfLines={1}>
+        {/* Gold buttons keep their dark ink in dark mode so the label stays readable */}
+        <Text {...(variant === 'gold' ? { 'data-keep-colors': true, keepColors: true } : {})} style={[styles.label, { color: v.text, fontSize: size === 'lg' ? 16 : 15 }]} numberOfLines={1}>
           {title}
         </Text>
         {iconRight && <Animated.View style={iconStyle}>{iconRight}</Animated.View>}

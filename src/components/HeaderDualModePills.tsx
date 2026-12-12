@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { Text } from './ui/AppText';
 import { ds, goldTokens } from '../theme/colors';
 import { isNarrowScreen, sFont } from '../utils/responsive';
+import { DESIGN_MODE } from '../config/designMode';
 
 // Two small preview switches in the header: Free ↔ Pro and Returning ↔ New.
 // Glass chips with drawn icons (no emoji); gold only appears in Pro mode.
@@ -88,6 +89,9 @@ export const HeaderDualModePills: React.FC<HeaderDualModePillsProps> = ({
   onToggleTier,
   onTogglePersona,
 }) => {
+  // Design tool only: hidden for real users.
+  if (!DESIGN_MODE) return null;
+
   const isPro = tier === 'pro' || tier === 'founding';
   const isNew = persona === 'new';
 

@@ -14,6 +14,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
+import { tc } from '../../theme/appearance';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../ui/AppText';
 import { FitLines } from '../ui/FitLines';
@@ -94,9 +95,14 @@ function StepChip({ step, active }: { step: (typeof STEPS)[number]; active: bool
   useEffect(() => {
     on.value = withTiming(active ? 1 : 0, { duration: 320 });
   }, [active, on]);
+  // Colours for the current light/dark mode, worked out before the animation runs
+  const bgFrom = tc('backgroundColor', 'rgba(255,255,255,0.6)');
+  const bgTo = tc('backgroundColor', ds.lavender);
+  const lineFrom = tc('borderColor', 'rgba(255,255,255,0.9)');
+  const lineTo = tc('borderColor', '#C9BDFB');
   const chip = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(on.value, [0, 1], ['rgba(255,255,255,0.6)', ds.lavender]),
-    borderColor: interpolateColor(on.value, [0, 1], ['rgba(255,255,255,0.9)', '#C9BDFB']),
+    backgroundColor: interpolateColor(on.value, [0, 1], [bgFrom, bgTo]),
+    borderColor: interpolateColor(on.value, [0, 1], [lineFrom, lineTo]),
     transform: [{ translateY: -2 * on.value }],
   }));
   return (

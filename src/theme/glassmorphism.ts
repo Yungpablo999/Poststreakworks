@@ -83,7 +83,7 @@ export const glassmorphism = {
     backgroundColor: 'rgba(22, 18, 36, 0.94)',
     borderRadius: 22,
     borderWidth: 1.2,
-    borderColor: 'rgba(245, 158, 11, 0.28)',
+    borderColor: 'rgba(242, 193, 78, 0.28)',
     ...Platform.select({
       ios: {
         shadowColor: '#582CDB',

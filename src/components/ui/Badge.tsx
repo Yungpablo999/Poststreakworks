@@ -60,21 +60,21 @@ const styles = StyleSheet.create({
     backgroundColor: '#EDE9FE',
   },
   gold: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
   },
   success: {
     backgroundColor: '#DCFCE7',
   },
   warning: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
   },
   neutral: {
     backgroundColor: '#F1F5F9',
   },
   pro: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
 
   // Text Variants
@@ -82,19 +82,19 @@ const styles = StyleSheet.create({
     color: '#5B3EE8',
   },
   text_gold: {
-    color: '#D97706',
+    color: '#D9A532',
   },
   text_success: {
     color: '#15803D',
   },
   text_warning: {
-    color: '#D97706',
+    color: '#D9A532',
   },
   text_neutral: {
     color: '#475569',
   },
   text_pro: {
-    color: '#B45309',
+    color: '#946B0F',
   },
 
   // Sizes

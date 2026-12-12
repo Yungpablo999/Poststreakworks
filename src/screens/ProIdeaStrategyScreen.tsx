@@ -10,9 +10,9 @@ import {
   Image,
   Dimensions,
   useWindowDimensions,
-  SafeAreaView,
   StatusBar,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { BrandLogo } from '../components/BrandLogo';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -273,7 +273,7 @@ export const ProIdeaStrategyScreen: React.FC<ProIdeaStrategyScreenProps> = ({
               hitSlop={8}
             >
               <LinearGradient
-                colors={['#F59E0B', '#F59E0B', '#F59E0B']}
+                colors={['#F2C14E', '#F2C14E', '#F2C14E']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.proHeaderBadge}
@@ -337,7 +337,7 @@ export const ProIdeaStrategyScreen: React.FC<ProIdeaStrategyScreenProps> = ({
                 <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
                   <Path
                     d="M20 21V19C20 17.9 19.5 16.9 18.7 16.2C17.9 15.5 16.9 15 15.8 15H8.2C7.1 15 6.1 15.5 5.3 16.2C4.5 16.9 4 17.9 4 19V21"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -346,7 +346,7 @@ export const ProIdeaStrategyScreen: React.FC<ProIdeaStrategyScreenProps> = ({
                     cx="12"
                     cy="7"
                     r="4"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                   />
                 </Svg>
@@ -520,7 +520,7 @@ export const ProIdeaStrategyScreen: React.FC<ProIdeaStrategyScreenProps> = ({
                   <Text style={styles.meterValText}>88%</Text>
                 </View>
                 <View style={styles.meterTrack}>
-                  <View style={[styles.meterFill, { width: '88%', backgroundColor: '#F59E0B' }]} />
+                  <View style={[styles.meterFill, { width: '88%', backgroundColor: '#F2C14E' }]} />
                 </View>
               </View>
             </View>
@@ -644,7 +644,7 @@ export const ProIdeaStrategyScreen: React.FC<ProIdeaStrategyScreenProps> = ({
             </View>
 
             <Text style={styles.jarvisIntelQuote}>
-              &ldquo;Start with the <Text style={{ fontWeight: '700', color: '#582CDB' }}>Growth Idea</Text> if you want stronger saves and more authority. Choose the <Text style={{ fontWeight: '700', color: '#D97706' }}>Streak-Saver Idea</Text> if your main goal is to protect today&apos;s streak.&rdquo;
+              &ldquo;Start with the <Text style={{ fontWeight: '700', color: '#582CDB' }}>Growth Idea</Text> if you want stronger saves and more authority. Choose the <Text style={{ fontWeight: '700', color: '#D9A532' }}>Streak-Saver Idea</Text> if your main goal is to protect today&apos;s streak.&rdquo;
             </Text>
 
             <Pressable
@@ -1023,14 +1023,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     justifyContent: 'center',
     alignItems: 'center',
   },
   proHeaderBadgeText: {
     fontSize: sFont(10),
     fontWeight: '900',
-    color: '#78350F',
+    color: '#5E430A',
     letterSpacing: 0.4,
   },
   headerRightGroup: {
@@ -1069,7 +1069,7 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 20,
     borderWidth: 2,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
@@ -1094,7 +1094,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   goldStrategyBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     alignSelf: 'flex-start',
     paddingHorizontal: 9,
     paddingVertical: 3.5,
@@ -1104,7 +1104,7 @@ const styles = StyleSheet.create({
   goldStrategyBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
     letterSpacing: 0.3,
   },
   mainTitleText: {
@@ -1133,7 +1133,7 @@ const styles = StyleSheet.create({
     color: '#582CDB',
   },
   goldPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
@@ -1141,7 +1141,7 @@ const styles = StyleSheet.create({
   goldPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
   },
 
   // SECTION 1: STRATEGY SETUP
@@ -1260,7 +1260,7 @@ const styles = StyleSheet.create({
   proPickBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
   },
   sparkleCircle: {
     width: 44,
@@ -1333,7 +1333,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   tagStreakSaver: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
   },
   tagGrowth: {
     backgroundColor: '#EDE9FE',
@@ -1344,7 +1344,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   tagTextStreakSaver: {
-    color: '#D97706',
+    color: '#D9A532',
   },
   tagTextGrowth: {
     color: '#582CDB',
@@ -1422,7 +1422,7 @@ const styles = StyleSheet.create({
     color: '#171420',
   },
   tableTagGold: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -1430,7 +1430,7 @@ const styles = StyleSheet.create({
   tableTagGoldText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
   },
   tableTagPurple: {
     backgroundColor: '#EDE9FE',
@@ -1510,7 +1510,7 @@ const styles = StyleSheet.create({
     lineHeight: 16.5,
   },
   savedScorePill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -1518,7 +1518,7 @@ const styles = StyleSheet.create({
   savedScorePillText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
   },
 
   // BOTTOM ACTIONS

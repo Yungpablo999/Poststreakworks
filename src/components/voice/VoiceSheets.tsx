@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { dialogStyles, useDialogMode } from '../glass/dialog';
+import { dialogStyles, useDialogMode, useSheetSides } from '../glass/dialog';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -20,6 +20,7 @@ import { Text } from '../ui/AppText';
 import { AppButton } from '../ui/AppButton';
 import { JarvisOrb } from '../JarvisOrb';
 import { ds, goldTokens } from '../../theme/colors';
+import { DESIGN_MODE } from '../../config/designMode';
 
 // Voice Studio sheets: the voice library (browse, filter, preview, pick) and
 // buying extra minutes. Both glide up from the bottom, no bounce.
@@ -45,13 +46,13 @@ export interface LibraryVoice {
 export const VOICES: LibraryVoice[] = [
   { id: 'ava', name: 'Ava', feel: 'Warm and clear', style: 'Storytelling', accent: 'American', colors: ['#8B7CF0', '#5B3EE8'] },
   { id: 'marcus', name: 'Marcus', feel: 'Deep and calm', style: 'Deep', accent: 'American', colors: ['#3F25BF', '#171420'] },
-  { id: 'zara', name: 'Zara', feel: 'Bright and upbeat', style: 'Upbeat', accent: 'British', colors: ['#F59E0B', '#F472B6'] },
+  { id: 'zara', name: 'Zara', feel: 'Bright and upbeat', style: 'Upbeat', accent: 'British', colors: ['#F2C14E', '#F472B6'] },
   { id: 'tunde', name: 'Tunde', feel: 'Confident and lively', style: 'Upbeat', accent: 'Nigerian', colors: ['#16A34A', '#0E7490'] },
   { id: 'mia', name: 'Mia', feel: 'Soft and friendly', style: 'Calm', accent: 'Australian', colors: ['#F9A8D4', '#A78BFA'] },
   { id: 'leo', name: 'Leo', feel: 'Easy, like talking to a friend', style: 'Conversational', accent: 'American', colors: ['#60A5FA', '#5B3EE8'] },
   { id: 'amara', name: 'Amara', feel: 'Clear, like a good teacher', style: 'Storytelling', accent: 'Nigerian', colors: ['#FB923C', '#E11D48'] },
   { id: 'kai', name: 'Kai', feel: 'Fast and hyped', style: 'Upbeat', accent: 'American', colors: ['#22D3EE', '#6366F1'] },
-  { id: 'rosa', name: 'Rosa', feel: 'Calm and soothing', style: 'Calm', accent: 'Spanish', colors: ['#FCA5A5', '#F59E0B'] },
+  { id: 'rosa', name: 'Rosa', feel: 'Calm and soothing', style: 'Calm', accent: 'Spanish', colors: ['#FCA5A5', '#F2C14E'] },
   { id: 'theo', name: 'Theo', feel: 'Rich, documentary style', style: 'Deep', accent: 'British', colors: ['#64748B', '#1E293B'] },
   { id: 'nia', name: 'Nia', feel: 'Playful and fun', style: 'Conversational', accent: 'American', colors: ['#C084FC', '#EC4899'] },
   { id: 'sam', name: 'Sam', feel: 'Even and easy to follow', style: 'Calm', accent: 'Canadian', colors: ['#94A3B8', '#5B3EE8'] },
@@ -109,6 +110,7 @@ function Sheet({ visible, onClose, title, subtitle, children, footer }: { visibl
   }, [visible]);
   const scrim = useAnimatedStyle(() => ({ opacity: progress.value }));
   const dialog = useDialogMode();
+  const sides = useSheetSides(dialog);
   const sheet = useAnimatedStyle(() =>
     dialog
       ? { opacity: progress.value, transform: [{ translateY: (1 - progress.value) * 24 }, { scale: 0.97 + progress.value * 0.03 }] }
@@ -121,7 +123,7 @@ function Sheet({ visible, onClose, title, subtitle, children, footer }: { visibl
         <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrim]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
         </Animated.View>
-        <Animated.View style={[styles.sheet, dialog && dialogStyles.sheet, { maxHeight: screenH * 0.9, paddingBottom: insets.bottom + 16 }, sheet]}>
+        <Animated.View style={[styles.sheet, dialog && dialogStyles.sheet, { maxHeight: screenH * 0.9, paddingBottom: insets.bottom + 16 }, sides, sheet]}>
           <BlurView intensity={50} tint="light" style={[StyleSheet.absoluteFill, styles.sheetBlur, dialog && dialogStyles.round]} />
           <View style={[StyleSheet.absoluteFill, styles.sheetFill]} />
           <View style={[styles.handle, dialog && dialogStyles.hidden]} />

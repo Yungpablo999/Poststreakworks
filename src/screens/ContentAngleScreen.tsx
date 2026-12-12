@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useMascotThinking } from '../mascot/mascot';
-import { StyleSheet, View, ScrollView, Pressable, Platform, SafeAreaView, StatusBar } from 'react-native';
+import { StyleSheet, View, ScrollView, Pressable, Platform, StatusBar } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text } from '../components/ui/AppText';
 import * as Haptics from 'expo-haptics';
 import { FloatingTabBar, TabType } from '../components/FloatingTabBar';

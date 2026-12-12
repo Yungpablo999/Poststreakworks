@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, StyleSheet, Platform, useWindowDimensions, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useFonts } from 'expo-font';
 import { fontAssets } from './src/theme/fonts';
@@ -43,6 +44,8 @@ import type { Session } from '@supabase/supabase-js';
 import { BrandToast } from './src/components/BrandToast';
 import { NicheSelectionScreen } from './src/screens/NicheSelectionScreen';
 import { PlatformConnectScreen } from './src/screens/PlatformConnectScreen';
+import { AboutYouScreen } from './src/screens/AboutYouScreen';
+import { track } from './src/config/analytics';
 import { resumePendingFinalizeOnWeb, runWebFinalizeReturnOnce, webResultMessage } from './src/api/connect';
 import { platformsStore } from './src/hooks/usePlatforms';
 import { refreshStreak, resetStreak } from './src/api/streak';
@@ -67,10 +70,11 @@ import { PostPerformanceScreen } from './src/screens/PostPerformanceScreen';
 import { PlatformGrowthScreen } from './src/screens/PlatformGrowthScreen';
 import { VoiceStudioScreen } from './src/screens/VoiceStudioScreen';
 import { HookStudioScreen } from './src/screens/HookStudioScreen';
-import { AutopilotScreen } from './src/screens/AutopilotScreen';
 import { ScreenTransitionContainer, ScreenTransitionType } from './src/components/ScreenTransitionContainer';
 import { EdgeSwipeBackWrapper } from './src/components/EdgeSwipeBackWrapper';
-import { TabType } from './src/components/FloatingTabBar';
+import { FloatingTabRail, RAIL_WIDTH, TabType, type FloatingTabBarProps } from './src/components/FloatingTabBar';
+import { TabRailHostContext, UnderlayContext, type TabRailHost } from './src/components/TabRailHost';
+import { AutopilotScreen } from './src/screens/AutopilotScreen';
 import { NEW_CREATOR_PROFILE, UserProfileData, UserProfileModal } from './src/components/UserProfileModal';
 import { setNotificationHandler, type NoteTarget } from './src/components/notifications/NotificationsSheet';
 import { AppSidebar, type SidebarId } from './src/components/web/AppSidebar';
@@ -87,8 +91,9 @@ import { setTourNavigator, startTour } from './src/tour/tour';
 import { closeJarvis, setGhostHands, setJarvisContext, type GhostPlace } from './src/jarvis/chat';
 import { IS_WEB_APP, useBreakpoint, useWebSidebar } from './src/hooks/useBreakpoint';
 import { MobileWebBar } from './src/components/web/MobileWebBar';
-import { GlassBackdrop } from './src/components/glass/GlassBackdrop';
+import { BleedContext, GlassBackdrop } from './src/components/glass/GlassBackdrop';
 import { UserPersona } from './src/components/HeaderDualModePills';
+import { isDark, kept } from './src/theme/appearance';
 
 type Screen =
   | 'welcome'
@@ -97,6 +102,7 @@ type Screen =
   | 'verify-code'
   | 'reset-password'
   | 'niche'
+  | 'about'
   | 'platforms'
   | 'plan'
   | 'dashboard'
@@ -118,6 +124,12 @@ type Screen =
   | 'platform-growth'
   | 'voice-studio'
   | 'hook-studio'
+  | 'video-lab'
+  | 'clip-maker'
+  | 'video-editor'
+  | 'studio-sound'
+  | 'video-packs'
+  | 'viral-coach'
   | 'autopilot';
 
 // One account deletion at a time, with the session's Bearer token (src/api/account.ts)
@@ -136,9 +148,10 @@ export default function App() {
     // without ?start it opens on sign-in
     return start === 'signup' ? 'niche' : 'signin';
   })();
-  const [showSplash, setShowSplash] = useState(!webStart);
-  const [currentScreen, setCurrentScreen] = useState<Screen>(webStart ?? 'welcome');
-  const [previousScreen, setPreviousScreen] = useState<Screen>('welcome');
+  // Switching light/dark redraws the app; `kept` brings you back to the same place
+  const [showSplash, setShowSplash] = useState(kept.showSplash ?? !webStart);
+  const [currentScreen, setCurrentScreen] = useState<Screen>(kept.currentScreen ?? webStart ?? 'welcome');
+  const [previousScreen, setPreviousScreen] = useState<Screen>(kept.previousScreen ?? 'welcome');
 
   // Web: the provider sends the browser back to /connect/finalize?platform=&handle=.
   // Finish the connection, clean the URL, and refresh the connected list. Renders nothing.
@@ -181,13 +194,33 @@ export default function App() {
   }, []);
 
   // Creator Onboarding Data State
-  const [selectedNiches, setSelectedNiches] = useState<string[]>([]);
-  const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>([]);
+  const [selectedNiches, setSelectedNiches] = useState<string[]>(kept.selectedNiches ?? []);
+  const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>(kept.connectedPlatforms ?? []);
   const [authEmail, setAuthEmail] = useState('');
   const [authUsername, setAuthUsername] = useState('');
   const [verifyMode, setVerifyMode] = useState<'signup' | 'signin'>('signup');
   // Brand-new sign-ups (free) get Ghost's tour when they first reach Home.
   // On web, ?tour=1 shows it any time (to preview it).
+  // The last screen change came from swiping the page away, so the earlier
+  // page should just fade up rather than slide in again
+  const swipedBack = React.useRef(false);
+  React.useEffect(() => {
+    swipedBack.current = false;
+  }, [currentScreen]);
+  // Anonymous journey stats (only with consent): sign-up started, and one
+  // "app opened" a session, which shows who comes back in week 2
+  const trackedStart = React.useRef(false);
+  const trackedOpen = React.useRef(false);
+  React.useEffect(() => {
+    if (currentScreen === 'niche' && !trackedStart.current) {
+      trackedStart.current = true;
+      track('signup_started');
+    }
+    if (currentScreen === 'dashboard' && !trackedOpen.current) {
+      trackedOpen.current = true;
+      track('app_opened');
+    }
+  }, [currentScreen]);
   const justSignedUp = React.useRef(
     Platform.OS === 'web' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tour') === '1'
   );
@@ -245,7 +278,7 @@ export default function App() {
     }
     navigateTo('composer');
   };
-  const [userPersona, setUserPersona] = useState<UserPersona>('new');
+  const [userPersona, setUserPersona] = useState<UserPersona>(kept.userPersona ?? 'new');
 
   const handleTogglePersona = () => {
     setUserPersona((prev) => {
@@ -264,7 +297,8 @@ export default function App() {
   };
 
   // Name, handle and photo come from the signed-in Supabase user (see the effect below).
-  const [userProfile, setUserProfile] = useState<UserProfileData>(NEW_CREATOR_PROFILE);
+  // `kept` carries it across the redraw when light/dark mode changes.
+  const [userProfile, setUserProfile] = useState<UserProfileData>(kept.userProfile ?? NEW_CREATOR_PROFILE);
 
   // The plan is read from the backend (user_plans) when someone signs in. The Free/Pro switches and
   // upgrade buttons only ask: they never change it (src/config/plan.ts).
@@ -348,15 +382,21 @@ export default function App() {
 
   const handleNicheContinue = (niches: string[]) => {
     setSelectedNiches(niches);
+    navigateTo('about');
+  };
+
+  // "About you" (Creator Brain: topics, goal, voice), still step 1
+  const handleAboutContinue = () => {
     navigateTo('platforms');
   };
 
   // Platform Connection actions (Step 2 of Onboarding - 50%)
   const handleBackFromPlatforms = () => {
-    setCurrentScreen('niche');
+    setCurrentScreen('about');
   };
 
   const handlePlatformsContinue = (platforms: string[]) => {
+    track('platforms_connected', { count: platforms.length, where: 'signup' });
     setConnectedPlatforms(platforms);
     navigateTo('plan');
   };
@@ -439,7 +479,10 @@ export default function App() {
     try {
       const result = provider === 'apple' ? await signInWithApple() : await signInWithGoogle();
       if (result.status === 'signedIn') {
-        if (mode === 'signup') justSignedUp.current = true;
+        if (mode === 'signup') {
+          justSignedUp.current = true;
+          track('signup_completed', { method: provider });
+        }
         setVerifyMode(mode);
         navigateTo('dashboard');
       } else if (result.status === 'error') {
@@ -530,7 +573,10 @@ export default function App() {
     sendEmailCode(authEmail, verifyMode === 'signup' ? authUsername : undefined);
 
   const handleVerifyCodeSuccess = (_email: string) => {
-    if (verifyMode === 'signup') justSignedUp.current = true;
+    if (verifyMode === 'signup') {
+      justSignedUp.current = true;
+      track('signup_completed', { method: 'email' });
+    }
     // Sign-up and sign-in both land on Home; Home's day-0 welcome greets new creators
     navigateTo('dashboard');
   };
@@ -701,13 +747,15 @@ export default function App() {
       screen === 'signup' ||
       screen === 'signin' ||
       screen === 'niche' ||
+      screen === 'about' ||
       screen === 'platforms' ||
       screen === 'plan' ||
       screen === 'verify-code'
     ) {
       return 'push';
     }
-    return 'modal';
+    // Every other page opens like an iPhone page: in from the right
+    return 'push';
   };
 
   const getBackScreen = (screen: Screen): Screen | null => {
@@ -722,8 +770,10 @@ export default function App() {
         return verifyMode === 'signup' ? 'signup' : 'signin';
       case 'niche':
         return Platform.OS === 'web' ? null : 'welcome';
-      case 'platforms':
+      case 'about':
         return 'niche';
+      case 'platforms':
+        return 'about';
       case 'mission-detail':
         return 'dashboard';
       case 'challenge-detail':
@@ -752,6 +802,16 @@ export default function App() {
         return 'create';
       case 'hook-studio':
         return 'create';
+      case 'video-lab':
+        return 'create';
+      case 'clip-maker':
+      case 'video-editor':
+      case 'video-packs':
+        return 'video-lab';
+      case 'studio-sound':
+        return 'video-editor';
+      case 'viral-coach':
+        return 'growth';
       case 'autopilot':
         return 'create';
       case 'schedule':
@@ -769,6 +829,9 @@ export default function App() {
     quests: 'quests', 'challenge-detail': 'quests',
     growth: 'growth', 'audience-breakdown': 'growth', 'post-performance': 'growth', 'platform-growth': 'growth',
     schedule: 'schedule', repurpose: 'repurpose', 'hook-studio': 'hook-studio', 'voice-studio': 'voice-studio',
+    // Video Lab and Viral Coach are hidden in v1 (DEMO_SCREENS in src/config/features.ts)
+    'video-lab': 'create', 'clip-maker': 'create', 'video-editor': 'create', 'studio-sound': 'create', 'video-packs': 'create',
+    'viral-coach': 'growth',
   };
   const inApp = currentScreen in SIDEBAR_FOR;
   // Side menu: desktop, and tablets in a browser. Phones in a browser get the
@@ -778,7 +841,7 @@ export default function App() {
   const showMobileBar = IS_WEB_APP && inApp && !webSidebar;
   // Desktop web: sign-up and sign-in get a website header across the top
   const AUTH_STEP: Partial<Record<Screen, number | null>> = {
-    niche: 0, platforms: 1, plan: 2, signup: 3,
+    niche: 0, about: 0, platforms: 1, plan: 2, signup: 3,
     'verify-code': verifyMode === 'signup' ? 4 : null,
     signin: null, 'reset-password': null,
   };
@@ -790,7 +853,25 @@ export default function App() {
   // Desktop web app: a top bar on every signed-in page, and the Today panel
   // on the right of the main pages when the window is wide enough
   const { width: windowW } = useWindowDimensions();
-  const MAIN_PAGES: Screen[] = ['dashboard', 'create', 'quests', 'growth', 'schedule', 'repurpose', 'hook-studio', 'voice-studio'];
+  // The side tab bar for big screens: the page on show hands it up here
+  const railRef = React.useRef<{ owner: object; props: FloatingTabBarProps } | null>(null);
+  const [railTab, setRailTab] = useState<TabType | null>(null);
+  const railHost = React.useMemo<TabRailHost>(
+    () => ({
+      show: (owner, props) => {
+        if (props) {
+          railRef.current = { owner, props };
+          setRailTab(props.activeTab);
+        } else if (railRef.current?.owner === owner) {
+          railRef.current = null;
+          setRailTab(null);
+        }
+      },
+    }),
+    [],
+  );
+
+  const MAIN_PAGES: Screen[] = ['dashboard', 'create', 'quests', 'growth', 'schedule', 'repurpose', 'hook-studio', 'voice-studio', 'video-lab', 'viral-coach'];
   // Every signed-in page except the studios (they have their own panel) gets the Today panel
   const RAIL_PAGES: Screen[] = [
     'dashboard', 'create', 'quests', 'growth', 'schedule',
@@ -805,8 +886,14 @@ export default function App() {
     composer: 'New post', 'idea-detail': 'Idea', 'content-angle': 'Ideas', script: 'Script', caption: 'Caption',
     autopilot: 'Autopilot', 'mission-detail': 'Today’s quest', 'challenge-detail': 'Weekly challenge', 'jarvis-pro': 'Jarvis Pro',
     'audience-breakdown': 'Your audience', 'post-performance': 'Post performance', 'platform-growth': 'Platform growth',
+    'clip-maker': 'Clip Maker', 'video-editor': 'Edit & Captions', 'studio-sound': 'Studio Sound', 'video-packs': 'Dub & Avatar',
   };
   const innerBack = MAIN_PAGES.includes(currentScreen) ? null : getBackScreen(currentScreen);
+  // Going back (to the parent page, or from an inner page to a main one)
+  // plays the slide the other way
+  const goingBack =
+    getBackScreen(previousScreen) === currentScreen ||
+    (previousScreen in SIDEBAR_FOR && !MAIN_PAGES.includes(previousScreen) && MAIN_PAGES.includes(currentScreen));
   const desktopTier: 'free' | 'pro' = userProfile?.tier === 'pro' || userProfile?.tier === 'founding' ? 'pro' : 'free';
   const desktopPersona: 'new' | 'returning' = (userPersona || userProfile?.userPersona) === 'returning' ? 'returning' : 'new';
   const openBlankComposer = (title?: string) => {
@@ -820,6 +907,8 @@ export default function App() {
     navigateTo('composer');
   };
   setComposerOpener(openBlankComposer);
+
+  // Video Lab + Viral Coach are parked for after v1 (design/video-lab)
 
   // The side menu (desktop/tablet), also shown in the phone menu drawer
   const renderMenu = (close?: () => void) => (
@@ -844,6 +933,7 @@ export default function App() {
     quests: 'determined', 'mission-detail': 'determined', 'challenge-detail': 'determined',
     growth: 'happy', 'audience-breakdown': 'happy', 'post-performance': 'love', 'platform-growth': 'happy',
     schedule: 'calm', repurpose: 'idea', 'hook-studio': 'idea', 'voice-studio': 'happy', 'jarvis-pro': 'cool',
+    'video-lab': 'excited', 'clip-maker': 'idea', 'video-editor': 'working', 'studio-sound': 'calm', 'video-packs': 'excited', 'viral-coach': 'cool',
   };
   // Jarvis chat: the button shows on every signed-in page on wide screens, and
   // on the main pages on phones (inner pages have their own bottom buttons).
@@ -900,85 +990,18 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentScreen]);
 
+  Object.assign(kept, { showSplash, currentScreen, previousScreen, selectedNiches, connectedPlatforms, userPersona, userProfile });
+
   // Hold on the brand background for the split second fonts take to load,
   // so text never flashes in the system font. On error, fall back gracefully.
   if (!fontsLoaded && !fontError) {
     return <View style={styles.container} />;
   }
 
-  return (
-    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-    <AccountActionsContext.Provider value={{ onLogout: handleLogout, onDeleteAccount: handleDeleteAccount }}>
-      <View style={styles.container} onStartShouldSetResponderCapture={() => { if (Platform.OS !== 'web') mascotActivity(); return false; }}>
-        <StatusBar style="dark" />
-        <BrandToast message={connectNotice ?? planNotice ?? landingToast} />
-        <ConsentBanner />
-        {ageGate ? (
-          <AgeGate
-            onConfirm={async () => {
-              const ok = await confirmAge({
-                updateUserData: async (data) => !(await getSupabase().auth.updateUser({ data })).error,
-                signOut,
-              });
-              if (ok) setAgeGate(false);
-              return ok;
-            }}
-            onDecline={() => void declineAge({ signOut }).then(() => { applySession(null); navigateTo(Platform.OS === 'web' ? 'signin' : 'welcome'); })}
-          />
-        ) : null}
-
-        <View style={showSidebar ? styles.desktopRow : styles.fill}>
-          {showSidebar && renderMenu()}
-          <View style={styles.fill}>
-            {showAuthHeader && (
-              <WebAuthHeader
-                step={authStep}
-                onBack={authBack ? () => navigateTo(authBack) : undefined}
-                switchLabel={signingUp ? 'Already have an account?' : 'New here?'}
-                switchAction={signingUp ? 'Sign in' : 'Create an account'}
-                onSwitch={() => navigateTo(signingUp ? 'signin' : 'niche')}
-              />
-            )}
-            {/* Tablet: the page sits in a centred column over the brand glows.
-                Desktop: the page fills the space beside the side menu, under a
-                top bar, with the Today panel on the right of the main pages. */}
-            {inApp && breakpoint !== 'phone' && <GlassBackdrop />}
-            {showSidebar && (
-              <WebTopBar
-                profile={userProfile}
-                persona={desktopPersona}
-                tier={desktopTier}
-                title={innerBack ? PAGE_TITLE[currentScreen] : undefined}
-                onBack={innerBack ? () => navigateTo(innerBack) : undefined}
-                onNewPost={currentScreen === 'composer' ? undefined : () => openBlankComposer()}
-              />
-            )}
-            {showMobileBar && (
-              <MobileWebBar
-                persona={desktopPersona}
-                tier={desktopTier}
-                title={innerBack ? PAGE_TITLE[currentScreen] : undefined}
-                onBack={innerBack ? () => navigateTo(innerBack) : undefined}
-                onNewPost={currentScreen === 'composer' ? undefined : () => openBlankComposer()}
-                menu={(close) => renderMenu(close)}
-              />
-            )}
-            <View style={showSidebar ? styles.desktopRow : styles.fill}>
-            <View style={inApp && breakpoint === 'tablet' && !showSidebar ? [styles.column, { maxWidth: 720 }] : styles.fill}>
-        <EdgeSwipeBackWrapper
-          enabled={Boolean(getBackScreen(currentScreen))}
-          onSwipeBack={() => {
-            const backTarget = getBackScreen(currentScreen);
-            if (backTarget) {
-              navigateTo(backTarget);
-            }
-          }}
-        >
-          <ScreenTransitionContainer
-            screenKey={currentScreen}
-            previousScreenKey={previousScreen}
-            transitionType={getTransitionType(currentScreen)}
-          >
+  // Draws one screen. Used for the screen on show, and for the earlier
+  // page underneath while you swipe back.
+  const renderScreen = (currentScreen: Screen) => (
+    <>
           {currentScreen === 'welcome' && (
             <WelcomeScreen
               onGetStarted={handleGetStarted}
@@ -1033,6 +1056,10 @@ export default function App() {
             onBack={Platform.OS === 'web' ? undefined : handleBackFromNiche}
             onContinue={handleNicheContinue}
           />
+        )}
+
+        {currentScreen === 'about' && (
+          <AboutYouScreen niches={selectedNiches} onBack={() => navigateTo('niche')} onContinue={handleAboutContinue} />
         )}
 
         {currentScreen === 'platforms' && (
@@ -1567,9 +1594,105 @@ export default function App() {
             onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
           />
         )}
+    </>
+  );
+
+  // Big screens (tablet, the open iPhone Duo) show the page as a centred
+  // column. The swipe area still spans the full width so swipe back works from
+  // the real screen edge, and the page's glow and tab bar know the side space.
+  const pageColumn = inApp && breakpoint === 'tablet' && !showSidebar;
+  const sideGap = pageColumn ? Math.max(0, (windowW - 720) / 2) : 0;
+  // Plain object (not a hook): this runs after the app's early returns
+  const columnBleed = { top: 0, bottom: 0, left: sideGap, right: sideGap, gap: sideGap };
+  return (
+    <GestureHandlerRootView style={styles.fill}>
+    <TabRailHostContext.Provider value={railHost}>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+    <AccountActionsContext.Provider value={{ onLogout: handleLogout, onDeleteAccount: handleDeleteAccount }}>
+      <View style={styles.container} onStartShouldSetResponderCapture={() => { if (Platform.OS !== 'web') mascotActivity(); return false; }}>
+        <StatusBar style={isDark() ? 'light' : 'dark'} />
+        <BrandToast message={connectNotice ?? planNotice ?? landingToast} />
+        <ConsentBanner />
+        {ageGate ? (
+          <AgeGate
+            onConfirm={async () => {
+              const ok = await confirmAge({
+                updateUserData: async (data) => !(await getSupabase().auth.updateUser({ data })).error,
+                signOut,
+              });
+              if (ok) setAgeGate(false);
+              return ok;
+            }}
+            onDecline={() => void declineAge({ signOut }).then(() => { applySession(null); navigateTo(Platform.OS === 'web' ? 'signin' : 'welcome'); })}
+          />
+        ) : null}
+
+        <View style={showSidebar ? styles.desktopRow : styles.fill}>
+          {showSidebar && renderMenu()}
+          <View style={styles.fill}>
+            {showAuthHeader && (
+              <WebAuthHeader
+                step={authStep}
+                onBack={authBack ? () => navigateTo(authBack) : undefined}
+                switchLabel={signingUp ? 'Already have an account?' : 'New here?'}
+                switchAction={signingUp ? 'Sign in' : 'Create an account'}
+                onSwitch={() => navigateTo(signingUp ? 'signin' : 'niche')}
+              />
+            )}
+            {/* Tablet: the page sits in a centred column over the brand glows.
+                Desktop: the page fills the space beside the side menu, under a
+                top bar, with the Today panel on the right of the main pages. */}
+            {inApp && breakpoint !== 'phone' && <GlassBackdrop />}
+            {showSidebar && (
+              <WebTopBar
+                profile={userProfile}
+                persona={desktopPersona}
+                tier={desktopTier}
+                title={innerBack ? PAGE_TITLE[currentScreen] : undefined}
+                onBack={innerBack ? () => navigateTo(innerBack) : undefined}
+                onNewPost={currentScreen === 'composer' ? undefined : () => openBlankComposer()}
+              />
+            )}
+            {showMobileBar && (
+              <MobileWebBar
+                persona={desktopPersona}
+                tier={desktopTier}
+                title={innerBack ? PAGE_TITLE[currentScreen] : undefined}
+                onBack={innerBack ? () => navigateTo(innerBack) : undefined}
+                onNewPost={currentScreen === 'composer' ? undefined : () => openBlankComposer()}
+                menu={(close) => renderMenu(close)}
+              />
+            )}
+            <View style={showSidebar ? styles.desktopRow : styles.fill}>
+        <EdgeSwipeBackWrapper
+          enabled={Boolean(getBackScreen(currentScreen))}
+          screenKey={currentScreen}
+          contentStyle={pageColumn ? [styles.column, { maxWidth: 720 }] : styles.fill}
+          renderUnderlay={() => {
+            const backTarget = getBackScreen(currentScreen);
+            return backTarget ? (
+              <UnderlayContext.Provider value>
+                <BleedContext.Provider value={columnBleed}>{renderScreen(backTarget)}</BleedContext.Provider>
+              </UnderlayContext.Provider>
+            ) : null;
+          }}
+          onSwipeBack={(bySwipe) => {
+            const backTarget = getBackScreen(currentScreen);
+            if (backTarget) {
+              swipedBack.current = bySwipe;
+              navigateTo(backTarget);
+            }
+          }}
+        >
+          <ScreenTransitionContainer
+            screenKey={currentScreen}
+            previousScreenKey={previousScreen}
+            transitionType={getTransitionType(currentScreen)}
+            direction={swipedBack.current ? 'swipe' : goingBack ? 'back' : 'forward'}
+          >
+          <BleedContext.Provider value={columnBleed}>{renderScreen(currentScreen)}</BleedContext.Provider>
           </ScreenTransitionContainer>
         </EdgeSwipeBackWrapper>
-            </View>
             {studioRail && <StudioRail kind={studioRail} persona={desktopPersona} tier={desktopTier} />}
             {showRail && (
               <TodayRail
@@ -1582,6 +1705,14 @@ export default function App() {
             </View>
           </View>
         </View>
+
+        {railTab && pageColumn && sideGap >= RAIL_WIDTH + 24 && (
+          <FloatingTabRail
+            activeTab={railTab}
+            onTabPress={(t) => railRef.current?.props.onTabPress(t)}
+            left={(sideGap - RAIL_WIDTH) / 2}
+          />
+        )}
 
         <UserProfileModal
           visible={showAccountsFromNote}
@@ -1616,6 +1747,8 @@ export default function App() {
       </View>
     </AccountActionsContext.Provider>
     </SafeAreaProvider>
+    </TabRailHostContext.Provider>
+    </GestureHandlerRootView>
   );
 }
 

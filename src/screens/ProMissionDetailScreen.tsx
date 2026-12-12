@@ -3,7 +3,6 @@ import {
   StyleSheet,
   View,
   ScrollView,
-  SafeAreaView,
   StatusBar,
   Pressable,
   Animated,
@@ -12,6 +11,7 @@ import {
   Platform,
   Dimensions,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text } from '../components/ui/AppText';
 import { BrandLogo } from '../components/BrandLogo';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
@@ -178,7 +178,7 @@ export const ProMissionDetailScreen: React.FC<ProMissionDetailScreenProps> = ({
               hitSlop={8}
             >
               <LinearGradient
-                colors={['#F59E0B', '#F59E0B', '#F59E0B']}
+                colors={['#F2C14E', '#F2C14E', '#F2C14E']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.proHeaderBadge}
@@ -228,7 +228,7 @@ export const ProMissionDetailScreen: React.FC<ProMissionDetailScreenProps> = ({
                 <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
                   <Path
                     d="M20 21V19C20 17.9 19.5 16.9 18.7 16.2C17.9 15.5 16.9 15 15.8 15H8.2C7.1 15 6.1 15.5 5.3 16.2C4.5 16.9 4 17.9 4 19V21"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -237,7 +237,7 @@ export const ProMissionDetailScreen: React.FC<ProMissionDetailScreenProps> = ({
                     cx="12"
                     cy="7"
                     r="4"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                   />
                 </Svg>
@@ -314,9 +314,9 @@ export const ProMissionDetailScreen: React.FC<ProMissionDetailScreenProps> = ({
                 </View>
               </View>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <View style={[styles.planMetricTile, { flex: 1, backgroundColor: '#FEF3C7', borderColor: '#FBBF24' }]}>
-                  <Text style={[styles.planMetricTileLabel, { color: '#B45309' }]}>🔥 FOCUS</Text>
-                  <Text style={[styles.planMetricTileVal, { color: '#B45309' }]}>Streak Lock</Text>
+                <View style={[styles.planMetricTile, { flex: 1, backgroundColor: '#FEF6E0', borderColor: '#F6D27A' }]}>
+                  <Text style={[styles.planMetricTileLabel, { color: '#946B0F' }]}>🔥 FOCUS</Text>
+                  <Text style={[styles.planMetricTileVal, { color: '#946B0F' }]}>Streak Lock</Text>
                 </View>
                 <View style={[styles.planMetricTile, { flex: 1, backgroundColor: '#EDE9FE', borderColor: '#DDD6FE' }]}>
                   <Text style={[styles.planMetricTileLabel, { color: '#582CDB' }]}>📈 SIGNAL</Text>
@@ -572,7 +572,7 @@ export const ProMissionDetailScreen: React.FC<ProMissionDetailScreenProps> = ({
                 <Text style={styles.signalProgressScore}>91 SCORE</Text>
               </View>
               <View style={styles.signalProgressTrack}>
-                <View style={[styles.signalProgressFill, { width: '91%', backgroundColor: '#F59E0B' }]} />
+                <View style={[styles.signalProgressFill, { width: '91%', backgroundColor: '#F2C14E' }]} />
               </View>
             </View>
           </View>
@@ -616,7 +616,7 @@ export const ProMissionDetailScreen: React.FC<ProMissionDetailScreenProps> = ({
               onPress={() => handleStartCreating('Personal lesson Reel (Jarvis AI Strategy)')}
             >
               <LinearGradient
-                colors={['#FDE68A', '#F59E0B', '#D97706']}
+                colors={['#F6DC94', '#F2C14E', '#D9A532']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.useAiStrategyBtnGradient}
@@ -724,14 +724,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     justifyContent: 'center',
     alignItems: 'center',
   },
   proHeaderBadgeText: {
     fontSize: 10,
     fontWeight: '900',
-    color: '#78350F',
+    color: '#5E430A',
     letterSpacing: 0.4,
   },
   headerRightGroup: {
@@ -754,7 +754,7 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 20,
     borderWidth: 2,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
@@ -782,9 +782,9 @@ const styles = StyleSheet.create({
   },
   proIntelligenceTagBox: {
     alignSelf: 'flex-start',
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     paddingHorizontal: 8,
     paddingVertical: 3.5,
     borderRadius: 6,
@@ -793,7 +793,7 @@ const styles = StyleSheet.create({
   proIntelligenceTagText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.6,
   },
   mainTitleText: {
@@ -834,7 +834,7 @@ const styles = StyleSheet.create({
   heroPlanTag: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.5,
     flexShrink: 1,
   },
@@ -1102,7 +1102,7 @@ const styles = StyleSheet.create({
   bestTimeHighlightText: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     marginBottom: 2,
   },
   bestTimeSubText: {
@@ -1131,7 +1131,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1EFE9',
   },
   histogramBarPeak: {
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
   },
   scheduleForTimeBtn: {
     backgroundColor: '#FAF8F5',
@@ -1174,7 +1174,7 @@ const styles = StyleSheet.create({
   signalValGreen: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#F59E0B',
+    color: '#F2C14E',
   },
   signalDivider: {
     height: 1,
@@ -1239,7 +1239,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: 'hidden',
     marginTop: 6,
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 10,
@@ -1250,7 +1250,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#FCD34D',
+    borderColor: '#F8DC92',
     borderRadius: 14,
   },
   useAiStrategyBtnText: {

@@ -1,20 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  StyleSheet,
-  ViewStyle,
-  Platform,
-  Easing,
-  StyleProp,
-  View,
-} from 'react-native';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { StyleSheet, ViewStyle, Platform, StyleProp, View, useWindowDimensions } from 'react-native';
+import Reanimated, { Easing, LayoutAnimationConfig, withSpring, withTiming } from 'react-native-reanimated';
 
 export type ScreenTransitionType = 'tab' | 'modal' | 'push' | 'fade';
+/** 'swipe' = the page was already swiped away, so the earlier one just fades up */
+export type ScreenDirection = 'forward' | 'back' | 'swipe';
 
 interface ScreenTransitionContainerProps {
   screenKey: string;
   previousScreenKey?: string;
   transitionType?: ScreenTransitionType;
+  direction?: ScreenDirection;
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }
@@ -28,147 +24,140 @@ const TAB_INDEX_MAP: Record<string, number> = {
   schedule: 4,
 };
 
+// The spring iOS uses for pushing a page: no bounce, quick start, soft landing
+const IOS_SPRING = { stiffness: 1000, damping: 500, mass: 3, overshootClamping: true };
+// Same feel on the web, as a curve
+const WEB_PUSH = 'cubic-bezier(0.32, 0.72, 0, 1)';
+const WEB_TAB = 'cubic-bezier(0.16, 1, 0.3, 1)';
+
+type Motion = { x: number; opacity: number; kind: 'push' | 'tab' | 'fade' };
+
+function motionFor(
+  screenKey: string,
+  previousScreenKey: string | undefined,
+  transitionType: ScreenTransitionType,
+  direction: ScreenDirection,
+  pushX: number,
+): Motion {
+  if (direction === 'back') return { x: -pushX, opacity: 1, kind: 'push' };
+  if (transitionType === 'tab') {
+    const prev = previousScreenKey && previousScreenKey in TAB_INDEX_MAP ? TAB_INDEX_MAP[previousScreenKey] : 0;
+    const curr = screenKey in TAB_INDEX_MAP ? TAB_INDEX_MAP[screenKey] : 0;
+    return { x: curr > prev ? 40 : curr < prev ? -40 : 0, opacity: 0.9, kind: 'tab' };
+  }
+  if (transitionType === 'push') return { x: pushX, opacity: 1, kind: 'push' };
+  return { x: 0, opacity: 0.6, kind: 'fade' };
+}
+
+/**
+ * Plays the screen-change animation. On phones it runs on the UI thread
+ * (Reanimated) and starts from the very first frame, so nothing jumps.
+ */
 export const ScreenTransitionContainer: React.FC<ScreenTransitionContainerProps> = ({
   screenKey,
   previousScreenKey,
   transitionType = 'tab',
+  direction = 'forward',
   children,
   style,
 }) => {
-  const animFade = useRef(new Animated.Value(1)).current;
-  const animTranslateX = useRef(new Animated.Value(0)).current;
-  const animTranslateY = useRef(new Animated.Value(0)).current;
+  const { width } = useWindowDimensions();
+  // How far a pushed page travels: about a third of a phone screen, like iOS
+  const pushX = Math.round(Math.min(width, 520) * 0.3);
 
-  // Web GPU state for 120fps hardware-composited transitions
-  const [webTransform, setWebTransform] = useState('translate3d(0, 0, 0)');
-  const [webOpacity, setWebOpacity] = useState(1);
-  const [webTransition, setWebTransition] = useState('none');
-
-  useEffect(() => {
-    let initialX = 0;
-    let initialY = 0;
-    let initialOpacity = 1;
-    const duration = 240;
-    const easing = Easing.bezier(0.16, 1, 0.3, 1); // Apple fluid momentum curve
-
-    if (transitionType === 'tab') {
-      const prevIdx =
-        previousScreenKey && previousScreenKey in TAB_INDEX_MAP
-          ? TAB_INDEX_MAP[previousScreenKey]
-          : 0;
-      const currIdx =
-        screenKey in TAB_INDEX_MAP ? TAB_INDEX_MAP[screenKey] : 0;
-
-      if (currIdx > prevIdx) {
-        initialX = 54; // Smooth horizontal slide from right
-      } else if (currIdx < prevIdx) {
-        initialX = -54; // Smooth horizontal slide from left
-      } else {
-        initialX = 0;
-      }
-      initialY = 0;
-      initialOpacity = 0.96; // Zero white flash, velvety soft entry
-    } else if (transitionType === 'push') {
-      initialX = 40;
-      initialY = 0;
-      initialOpacity = 0.94;
-    } else if (transitionType === 'modal') {
-      initialX = 0;
-      initialY = 18;
-      initialOpacity = 0.94;
-    } else {
-      initialX = 0;
-      initialY = 0;
-      initialOpacity = 0.96;
-    }
-
-    if (Platform.OS === 'web') {
-      // Step 1: Set initial offset with no transition
-      setWebTransition('none');
-      setWebTransform(`translate3d(${initialX}px, ${initialY}px, 0)`);
-      setWebOpacity(initialOpacity);
-
-      // Step 2: Next frame -> trigger GPU hardware animation at 120fps
-      const raf = requestAnimationFrame(() => {
-        setWebTransition('transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms cubic-bezier(0.16, 1, 0.3, 1)');
-        setWebTransform('translate3d(0, 0, 0)');
-        setWebOpacity(1);
-      });
-
-      return () => cancelAnimationFrame(raf);
-    } else {
-      // Native iOS / Android direct UI thread driver
-      animTranslateX.setValue(initialX);
-      animTranslateY.setValue(initialY);
-      animFade.setValue(initialOpacity);
-
-      Animated.parallel([
-        Animated.timing(animTranslateX, {
-          toValue: 0,
-          duration,
-          easing,
-          useNativeDriver: true,
-        }),
-        Animated.timing(animTranslateY, {
-          toValue: 0,
-          duration,
-          easing,
-          useNativeDriver: true,
-        }),
-        Animated.timing(animFade, {
-          toValue: 1,
-          duration,
-          easing,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }
-  }, [screenKey, previousScreenKey, transitionType]);
+  // The first screen of a fresh start just appears
+  const firstKey = useRef(screenKey);
+  const moved = useRef(false);
+  if (screenKey !== firstKey.current) moved.current = true;
+  // After a swipe the earlier page was already on show underneath, so it
+  // just stays put (an entering animation would hide it for a frame)
+  const motion = moved.current && direction !== 'swipe'
+    ? motionFor(screenKey, previousScreenKey, transitionType, direction, pushX)
+    : null;
 
   if (Platform.OS === 'web') {
     return (
-      <View
-        key={screenKey}
-        style={[
-          styles.container,
-          {
-            opacity: webOpacity,
-            transform: [{ translateX: 0 }], // fallback
-            ...(Platform.OS === 'web'
-              ? ({
-                  transform: webTransform,
-                  transition: webTransition,
-                  willChange: 'transform, opacity',
-                } as any)
-              : {}),
-          },
-          style,
-        ]}
-      >
-        {children}
-      </View>
+      <WebTransition key={screenKey} motion={motion} style={style}>
+        <LayoutAnimationConfig skipEntering={Boolean(motion)}>{children}</LayoutAnimationConfig>
+      </WebTransition>
     );
   }
 
+  // Runs on the UI thread once, when the new screen mounts
+  const x = motion?.x ?? 0;
+  const opacity = motion?.opacity ?? 1;
+  const kind = motion?.kind ?? 'fade';
+  const entering = motion
+    ? () => {
+        'worklet';
+        return {
+          initialValues: { opacity, transform: [{ translateX: x }] },
+          animations: {
+            opacity: withTiming(1, { duration: kind === 'fade' ? 220 : 260 }),
+            transform: [
+              {
+                translateX:
+                  kind === 'push'
+                    ? withSpring(0, IOS_SPRING)
+                    : withTiming(0, { duration: 280, easing: Easing.bezier(0.16, 1, 0.3, 1) }),
+              },
+            ],
+          },
+        };
+      }
+    : undefined;
+
   return (
-    <Animated.View
-      key={screenKey}
+    <Reanimated.View key={screenKey} entering={entering} style={[styles.container, style]}>
+      {/* The page moves as one piece: cards don't play their own fade-up on top of the slide */}
+      <LayoutAnimationConfig skipEntering={Boolean(motion)}>{children}</LayoutAnimationConfig>
+    </Reanimated.View>
+  );
+};
+
+/** Web: a CSS transition on the GPU, in its start position before the first paint */
+function WebTransition({
+  motion,
+  style,
+  children,
+}: {
+  motion: Motion | null;
+  style?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}) {
+  const [css, setCss] = useState({
+    transform: motion ? `translate3d(${motion.x}px, 0, 0)` : 'translate3d(0, 0, 0)',
+    opacity: motion ? motion.opacity : 1,
+    transition: 'none',
+  });
+
+  useLayoutEffect(() => {
+    if (!motion) return;
+    const ms = motion.kind === 'push' ? 420 : motion.kind === 'fade' ? 220 : 280;
+    const curve = motion.kind === 'push' ? WEB_PUSH : WEB_TAB;
+    const raf = requestAnimationFrame(() => {
+      setCss({
+        transform: 'translate3d(0, 0, 0)',
+        opacity: 1,
+        transition: `transform ${ms}ms ${curve}, opacity ${Math.min(ms, 260)}ms ${WEB_TAB}`,
+      });
+    });
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <View
       style={[
         styles.container,
-        {
-          opacity: animFade,
-          transform: [
-            { translateX: animTranslateX },
-            { translateY: animTranslateY },
-          ],
-        },
+        { opacity: css.opacity, ...({ transform: css.transform, transition: css.transition, willChange: 'transform, opacity' } as any) },
         style,
       ]}
     >
       {children}
-    </Animated.View>
+    </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
   container: {
@@ -176,10 +165,5 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     backgroundColor: '#FAF8F5',
-    ...(Platform.OS === 'web'
-      ? ({
-          willChange: 'transform, opacity',
-        } as any)
-      : {}),
   },
 });

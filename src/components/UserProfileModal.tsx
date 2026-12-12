@@ -1,3 +1,5 @@
+import { deleteMyVoice, useMyVoice } from '../config/myVoice';
+import { REMINDER_TIMES, disableReminder, enableReminder, remindersSupported, timeLabel, useReminder } from '../config/reminders';
 import React, { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
@@ -22,6 +24,7 @@ import { GlassCard } from './glass/GlassCard';
 import { PlatformRow } from './onboarding/PlatformRow';
 import { PlatformLogo, type PlatformLogoType } from './onboarding/PlatformLogo';
 import { ds, goldTokens } from '../theme/colors';
+import { setAIConsent, useConsent as useAIConsent } from '../config/consent';
 import { isDeleteConfirmed } from '../api/account';
 import { openLegalPage } from '../compliance/legal';
 import { AccountActionsContext } from './accountActions';
@@ -216,7 +219,7 @@ function HeroAvatar({ source, pro }: { source: any; pro: boolean }) {
   const tint = pro ? ds.gold : ds.purple;
   return (
     <View style={styles.heroAvatarWrap}>
-      <Animated.View pointerEvents="none" style={[styles.heroGlow, { backgroundColor: pro ? 'rgba(245, 158, 11, 0.35)' : 'rgba(91, 62, 232, 0.28)' }, glowStyle]} />
+      <Animated.View pointerEvents="none" style={[styles.heroGlow, { backgroundColor: pro ? 'rgba(242, 193, 78, 0.35)' : 'rgba(91, 62, 232, 0.28)' }, glowStyle]} />
       <View style={[styles.heroRing, { borderColor: tint }]}>
         {source ? (
           <Animated.Image key={typeof source === 'object' && 'uri' in source ? source.uri : String(source)} entering={FadeIn.duration(260)} source={source} style={styles.heroImg} resizeMode="cover" />
@@ -332,6 +335,88 @@ function SettingRow({ title, body, value, onChange }: { title: string; body: str
   );
 }
 
+// Daily check-in reminder: real, set on the phone (see config/reminders)
+function CheckInReminderRow() {
+  const r = useReminder();
+  if (!remindersSupported) return null;
+  const toggle = (on: boolean) => {
+    if (on) enableReminder(r.hour, r.minute);
+    else disableReminder();
+  };
+  return (
+    <>
+      <View style={styles.setRow}>
+        <View style={styles.flex}>
+          <Text style={styles.setTitle}>Daily check-in reminder</Text>
+          <Text style={styles.setBody}>
+            {r.blocked
+              ? 'Notifications are off for PostStreak in your phone’s Settings'
+              : r.enabled
+                ? `Every day at ${timeLabel(r.hour, r.minute)}`
+                : 'A gentle nudge once a day'}
+          </Text>
+        </View>
+        <Toggle value={r.enabled} onChange={toggle} label="Daily check-in reminder" />
+      </View>
+      {r.enabled ? (
+        <View style={styles.remTimes}>
+          {REMINDER_TIMES.map((t) => {
+            const on = t.hour === r.hour && t.minute === r.minute;
+            return (
+              <Pressable
+                key={t.label}
+                onPress={() => {
+                  tick();
+                  enableReminder(t.hour, t.minute);
+                }}
+                style={[styles.remChip, on && styles.remChipOn, pointer]}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                accessibilityLabel={`${t.label}, ${timeLabel(t.hour, t.minute)}`}
+              >
+                <Text style={[styles.remChipText, on && styles.remChipTextOn]}>{timeLabel(t.hour, t.minute)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+      <View style={styles.setLine} />
+    </>
+  );
+}
+
+// Delete my voice: shown once a voice is set up; asks before deleting
+function DeleteVoiceRow() {
+  const v = useMyVoice();
+  const [sure, setSure] = useState(false);
+  if (v.status === 'none') return null;
+  return (
+    <>
+      <View style={styles.setLine} />
+      <View style={styles.setRow}>
+        <View style={styles.flex}>
+          <Text style={styles.setTitle}>Your voice</Text>
+          <Text style={styles.setBody}>
+            {sure ? 'This deletes your recordings and AI voice. You can set it up again later.' : v.status === 'ready' ? 'Ready for voiceovers' : 'Being prepared'}
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => {
+            if (!sure) return setSure(true);
+            deleteMyVoice();
+            setSure(false);
+          }}
+          style={[styles.delBtn, sure && styles.delBtnSure, pointer]}
+          accessibilityRole="button"
+          accessibilityLabel={sure ? 'Yes, delete my voice' : 'Delete my voice'}
+        >
+          <Text style={[styles.delText, sure && styles.delTextSure]}>{sure ? 'Yes, delete' : 'Delete'}</Text>
+        </Pressable>
+      </View>
+    </>
+  );
+}
+
 /** A tappable settings row (opens a page or starts an action) */
 function LinkRow({ title, body, onPress, danger, testID }: { title: string; body?: string; onPress: () => void; danger?: boolean; testID?: string }) {
   return (
@@ -377,6 +462,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   const onDeleteAccount = onDeleteAccountProp ?? accountActions.onDeleteAccount;
   const isPro = initialProfile?.tier === 'pro' || initialProfile?.tier === 'founding';
   const isNew = (initialProfile?.userPersona ?? 'new') === 'new';
+  const consent = useConsent();
   const tabs: Tab[] = STAGE_2_ENABLED ? ['profile', 'accounts', 'badge', 'settings'] : ['profile', 'accounts', 'settings'];
 
   const [tab, setTab] = useState<Tab>(toTab(initialSubTab));
@@ -400,7 +486,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const outTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const settings = useSyncExternalStore(subscribePrefs, () => prefs, () => prefs);
-  const consent = useConsent();
+  const aiConsent = useAIConsent();
 
   // Fresh copy of the profile each time the sheet opens
   useEffect(() => {
@@ -760,15 +846,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
 
   const settingsTab = (
     <>
-      {/* Only real, server-backed notification settings live here. */}
-      {productEmails !== null ? (
-        <>
-          <Text style={[styles.section, { marginTop: 0 }]}>Notifications</Text>
-          <GlassCard strong radius={22} padding={0}>
-            <SettingRow title="Product emails" body="Tips and updates from PostStreak. Account and payment emails always come through" value={productEmails} onChange={changeProductEmails} />
-          </GlassCard>
-        </>
-      ) : null}
+      <Text style={[styles.section, { marginTop: 0 }]}>Notifications</Text>
+      <GlassCard strong radius={22} padding={0}>
+        <CheckInReminderRow />
+        {productEmails !== null ? <SettingRow title="Product emails" body="Tips and updates from PostStreak. Account and payment emails always come through" value={productEmails} onChange={changeProductEmails} /> : null}
+      </GlassCard>
 
       {Platform.OS !== 'web' ? (
         <>
@@ -782,11 +864,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
       <Text style={styles.section}>Privacy</Text>
       <GlassCard strong radius={22} padding={0}>
         <SettingRow
+          title="AI features"
+          body="Send the content you choose to our AI partners to write, voice and edit"
+          value={aiConsent.ai === 'granted'}
+          onChange={(v) => setAIConsent(v)}
+        />
+        <View style={styles.setLine} />
+        <SettingRow
           title="Usage analytics"
           body="Help us improve PostStreak by measuring which screens get used. Off until you allow it."
           value={consent.state === 'granted'}
           onChange={(v) => void consentStore.set(v ? 'granted' : 'denied')}
         />
+        <DeleteVoiceRow />
       </GlassCard>
 
       {/* v1 is free-only: there is no plan to show unless the creator is a Pro member */}
@@ -977,6 +1067,15 @@ const styles = StyleSheet.create({
   link: { fontSize: 13.5, fontWeight: '800', color: ds.purple },
 
   setRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  delBtn: { paddingHorizontal: 14, height: 34, justifyContent: 'center', borderRadius: 999, borderWidth: 1.5, borderColor: ds.line },
+  delBtnSure: { backgroundColor: '#E5484D', borderColor: '#E5484D' },
+  delText: { fontSize: 13, fontWeight: '800', color: '#C0392B' },
+  delTextSure: { color: '#FFFFFF' },
+  remTimes: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 14, marginTop: -4 },
+  remChip: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, borderWidth: 1.5, borderColor: ds.line },
+  remChipOn: { borderColor: ds.purple, backgroundColor: 'rgba(237, 233, 254, 0.9)' },
+  remChipText: { fontSize: 13, fontWeight: '700', color: ds.text2 },
+  remChipTextOn: { color: ds.purple },
   setLine: { height: 1, marginHorizontal: 14, backgroundColor: 'rgba(23, 20, 32, 0.06)' },
   setTitle: { fontSize: 15, fontWeight: '800', color: ds.ink },
   setBody: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: ds.text3, marginTop: 2 },

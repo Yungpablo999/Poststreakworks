@@ -1,8 +1,16 @@
+import { Alert, Linking, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Platform } from 'react-native';
 
 // Real camera + camera-roll access for the composer (works in Expo Go).
 // Returns null when the creator cancels or declines permission.
+//
+// Permissions are only asked for at the moment they're needed:
+// - Picking photos needs no permission (the system picker only hands over
+//   the photos the person chooses).
+// - Picking videos asks for photo access once (iOS needs it to read the
+//   original video file).
+// - Filming asks for the camera (and microphone for sound).
+// If someone has said no, we explain why and offer to open Settings.
 
 export type PickedMedia = {
   uri: string;
@@ -33,9 +41,26 @@ const toPicked = (res: ImagePicker.ImagePickerResult): PickedMedia | null => {
   };
 };
 
+/** Friendly explanation with a shortcut to the app's page in Settings. */
+function explainBlocked(what: 'camera' | 'photos') {
+  if (Platform.OS === 'web') return;
+  const title = what === 'camera' ? 'Camera is turned off' : 'Photo access is turned off';
+  const body =
+    what === 'camera'
+      ? 'PostStreak needs your camera to film posts. You can turn it on in Settings.'
+      : 'PostStreak needs access to your videos to add them to your posts. You can turn it on in Settings.';
+  Alert.alert(title, body, [
+    { text: 'Not now', style: 'cancel' },
+    { text: 'Open Settings', onPress: () => Linking.openSettings() },
+  ]);
+}
+
 export async function captureWithCamera(want: Want): Promise<PickedMedia | null> {
   const perm = await ImagePicker.requestCameraPermissionsAsync();
-  if (!perm.granted) return null;
+  if (!perm.granted) {
+    if (!perm.canAskAgain) explainBlocked('camera');
+    return null;
+  }
   const res = await ImagePicker.launchCameraAsync({
     mediaTypes: typesFor(want),
     videoMaxDuration: 180,
@@ -45,8 +70,13 @@ export async function captureWithCamera(want: Want): Promise<PickedMedia | null>
 }
 
 export async function pickFromLibrary(want: Want): Promise<PickedMedia | null> {
-  const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!perm.granted) return null;
+  if (want === 'video') {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      if (!perm.canAskAgain) explainBlocked('photos');
+      return null;
+    }
+  }
   const res = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: typesFor(want),
     quality: 1,
@@ -56,8 +86,6 @@ export async function pickFromLibrary(want: Want): Promise<PickedMedia | null> {
 
 /** Several photos at once (for a carousel). Returns their URIs, or [] if cancelled. */
 export async function pickPhotos(limit = 10): Promise<string[]> {
-  const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!perm.granted) return [];
   const res = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsMultipleSelection: true,

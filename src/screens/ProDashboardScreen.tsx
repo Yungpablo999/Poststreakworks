@@ -6,7 +6,6 @@ import {
   ScrollView,
   Platform,
   Image,
-  SafeAreaView,
   StatusBar,
   Animated,
   Modal,
@@ -15,6 +14,7 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
 import { BrandLogo } from '../components/BrandLogo';
 import { HomeDayZero } from '../components/home/HomeDayZero';
@@ -38,12 +38,12 @@ export const TinyGoldCheck = ({ size = 13 }: { size?: number }) => (
       width: size,
       height: size,
       borderRadius: size / 2,
-      backgroundColor: '#F59E0B',
+      backgroundColor: '#F2C14E',
       borderWidth: 1.5,
       borderColor: '#FFFFFF',
       justifyContent: 'center',
       alignItems: 'center',
-      shadowColor: '#F59E0B',
+      shadowColor: '#F2C14E',
       shadowOffset: { width: 0, height: 1 },
       shadowOpacity: 0.12,
       shadowRadius: 2,
@@ -633,7 +633,7 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                 <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
                   <Path
                     d="M20 21V19C20 17.9 19.5 16.9 18.7 16.2C17.9 15.5 16.9 15 15.8 15H8.2C7.1 15 6.1 15.5 5.3 16.2C4.5 16.9 4 17.9 4 19V21"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -642,7 +642,7 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                     cx="12"
                     cy="7"
                     r="4"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                   />
                 </Svg>
@@ -735,7 +735,7 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
 
           {/* PRO DAY 1 QUICKSTART ACCELERATOR CARD */}
           {isNewUser && (
-            <View style={[styles.dashboardCard, { borderColor: '#F59E0B', backgroundColor: '#FFFBEB' }]}>
+            <View style={[styles.dashboardCard, { borderColor: '#F2C14E', backgroundColor: '#FFFBEF' }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 8 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                   <View style={{ width: 18, height: 18, justifyContent: 'center', alignItems: 'center', flexShrink: 0 }}>
@@ -750,7 +750,7 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                     JARVIS PRO DAY 1 ACCELERATOR
                   </Text>
                 </View>
-                <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 100, flexShrink: 0 }}>
+                <View style={{ backgroundColor: '#FEF6E0', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 100, flexShrink: 0 }}>
                   <Text style={styles.acceleratorBadgeEyebrowText}>
                     1 OF 4 COMPLETED
                   </Text>
@@ -776,7 +776,7 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                       paddingHorizontal: 10,
                       borderRadius: 10,
                       borderWidth: 1,
-                      borderColor: '#FDE68A',
+                      borderColor: '#F6DC94',
                       gap: 8,
                       overflow: 'hidden',
                     },
@@ -784,7 +784,7 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                   ]}
                 >
                   <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                    <Text style={{ color: '#D97706', fontWeight: '800', fontSize: 12, flexShrink: 0, lineHeight: 14 }}>●</Text>
+                    <Text style={{ color: '#D9A532', fontWeight: '800', fontSize: 12, flexShrink: 0, lineHeight: 14 }}>●</Text>
                     <Text
                       style={{ flex: 1, fontSize: sFont(11.5), color: '#1F2937', fontWeight: '700' }}
                       numberOfLines={1}
@@ -795,7 +795,7 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                       Calibrate AI Voice Studio (Record sample)
                     </Text>
                   </View>
-                  <Text style={{ fontSize: sFont(10.5), color: '#B45309', fontWeight: '800', letterSpacing: 0.3, flexShrink: 0 }} numberOfLines={1}>OPEN ›</Text>
+                  <Text style={{ fontSize: sFont(10.5), color: '#946B0F', fontWeight: '800', letterSpacing: 0.3, flexShrink: 0 }} numberOfLines={1}>OPEN ›</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => (onOpenCreate ? onOpenCreate() : undefined)}
@@ -809,7 +809,7 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                       paddingHorizontal: 10,
                       borderRadius: 10,
                       borderWidth: 1,
-                      borderColor: '#FDE68A',
+                      borderColor: '#F6DC94',
                       gap: 8,
                       overflow: 'hidden',
                     },
@@ -842,7 +842,7 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                       paddingHorizontal: 10,
                       borderRadius: 10,
                       borderWidth: 1,
-                      borderColor: '#FDE68A',
+                      borderColor: '#F6DC94',
                       gap: 8,
                       overflow: 'hidden',
                     },
@@ -1122,7 +1122,7 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
 
             <View style={styles.xpTrackBg}>
               <LinearGradient
-                colors={['#6366F1', '#8B5CF6', '#F59E0B', '#F59E0B']}
+                colors={['#6366F1', '#8B5CF6', '#F2C14E', '#F2C14E']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={[styles.xpTrackFill, { width: '0%' }]}
@@ -1327,9 +1327,9 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                       Streak
                     </Text>
                   </View>
-                  <View style={[styles.calendarStatCard, { backgroundColor: '#FEF9C3', borderColor: '#F59E0B' }]}>
+                  <View style={[styles.calendarStatCard, { backgroundColor: '#FEF9C3', borderColor: '#F2C14E' }]}>
                     <Text
-                      style={[styles.calendarStatValue, { color: '#B45309' }]}
+                      style={[styles.calendarStatValue, { color: '#946B0F' }]}
                       numberOfLines={1}
                       adjustsFontSizeToFit
                       minimumFontScale={0.85}
@@ -1592,7 +1592,7 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                       <Text style={styles.legendLabel}>Completed (✓)</Text>
                     </View>
                     <View style={styles.legendItem}>
-                      <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
+                      <View style={[styles.legendDot, { backgroundColor: '#F2C14E' }]} />
                       <Text style={styles.legendLabel}>Autopilot (⚡)</Text>
                     </View>
                     <View style={styles.legendItem}>
@@ -1735,9 +1735,9 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                     <View
                       style={{
                         flex: 1,
-                        backgroundColor: 'rgba(245, 158, 11, 0.25)',
+                        backgroundColor: 'rgba(242, 193, 78, 0.25)',
                         borderWidth: 1,
-                        borderColor: '#F59E0B',
+                        borderColor: '#F2C14E',
                         paddingHorizontal: 6,
                         paddingVertical: 5,
                         borderRadius: 8,
@@ -1746,7 +1746,7 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                       }}
                     >
                       <Text
-                        style={{ fontSize: sFont(11), fontWeight: '700', color: '#FDE68A', textAlign: 'center' }}
+                        style={{ fontSize: sFont(11), fontWeight: '700', color: '#F6DC94', textAlign: 'center' }}
                         numberOfLines={1}
                       >
                         ⚡ +350 XP
@@ -1819,7 +1819,7 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                   }}
                 >
                   <LinearGradient
-                    colors={['#FDE68A', '#F59E0B', '#D97706']}
+                    colors={['#F6DC94', '#F2C14E', '#D9A532']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.modalGoldBtnGradient}
@@ -1888,14 +1888,14 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                     </View>
                     <View style={styles.heroXpTrackBg}>
                       <LinearGradient
-                        colors={['#FDE68A', '#F59E0B', '#D97706']}
+                        colors={['#F6DC94', '#F2C14E', '#D9A532']}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 0 }}
                         style={[styles.heroXpTrackFill, { width: '0%' }]}
                       />
                     </View>
                     <Text style={styles.heroXpRemainingSub}>
-                      🔥 Only 100 XP needed to unlock <Text style={{ fontWeight: '700', color: '#FDE68A' }}>Level 2 Content Creator</Text>
+                      🔥 Only 100 XP needed to unlock <Text style={{ fontWeight: '700', color: '#F6DC94' }}>Level 2 Content Creator</Text>
                     </Text>
                   </View>
                 </LinearGradient>
@@ -1972,7 +1972,7 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                   }}
                 >
                   <LinearGradient
-                    colors={['#FDE68A', '#F59E0B', '#D97706']}
+                    colors={['#F6DC94', '#F2C14E', '#D9A532']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.modalGoldBtnGradient}
@@ -2092,13 +2092,13 @@ const styles = StyleSheet.create({
     paddingVertical: 2.5,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FEF3C7',
-    backgroundColor: '#FFFBEB',
+    borderColor: '#FEF6E0',
+    backgroundColor: '#FFFBEF',
   },
   proHeaderBadgeText: {
     fontSize: 9.5,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
     letterSpacing: 0.4,
   },
   headerRightGroup: {
@@ -2148,7 +2148,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   profilePhotoBtnPro: {
-    borderColor: '#D97706',
+    borderColor: '#D9A532',
     borderWidth: 1.5,
   },
   headerCustomAvatarImage: {
@@ -2198,17 +2198,17 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   proPlanTagBox: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FEF3C7',
+    borderColor: '#FEF6E0',
   },
   proPlanTagText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.66,
     lineHeight: 14,
   },
@@ -2288,7 +2288,7 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   proPillActiveGold: {
-    backgroundColor: '#D97706',
+    backgroundColor: '#D9A532',
     paddingHorizontal: 9,
     paddingVertical: 4.5,
     borderRadius: 10,
@@ -2324,21 +2324,21 @@ const styles = StyleSheet.create({
   acceleratorEyebrowText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#92400E',
+    color: '#7A570C',
     letterSpacing: 0.66,
     flex: 1,
   },
   acceleratorBadgeEyebrowText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.66,
   },
   acceleratorActivatedText: {
     fontSize: 14,
     lineHeight: 20.3,
     letterSpacing: 0,
-    color: '#92400E',
+    color: '#7A570C',
     fontWeight: '600',
     flex: 1,
   },
@@ -2642,12 +2642,12 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 14,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     justifyContent: 'center',
     alignItems: 'center',
   },
   proPriorityPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -2656,7 +2656,7 @@ const styles = StyleSheet.create({
   proPriorityText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.66,
   },
   brandQuestSubLabel: {
@@ -3047,10 +3047,10 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
   },
   monthChipCurrentDotActive: {
-    backgroundColor: '#FBBF24',
+    backgroundColor: '#F6D27A',
     borderWidth: 0.8,
     borderColor: '#FFFFFF',
   },
@@ -3171,7 +3171,7 @@ const styles = StyleSheet.create({
   },
   calendarCellScheduled: {
     backgroundColor: '#FEF9C3',
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   calendarCellFreeze: {
     backgroundColor: '#E0F2FE',
@@ -3194,7 +3194,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   calendarCellTextScheduled: {
-    color: '#B45309',
+    color: '#946B0F',
   },
   calendarCellTextFreeze: {
     color: '#0284C7',
@@ -3417,7 +3417,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     borderWidth: 1.5,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -3440,7 +3440,7 @@ const styles = StyleSheet.create({
   heroXpCurrentText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FDE68A',
+    color: '#F6DC94',
   },
   heroXpTargetText: {
     fontSize: 11,
@@ -3540,22 +3540,22 @@ const styles = StyleSheet.create({
     color: '#582CDB',
   },
   nextLevelPreviewBox: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     marginTop: 12,
   },
   nextLevelPreviewTitle: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     marginBottom: 4,
   },
   nextLevelPreviewBody: {
     fontSize: 11,
-    color: '#B45309',
+    color: '#946B0F',
     lineHeight: 16,
     fontWeight: '600',
   },
@@ -3563,7 +3563,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: 'hidden',
     marginTop: 8,
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 8,
@@ -3576,7 +3576,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   modalGoldActionBtnText: {
     color: '#0C0A12',

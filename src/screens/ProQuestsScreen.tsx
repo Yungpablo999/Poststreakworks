@@ -6,12 +6,12 @@ import {
   ScrollView,
   Platform,
   Image,
-  SafeAreaView,
   StatusBar,
   Animated,
   Modal,
   Dimensions,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text } from '../components/ui/AppText';
 import { STAGE_2_ENABLED } from '../config/features';
 import { CheckInCard } from '../components/CheckInCard';
@@ -33,12 +33,12 @@ export const TinyGoldCheck = ({ size = 13 }: { size?: number }) => (
       width: size,
       height: size,
       borderRadius: size / 2,
-      backgroundColor: '#F59E0B',
+      backgroundColor: '#F2C14E',
       borderWidth: 1.5,
       borderColor: '#FFFFFF',
       justifyContent: 'center',
       alignItems: 'center',
-      shadowColor: '#F59E0B',
+      shadowColor: '#F2C14E',
       shadowOffset: { width: 0, height: 1 },
       shadowOpacity: 0.12,
       shadowRadius: 2,
@@ -352,7 +352,7 @@ export const ProQuestsScreen: React.FC<ProQuestsScreenProps> = ({
                 <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
                   <Path
                     d="M20 21V19C20 17.9 19.5 16.9 18.7 16.2C17.9 15.5 16.9 15 15.8 15H8.2C7.1 15 6.1 15.5 5.3 16.2C4.5 16.9 4 17.9 4 19V21"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -361,7 +361,7 @@ export const ProQuestsScreen: React.FC<ProQuestsScreenProps> = ({
                     cx="12"
                     cy="7"
                     r="4"
-                    stroke="#F59E0B"
+                    stroke="#F2C14E"
                     strokeWidth="2.3"
                   />
                 </Svg>
@@ -1548,7 +1548,7 @@ export const ProQuestsScreen: React.FC<ProQuestsScreenProps> = ({
                   </View>
 
                   <Text style={styles.sqmRemainingHint}>
-                    🔥 <Text style={{ fontWeight: '700', color: '#FDE68A' }}>3 Reels remaining</Text> to claim the shared +750 XP reward and Creator Crown!
+                    🔥 <Text style={{ fontWeight: '700', color: '#F6DC94' }}>3 Reels remaining</Text> to claim the shared +750 XP reward and Creator Crown!
                   </Text>
                 </LinearGradient>
 
@@ -1665,7 +1665,7 @@ export const ProQuestsScreen: React.FC<ProQuestsScreenProps> = ({
                       <Text style={styles.sqmMilestoneText}>Phase 2: Complete 1 Duo Split-Screen Duet (+250 XP Unlocked)</Text>
                     </View>
                     <View style={styles.sqmMilestoneRow}>
-                      <Text style={{ fontSize: 13, color: '#F59E0B' }}>⚡</Text>
+                      <Text style={{ fontSize: 13, color: '#F2C14E' }}>⚡</Text>
                       <Text style={[styles.sqmMilestoneText, { color: '#171420', fontWeight: '800' }]}>
                         Phase 3: Reach 8 Total Reels (3 remaining to claim +750 XP Crown!)
                       </Text>
@@ -2044,7 +2044,7 @@ export const ProQuestsScreen: React.FC<ProQuestsScreenProps> = ({
                   <View style={styles.duelStakesCard}>
                     <Text style={styles.duelStakesTitle}>🏆 LIVE DUEL ROUND REWARDS</Text>
                     <Text style={styles.duelStakesSub}>
-                      Winning squad receives <Text style={{ fontWeight: '700', color: '#B45309' }}>+500 XP Live Duel Reward</Text>, a 7-Day Streak Shield, and the Live Duel Champion Crown!
+                      Winning squad receives <Text style={{ fontWeight: '700', color: '#946B0F' }}>+500 XP Live Duel Reward</Text>, a 7-Day Streak Shield, and the Live Duel Champion Crown!
                     </Text>
                   </View>
                 </View>
@@ -2587,12 +2587,12 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FBBF24',
+    borderColor: '#F6D27A',
   },
   proHeaderBadgeText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.3,
   },
   headerRightGroup: {
@@ -2642,7 +2642,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   profilePhotoBtnPro: {
-    borderColor: '#F59E0B',
+    borderColor: '#F2C14E',
     borderWidth: 2,
   },
   headerCustomAvatarImage: {
@@ -2755,18 +2755,18 @@ const styles = StyleSheet.create({
   },
   todayQuestTagBox: {
     alignSelf: 'flex-start',
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FEF3C7',
+    borderColor: '#FEF6E0',
     marginBottom: 10,
   },
   todayQuestTagText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
     letterSpacing: 0.3,
   },
   todayQuestTitle: {
@@ -2970,7 +2970,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 8,
@@ -3084,7 +3084,7 @@ const styles = StyleSheet.create({
     color: '#582CDB',
   },
   groupRewardPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -3092,7 +3092,7 @@ const styles = StyleSheet.create({
   groupRewardPillText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
   },
   squadQuestTitle: {
     fontSize: 16,
@@ -3302,8 +3302,8 @@ const styles = StyleSheet.create({
     borderColor: '#E9D5FF',
   },
   duelStatusRowBehind: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
+    backgroundColor: '#FFFBEF',
+    borderColor: '#F6DC94',
   },
   duelStatusRowTied: {
     backgroundColor: '#F8FAFC',
@@ -3318,7 +3318,7 @@ const styles = StyleSheet.create({
     color: '#6D28D9',
   },
   duelStatusTextBehind: {
-    color: '#B45309',
+    color: '#946B0F',
   },
   duelStatusTextTied: {
     color: '#475569',
@@ -3378,7 +3378,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     justifyContent: 'center',
     alignItems: 'center',
     flexShrink: 0,
@@ -3400,9 +3400,9 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   proPriorityBadgePill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,
@@ -3412,7 +3412,7 @@ const styles = StyleSheet.create({
   proPriorityBadgePillText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.2,
   },
   brandQuestBadgePill: {
@@ -3448,9 +3448,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   bountyRewardPill: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     borderWidth: 1,
-    borderColor: '#FEF3C7',
+    borderColor: '#FEF6E0',
     paddingHorizontal: 8,
     paddingVertical: 3.5,
     borderRadius: 8,
@@ -3461,13 +3461,13 @@ const styles = StyleSheet.create({
   bountyPillAmountGold: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#D97706',
+    color: '#D9A532',
     lineHeight: 14,
   },
   bountyPillLabelGold: {
     fontSize: 8,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     marginTop: 1,
     textTransform: 'uppercase',
     letterSpacing: 0.3,
@@ -3622,7 +3622,7 @@ const styles = StyleSheet.create({
   darkCardTag: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#F59E0B',
+    color: '#F2C14E',
     letterSpacing: 0.5,
     flex: 1,
     minWidth: 0,
@@ -3856,7 +3856,7 @@ const styles = StyleSheet.create({
   completedXpBadge: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
   },
   completedChevron: {
     fontSize: 13,
@@ -3893,9 +3893,9 @@ const styles = StyleSheet.create({
     marginVertical: 12,
   },
   completedModalXpPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 10,
@@ -3903,7 +3903,7 @@ const styles = StyleSheet.create({
   completedModalXpPillText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#D97706',
+    color: '#D9A532',
   },
   completedModalBadgePill: {
     backgroundColor: '#F8FAFC',
@@ -4037,7 +4037,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   proPriorityPillModal: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -4046,7 +4046,7 @@ const styles = StyleSheet.create({
   proPriorityPillModalText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
   },
 
   /* BRAND MODAL ULTRA-LUXURY STYLES */
@@ -4072,18 +4072,18 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   brandModalProPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     alignSelf: 'flex-start',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
   },
   brandModalProPillText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.5,
   },
   brandModalTitle: {
@@ -4110,39 +4110,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     marginBottom: 12,
   },
   brandModalBountyLabel: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.5,
   },
   brandModalBountyValue: {
     fontSize: 20,
     fontWeight: '900',
-    color: '#92400E',
+    color: '#7A570C',
     marginTop: 1,
   },
   brandModalBountyBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 7,
     paddingVertical: 3.5,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FCD34D',
+    borderColor: '#F8DC92',
     flexShrink: 0,
   },
   brandModalBountyBadgeText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   brandSpecSheet: {
     backgroundColor: '#FAF9F6',
@@ -4161,7 +4161,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -4252,7 +4252,7 @@ const styles = StyleSheet.create({
     color: '#6D28D9',
   },
   brandSpecProgressTag: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 4,
@@ -4260,7 +4260,7 @@ const styles = StyleSheet.create({
   brandSpecProgressTagText: {
     fontSize: 8.5,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   brandSpecMatchTag: {
     backgroundColor: '#DCFCE7',
@@ -4354,7 +4354,7 @@ const styles = StyleSheet.create({
   oppBounty: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
   },
   /* OPPORTUNITY MODAL SELECTION STYLES */
   oppChoiceCard: {
@@ -4378,11 +4378,11 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     flexShrink: 0,
   },
   oppChoiceIconBoxPurple: {
@@ -4415,18 +4415,18 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   oppChoiceBadgeGold: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     flexShrink: 0,
   },
   oppChoiceBadgeGoldText: {
     fontSize: 8.5,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   oppChoiceBadgePurple: {
     backgroundColor: '#EDE9FE',
@@ -4538,7 +4538,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
@@ -4608,7 +4608,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 12,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -4691,7 +4691,7 @@ const styles = StyleSheet.create({
   sqmTimerText: {
     fontSize: 9.5,
     fontWeight: '700',
-    color: '#FDE68A',
+    color: '#F6DC94',
   },
   sqmTrackBg: {
     height: 7,
@@ -4796,7 +4796,7 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   sqmHostBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 3,
@@ -4804,7 +4804,7 @@ const styles = StyleSheet.create({
   sqmHostBadgeText: {
     fontSize: 7.5,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
   },
   sqmTopBadge: {
     backgroundColor: '#582CDB',
@@ -4829,7 +4829,7 @@ const styles = StyleSheet.create({
     color: '#15803D',
   },
   sqmScoreBadgePending: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: 6,
@@ -4837,7 +4837,7 @@ const styles = StyleSheet.create({
   sqmScoreBadgePendingText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   sqmScoreBadgeScheduled: {
     backgroundColor: '#EDE9FE',
@@ -5041,7 +5041,7 @@ const styles = StyleSheet.create({
   duelScoreInfoPillText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#FDE68A',
+    color: '#F6DC94',
   },
   duelScoreBreakdownToggleBtn: {
     alignItems: 'center',
@@ -5068,7 +5068,7 @@ const styles = StyleSheet.create({
   duelPointRulesTitle: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#FDE68A',
+    color: '#F6DC94',
     letterSpacing: 0.5,
   },
   duelPointRulesGrid: {
@@ -5155,7 +5155,7 @@ const styles = StyleSheet.create({
   duelVsCenterText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#FDE68A',
+    color: '#F6DC94',
   },
   duelScoreTeamOpp: {
     fontSize: 10.5,
@@ -5197,7 +5197,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   duelTugFillOpp: {
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     height: '100%',
   },
   duelTugSubText: {
@@ -5240,7 +5240,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
     marginTop: 5,
   },
   duelActivityTitle: {
@@ -5270,7 +5270,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -5335,23 +5335,23 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   duelStakesCard: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FEF6E0',
     borderRadius: 12,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     marginBottom: 10,
   },
   duelStakesTitle: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.5,
     marginBottom: 2,
   },
   duelStakesSub: {
     fontSize: 11,
-    color: '#B45309',
+    color: '#946B0F',
     lineHeight: 15,
   },
 
@@ -5441,7 +5441,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -12,6 +12,7 @@ import { HomeNavIcon, CreateNavIcon, QuestsNavIcon, GrowthNavIcon } from '../Flo
 import type { UserProfileData } from '../UserProfileModal';
 import { ds, goldTokens } from '../../theme/colors';
 import { SIDEBAR_W } from '../../hooks/useBreakpoint';
+import { DESIGN_MODE } from '../../config/designMode';
 import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED } from '../../config/features';
 import { SIDEBAR_MAIN_IDS, SIDEBAR_STUDIO_IDS, visibleSidebar, type SidebarId } from '../../navigation/appNav';
 

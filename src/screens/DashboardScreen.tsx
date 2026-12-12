@@ -11,7 +11,6 @@ import {
   ScrollView,
   Platform,
   Image,
-  SafeAreaView,
   StatusBar,
   Animated,
   Modal,
@@ -20,6 +19,7 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from 'react-native';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text } from '../components/ui/AppText';
 import { BrandLogo } from '../components/BrandLogo';
 import { useBreakpoint, useWebChrome } from '../hooks/useBreakpoint';
@@ -40,6 +40,7 @@ import { sFont, sPadding, moderateScale, isNarrowScreen } from '../utils/respons
 import { HeaderDualModePills, UserPersona } from '../components/HeaderDualModePills';
 import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED } from '../config/features';
 import { NotificationsSheet, useUnreadNotifications } from '../components/notifications/NotificationsSheet';
+import { useStripPad } from '../components/glass/dialog';
 import { firstNameOf } from '../auth/profile';
 import { JarvisOrb } from '../components/JarvisOrb';
 
@@ -98,8 +99,8 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     time: '15m ago',
     unread: true,
     iconEmoji: '🔥',
-    badgeBg: '#FEF3C7',
-    badgeBorder: '#FDE68A',
+    badgeBg: '#FEF6E0',
+    badgeBorder: '#F6DC94',
     actionText: 'Post Now',
     priority: 'high',
   },
@@ -137,8 +138,8 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     time: 'Yesterday',
     unread: false,
     iconEmoji: '⚡',
-    badgeBg: '#FEF3C7',
-    badgeBorder: '#FDE68A',
+    badgeBg: '#FEF6E0',
+    badgeBorder: '#F6DC94',
     priority: 'normal',
   },
   {
@@ -570,6 +571,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   onOpenVoiceStudio,
   onOpenHookStudio,
 }) => {
+  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
+  const stripPad = useStripPad();
   // Lets Ghost's tour scroll this page
   const tourScroll = useTourScroll();
   const isDark = false;
@@ -953,7 +956,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const getTabColor = (tab: TabType) => (activeTab === tab ? '#582CDB' : '#1A1626');
 
   return (
-    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <View style={[styles.container, isDark && { backgroundColor: '#0C0A12' }]}>
         {!isDark && <GlassBackdrop />}
@@ -1096,7 +1099,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowNotificationModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View
               style={[
                 styles.notifModalCard,
@@ -1317,7 +1320,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowBrandQuestBriefModal(false)}
         >
-          <View style={styles.calendarModalOverlay}>
+          <View style={[styles.calendarModalOverlay, stripPad]}>
             <Animated.View
               style={[
                 styles.brandBriefModalCard,
@@ -1505,7 +1508,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowCalendarModal(false)}
         >
-          <View style={styles.calendarModalOverlay}>
+          <View style={[styles.calendarModalOverlay, stripPad]}>
             <Animated.View
               style={[
                 styles.calendarModalCard,
@@ -1805,7 +1808,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowMissionModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View
               style={[
                 styles.modalCard,
@@ -1849,7 +1852,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           animationType="fade"
           onRequestClose={() => setShowProModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, stripPad]}>
             <Animated.View
               style={[
                 styles.modalCard,
@@ -2469,17 +2472,17 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   levelGoldPill: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     borderRadius: 6,
     paddingVertical: 2.5,
     paddingHorizontal: 7,
     borderWidth: 1,
-    borderColor: '#FEF3C7',
+    borderColor: '#FEF6E0',
   },
   levelGoldPillText: {
     fontSize: sFont(9.5),
     fontWeight: '800',
-    color: '#D97706',
+    color: '#D9A532',
     letterSpacing: 0.3,
   },
   levelNameHeading: {
@@ -2492,7 +2495,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -2508,7 +2511,7 @@ const styles = StyleSheet.create({
   },
   goldTextBold: {
     fontWeight: '700',
-    color: '#D97706',
+    color: '#D9A532',
   },
   xpLabelsRow: {
     flexDirection: 'row',
@@ -2590,7 +2593,7 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 10,
     overflow: 'hidden',
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     flexShrink: 0,
   },
   questThumbnailImage: {
@@ -2605,7 +2608,7 @@ const styles = StyleSheet.create({
   activeQuestTagText: {
     fontSize: sFont(9),
     fontWeight: '800',
-    color: '#D97706',
+    color: '#D9A532',
     letterSpacing: 0.4,
     textTransform: 'uppercase',
     marginBottom: 2,
@@ -2634,14 +2637,14 @@ const styles = StyleSheet.create({
   bountyAmountText: {
     fontSize: sFont(15),
     fontWeight: '800',
-    color: '#D97706',
+    color: '#D9A532',
     letterSpacing: -0.3,
     lineHeight: 18,
   },
   bountySubLabel: {
     fontSize: sFont(10),
     fontWeight: '600',
-    color: '#B45309',
+    color: '#946B0F',
     letterSpacing: 0.2,
   },
   questCardAccepted: {
@@ -2832,7 +2835,7 @@ const styles = StyleSheet.create({
     height: 46,
     borderRadius: 100,
     overflow: 'hidden',
-    shadowColor: '#F59E0B',
+    shadowColor: '#F2C14E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.18,
     shadowRadius: 10,
@@ -3289,7 +3292,7 @@ const styles = StyleSheet.create({
   },
   brandBriefBountySub: {
     fontSize: 10.5,
-    color: '#FDE68A',
+    color: '#F6DC94',
     fontWeight: '700',
     marginTop: 2,
   },
@@ -3341,22 +3344,22 @@ const styles = StyleSheet.create({
     lineHeight: 15.5,
   },
   brandBriefHookBox: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FFFBEF',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#F6DC94',
     padding: 11,
     marginBottom: 8,
   },
   brandBriefHookLabel: {
     fontSize: 10.5,
     fontWeight: '800',
-    color: '#B45309',
+    color: '#946B0F',
   },
   brandBriefHookQuote: {
     fontSize: 11.5,
     fontStyle: 'italic',
-    color: '#78350F',
+    color: '#5E430A',
     lineHeight: 15.5,
   },
   brandBriefSuccessBox: {
@@ -3612,7 +3615,7 @@ const styles = StyleSheet.create({
   collabIdeaTitle: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#78350F',
+    color: '#5E430A',
     marginBottom: 2,
   },
   creatorModalFooter: {
@@ -3985,10 +3988,10 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#F2C14E',
   },
   monthChipCurrentDotActive: {
-    backgroundColor: '#FBBF24',
+    backgroundColor: '#F6D27A',
     borderWidth: 0.8,
     borderColor: '#FFFFFF',
   },

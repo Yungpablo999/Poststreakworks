@@ -164,7 +164,7 @@ function DayDetails({ day, label, onPlanPost }: { day: CalendarDay; label: strin
 
 export function CalendarSheet({ visible, onClose, persona, onPlanPost }: CalendarSheetProps) {
   const insets = useSafeAreaInsets();
-  const { height: screenH } = useWindowDimensions();
+  const { height: screenH, width: screenW } = useWindowDimensions();
   const now = new Date();
   const [offset, setOffset] = useState(0); // months from the current month
   const [dir, setDir] = useState<1 | -1>(1);
@@ -199,10 +199,35 @@ export function CalendarSheet({ visible, onClose, persona, onPlanPost }: Calenda
 
   const scrimStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
   const dialog = useDialogMode();
+  // Pulling the top of the sheet down follows the finger and closes it
+  const dragY = useSharedValue(0);
+  useEffect(() => {
+    if (visible) dragY.value = 0;
+  }, [visible, dragY]);
   const sheetStyle = useAnimatedStyle(() =>
     dialog
       ? { opacity: progress.value, transform: [{ translateY: (1 - progress.value) * 24 }, { scale: 0.97 + progress.value * 0.03 }] }
-      : { transform: [{ translateY: (1 - progress.value) * screenH * 0.9 }] }
+      : { transform: [{ translateY: (1 - progress.value) * screenH * 0.9 + dragY.value }] }
+  );
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const pullDown = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+        onPanResponderMove: (_, g) => {
+          dragY.value = Math.max(0, g.dy);
+        },
+        onPanResponderRelease: (_, g) => {
+          if (g.dy > 110 || g.vy > 0.9) onCloseRef.current();
+          else dragY.value = withSpring(0, { damping: 22, stiffness: 260 });
+        },
+        onPanResponderTerminate: () => {
+          dragY.value = withSpring(0, { damping: 22, stiffness: 260 });
+        },
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
   );
 
   // ── month navigation (arrows + swipe) ─────────────────────────────────────
@@ -243,9 +268,36 @@ export function CalendarSheet({ visible, onClose, persona, onPlanPost }: Calenda
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close calendar" />
         </Animated.View>
 
-        <Animated.View style={[styles.sheet, dialog && dialogStyles.sheet, { maxHeight: screenH * 0.9, paddingBottom: insets.bottom + 16 }, sheetStyle]}>
+        <Animated.View
+          style={[
+            styles.sheet,
+            dialog && dialogStyles.sheet,
+            // Stays clear of the camera, clock and home bar on every phone,
+            // including the iPhone Duo's side camera strip
+            {
+              maxHeight: Math.min(screenH * 0.9, screenH - insets.top - 12),
+              // A bottom sheet lets its list scroll to the screen edge and
+              // keeps the home-bar space inside the list (see the ScrollView)
+              paddingBottom: dialog ? insets.bottom + 16 : 0,
+              // Phones with a camera strip at the side (iPhone Duo outer
+              // screen): the whole sheet stops beside it, as a neat card
+              ...(dialog || insets.left + insets.right === 0
+                ? {}
+                : {
+                    width: Math.min(560, screenW - insets.left - insets.right),
+                    marginLeft: insets.left,
+                    marginRight: insets.right,
+                    // Round the side that sits beside the strip all the way down
+                    ...(insets.right > 0 ? { borderBottomRightRadius: 32, borderBottomWidth: 1 } : {}),
+                    ...(insets.left > 0 ? { borderBottomLeftRadius: 32, borderBottomWidth: 1 } : {}),
+                  }),
+            },
+            sheetStyle,
+          ]}
+        >
           <BlurView intensity={50} tint="light" style={[StyleSheet.absoluteFill, styles.sheetBlur, dialog && dialogStyles.round]} />
           <View style={[StyleSheet.absoluteFill, styles.sheetFill]} />
+          <View {...(dialog ? {} : pullDown.panHandlers)}>
           <View style={[styles.handle, dialog && dialogStyles.hidden]} />
 
           <View style={styles.header}>
@@ -259,8 +311,13 @@ export function CalendarSheet({ visible, onClose, persona, onPlanPost }: Calenda
               </Svg>
             </Pressable>
           </View>
+          </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body} bounces={false}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={[styles.body, !dialog && { paddingBottom: insets.bottom + 24 }]}
+            bounces={false}
+          >
             {/* Month switcher */}
             <View style={styles.monthRow}>
               <Pressable

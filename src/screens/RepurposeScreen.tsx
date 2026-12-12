@@ -71,6 +71,8 @@ interface RepurposeScreenProps {
   onSwitchToFree?: () => void;
   /** Kept for App.tsx; the screen no longer deals out video ideas. */
   onFilmIdea?: (title: string, style: FilmStyle) => void;
+  /** Long videos go to Clip Maker in Video Lab */
+  onOpenClipMaker?: () => void;
 }
 
 function VersionCard({
@@ -148,6 +150,7 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
   onSwitchToPro,
   initialVideo,
   onSwitchToFree,
+  onOpenClipMaker,
 }) => {
   const pageWidth = usePageWidth();
 

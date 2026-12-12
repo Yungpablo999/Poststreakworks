@@ -35,11 +35,14 @@ const resolveFont = (style: TextProps['style'], inherited: FontInherit | null) =
   };
 };
 
-export function Text({ style, children, ...rest }: TextProps & { ref?: React.Ref<Text> }) {
+// keepColors: the colours were picked for both modes by hand (dark mode leaves
+// them alone). Pair it with data-keep-colors on the same element.
+export function Text({ style, children, keepColors, ...rest }: TextProps & { ref?: React.Ref<Text>; keepColors?: boolean }) {
   const inherited = useContext(FontInheritContext);
   const { override, next } = resolveFont(style, inherited);
+  const keep = keepColors ? ({ 'data-keep-colors': true } as object) : {};
   return (
-    <RNText {...rest} style={override ? [style, override] : style}>
+    <RNText {...rest} {...keep} style={override ? [style, override] : style}>
       <FontInheritContext.Provider value={next}>{children}</FontInheritContext.Provider>
     </RNText>
   );
