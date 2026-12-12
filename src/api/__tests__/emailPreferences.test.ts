@@ -2,8 +2,11 @@ import { ApiError } from '../authFetch';
 import {
   EMAIL_PREF_MESSAGES,
   describeEmailPrefError,
+  getNotificationPrefs,
   getProductEmails,
+  setNotificationSwitch,
   setProductEmails,
+  toNotificationPrefs,
   toProductEmails,
   type EmailPreferencesApi,
 } from '../emailPreferences';
@@ -48,5 +51,29 @@ describe('describeEmailPrefError', () => {
     expect(describeEmailPrefError(new ApiError(401, {}))).toBe(EMAIL_PREF_MESSAGES.signedOut);
     expect(describeEmailPrefError(new ApiError(500, {}))).toBe(EMAIL_PREF_MESSAGES.generic);
     expect(describeEmailPrefError(new Error('x'))).toBe(EMAIL_PREF_MESSAGES.network);
+  });
+});
+
+describe('the Settings switches', () => {
+  it('reads every switch; anything but a clear false is on (an older backend sends only marketingOptOut)', () => {
+    expect(toNotificationPrefs({ marketingOptOut: false, postingReminder: false, weeklyRecap: true, bestTimeSuggestions: false })).toEqual({
+      productEmails: true,
+      postingReminder: false,
+      weeklyRecap: true,
+      bestTimeSuggestions: false,
+    });
+    expect(toNotificationPrefs({ marketingOptOut: true })).toEqual({ productEmails: false, postingReminder: true, weeklyRecap: true, bestTimeSuggestions: true });
+  });
+
+  it('GETs them all from /api/email/preferences', async () => {
+    const { client, calls } = make({ marketingOptOut: false, weeklyRecap: false });
+    expect((await getNotificationPrefs(client)).weeklyRecap).toBe(false);
+    expect(calls).toEqual([{ m: 'GET', path: '/api/email/preferences' }]);
+  });
+
+  it('POSTs only the switch that changed and returns what was stored', async () => {
+    const { client, calls } = make({ marketingOptOut: false, postingReminder: false });
+    expect((await setNotificationSwitch('postingReminder', false, client)).postingReminder).toBe(false);
+    expect(calls[0]).toEqual({ m: 'POST', path: '/api/email/preferences', body: { postingReminder: false } });
   });
 });

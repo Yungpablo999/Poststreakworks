@@ -31,6 +31,7 @@ import { CalendarSheet } from '../components/home/CalendarSheet';
 import { showAutoPostUpsell } from '../config/features';
 import { TodayCard, WeekStrip, PostRow, EmptyDay, PlatformMixCard, BestTimeCard, AutoPostCard } from '../components/schedule/ScheduleBlocks';
 import { useQueue } from '../hooks/useQueue';
+import { getBestTime, onBestTimeSettingChanged, type BestTime } from '../api/bestTime';
 import type { UserPersona } from '../components/HeaderDualModePills';
 import { ds } from '../theme/colors';
 import { useStripPad } from '../components/glass/dialog';
@@ -230,6 +231,20 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
   const isNewUser = (userPersona || userProfile?.userPersona || 'new') === 'new';
   // The creator's real queue (posts table). Empty queue -> the existing empty states below.
   const { week } = useQueue(isNewUser ? 'new' : 'returning');
+  // The creator's own best time (Settings > "Suggest my best time"); null keeps the general tip
+  const [bestTime, setBestTime] = useState<BestTime | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () => {
+      getBestTime().then((b) => live && setBestTime(b)).catch(() => live && setBestTime(null));
+    };
+    load();
+    const off = onBestTimeSettingChanged(load);
+    return () => {
+      live = false;
+      off();
+    };
+  }, []);
   const [dayIndex, setDayIndex] = useState(week.todayIndex);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const selectedDayData = week.days[dayIndex];
@@ -478,7 +493,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
 
           {/* 5. JARVIS BEST TIME */}
           <Reanimated.View entering={FadeInUp.delay(400).duration(550)} style={styles.section}>
-            <BestTimeCard orb={<JarvisOrb size={32} />} time={week.bestTime} isNewUser={isNewUser} onUse={() => openComposer()} />
+            <BestTimeCard orb={<JarvisOrb size={32} />} time={week.bestTime} isNewUser={isNewUser} onUse={() => openComposer()} personal={bestTime} />
           </Reanimated.View>
 
           {/* Pro: auto-post. Free: a quiet Pro note */}
