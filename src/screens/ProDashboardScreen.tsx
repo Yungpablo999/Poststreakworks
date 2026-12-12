@@ -20,6 +20,7 @@ import { BrandLogo } from '../components/BrandLogo';
 import { HomeDayZero } from '../components/home/HomeDayZero';
 import { getVoiceCloneSummary } from '../data';
 import { useQueue } from '../hooks/useQueue';
+import { AwaitingApprovalSection } from '../components/schedule/AwaitingApprovalSection';
 import { useLeaderboard } from '../hooks/useLeaderboard';
 import { withRealScheduledDays } from '../api/queueMapping';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
@@ -660,6 +661,9 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
           showsVerticalScrollIndicator={false}
           bounces={true}
         >
+          {/* Autopilot posts that wait for the creator's OK (never shown as scheduled) */}
+          <AwaitingApprovalSection onToast={showToast} />
+
           {/* New creators get a true day-0 Home: no stats, one clear next step. */}
           {isNewUser ? (
             <HomeDayZero

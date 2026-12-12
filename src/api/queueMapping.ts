@@ -99,8 +99,47 @@ export function rowToPost(row: QueueRow): QueuePost | null {
   };
 }
 
+/** Rows Autopilot wrote that wait for the creator's OK. They are never "scheduled" until approved. */
+export const isAwaitingApprovalRow = (row: Pick<QueueRow, 'status'>) => row.status === 'awaiting_approval';
+
+/** A post Autopilot wrote that waits for the creator's OK: full text, where it would go, and when. */
+export interface AwaitingPost {
+  id: string;
+  content: string;
+  platform: CalendarPlatform;
+  /** Epoch ms the server proposed (scheduled_at), or null */
+  at: number | null;
+  /** Epoch ms it was written, for ordering */
+  createdAt: number;
+}
+
+export function rowToAwaiting(row: QueueRow): AwaitingPost | null {
+  if (!isAwaitingApprovalRow(row)) return null;
+  const platform = PLATFORMS[(row.platform ?? '').toLowerCase()];
+  if (!platform) return null;
+  const at = row.scheduled_at ? new Date(row.scheduled_at).getTime() : NaN;
+  const created = row.created_at ? new Date(row.created_at).getTime() : NaN;
+  return {
+    id: row.id,
+    content: (row.content ?? '').trim(),
+    platform,
+    at: Number.isNaN(at) ? null : at,
+    createdAt: Number.isNaN(created) ? 0 : created,
+  };
+}
+
+/** Waiting posts, oldest written first */
+export function mapAwaitingRows(rows: QueueRow[]): AwaitingPost[] {
+  return rows
+    .map(rowToAwaiting)
+    .filter((p): p is AwaitingPost => p !== null)
+    .sort((a, b) => a.createdAt - b.createdAt);
+}
+
+/** Queue posts (awaiting-approval rows are left out: they live in mapAwaitingRows) */
 export function mapRows(rows: QueueRow[]): QueuePost[] {
   return rows
+    .filter((r) => !isAwaitingApprovalRow(r))
     .map(rowToPost)
     .filter((p): p is QueuePost => p !== null)
     .sort((a, b) => a.at - b.at);

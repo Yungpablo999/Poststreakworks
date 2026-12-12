@@ -31,6 +31,7 @@ import { CalendarSheet } from '../components/home/CalendarSheet';
 import { showAutoPostUpsell } from '../config/features';
 import { TodayCard, WeekStrip, PostRow, EmptyDay, PlatformMixCard, BestTimeCard, AutoPostCard } from '../components/schedule/ScheduleBlocks';
 import { useQueue } from '../hooks/useQueue';
+import { AwaitingApprovalSection } from '../components/schedule/AwaitingApprovalSection';
 import type { UserPersona } from '../components/HeaderDualModePills';
 import { ds } from '../theme/colors';
 import { useStripPad } from '../components/glass/dialog';
@@ -425,6 +426,9 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               accessibilityLabel="Your posts, planned clearly"
             />
           </Reanimated.View>
+
+          {/* Autopilot posts that wait for the creator's OK (never shown as scheduled) */}
+          <AwaitingApprovalSection />
 
           {/* 1. TODAY */}
           <Reanimated.View entering={FadeInUp.delay(100).duration(550)}>

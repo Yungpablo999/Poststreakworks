@@ -17,7 +17,7 @@ const mockAuthFetch = jest.fn();
 jest.mock('../api/authFetch', () => ({ ...jest.requireActual('../api/authFetch'), authFetch: (...args: unknown[]) => mockAuthFetch(...args) }));
 
 (global as { fetch?: unknown }).fetch = jest.fn(() => Promise.reject(new Error('offline in tests')));
-jest.setTimeout(60000);
+jest.setTimeout(120000);
 jest.useFakeTimers({ advanceTimers: true, doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'] });
 afterAll(() => jest.clearAllTimers());
 

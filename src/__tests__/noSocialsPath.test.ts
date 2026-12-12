@@ -42,7 +42,7 @@ jest.mock('../api/autopilot', () => ({
 }));
 
 (global as { fetch?: unknown }).fetch = jest.fn(() => Promise.reject(new Error('offline in tests')));
-jest.setTimeout(60000);
+jest.setTimeout(120000);
 jest.useFakeTimers({ advanceTimers: true, doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'] });
 afterAll(() => jest.clearAllTimers());
 

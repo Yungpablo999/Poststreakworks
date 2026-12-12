@@ -1,6 +1,7 @@
 import { api } from './authFetch';
 import { getSupabase } from '../auth/supabase';
-import { mapRows, QUEUE_COLUMNS, type QueuePost, type QueueRow } from './queueMapping';
+import { mapAwaitingRows, mapRows, rowToPost, QUEUE_COLUMNS, type AwaitingPost, type QueuePost, type QueueRow } from './queueMapping';
+import { approvePost, describeApprovalError, isStaleApprovalError, rejectPost } from './autopilotApproval';
 
 export * from './queueMapping';
 
@@ -15,12 +16,14 @@ const ROW_LIMIT = 500;
 
 export interface QueueState {
   posts: QueuePost[];
+  /** Autopilot posts waiting for the creator's OK. Never part of `posts`, never shown as scheduled. */
+  awaiting: AwaitingPost[];
   loading: boolean;
   loaded: boolean;
   error: string | null;
 }
 
-let state: QueueState = { posts: [], loading: false, loaded: false, error: null };
+let state: QueueState = { posts: [], awaiting: [], loading: false, loaded: false, error: null };
 const listeners = new Set<() => void>();
 let inFlight: Promise<void> | null = null;
 
@@ -38,15 +41,16 @@ export function subscribeToQueue(listener: () => void): () => void {
 /** Test helper / sign-out: forget everything. */
 export function resetQueue() {
   inFlight = null;
-  setState({ posts: [], loading: false, loaded: false, error: null });
+  setState({ posts: [], awaiting: [], loading: false, loaded: false, error: null });
 }
 
 export async function fetchQueueRows(now: Date = new Date()): Promise<QueueRow[]> {
   const since = new Date(now.getTime() - WINDOW_DAYS * 86400000).toISOString();
+  // Waiting-for-approval rows are always read, whatever their proposed date
   const { data, error } = await getSupabase()
     .from('posts')
     .select(QUEUE_COLUMNS)
-    .or(`scheduled_at.gte.${since},posted_at.gte.${since}`)
+    .or(`scheduled_at.gte.${since},posted_at.gte.${since},status.eq.awaiting_approval`)
     .order('scheduled_at', { ascending: true, nullsFirst: false })
     .limit(ROW_LIMIT);
   if (error) throw new Error(error.message);
@@ -59,7 +63,7 @@ export function refreshQueue(): Promise<void> {
   inFlight = (async () => {
     try {
       const rows = await fetchQueueRows();
-      setState({ posts: mapRows(rows), loaded: true, loading: false, error: null });
+      setState({ posts: mapRows(rows), awaiting: mapAwaitingRows(rows), loaded: true, loading: false, error: null });
     } catch (e) {
       setState({ loading: false, loaded: true, error: e instanceof Error ? e.message : 'Could not load your queue' });
     } finally {
@@ -83,4 +87,60 @@ export async function cancelQueuePost(id: string): Promise<CancelResult> {
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Could not cancel this post' };
   }
+}
+
+export type ApprovalResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Approves a waiting post. It leaves the waiting list at once (optimistic); on success it joins
+ * the queue as scheduled at the server's time; on failure it goes back and the error is returned.
+ */
+export async function approveAwaitingPost(id: string): Promise<ApprovalResult> {
+  const item = state.awaiting.find((p) => p.id === id);
+  if (!item) return { ok: false, error: 'This post is no longer waiting for your OK.' };
+  const index = state.awaiting.indexOf(item);
+  setState({ awaiting: state.awaiting.filter((p) => p.id !== id) });
+  try {
+    const approved = await approvePost(id);
+    const scheduledAt = approved.scheduled_for ?? (item.at != null ? new Date(item.at).toISOString() : null);
+    const post = rowToPost({
+      id: approved.id,
+      content: item.content,
+      platform: item.platform,
+      status: 'scheduled',
+      scheduled_at: scheduledAt,
+      posted_at: null,
+      error: null,
+      created_at: new Date(item.createdAt || Date.now()).toISOString(),
+    });
+    if (post) setState({ posts: [...state.posts.filter((p) => p.id !== post.id), post].sort((a, b) => a.at - b.at) });
+    return { ok: true };
+  } catch (e) {
+    restoreAwaiting(item, index);
+    if (isStaleApprovalError(e)) void refreshQueue();
+    return { ok: false, error: describeApprovalError(e) };
+  }
+}
+
+/** Discards a waiting post (it is never published). Optimistic, with rollback on failure. */
+export async function discardAwaitingPost(id: string): Promise<ApprovalResult> {
+  const item = state.awaiting.find((p) => p.id === id);
+  if (!item) return { ok: false, error: 'This post is no longer waiting for your OK.' };
+  const index = state.awaiting.indexOf(item);
+  setState({ awaiting: state.awaiting.filter((p) => p.id !== id) });
+  try {
+    await rejectPost(id);
+    return { ok: true };
+  } catch (e) {
+    restoreAwaiting(item, index);
+    if (isStaleApprovalError(e)) void refreshQueue();
+    return { ok: false, error: describeApprovalError(e) };
+  }
+}
+
+function restoreAwaiting(item: AwaitingPost, index: number) {
+  if (state.awaiting.some((p) => p.id === item.id)) return;
+  const next = [...state.awaiting];
+  next.splice(Math.min(index, next.length), 0, item);
+  setState({ awaiting: next });
 }
