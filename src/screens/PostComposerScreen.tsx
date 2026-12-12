@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { LabEntryCard } from '../components/videolab/LabKit';
 import {
   StyleSheet,
   View,
@@ -25,13 +24,10 @@ import { FreeAppHeader } from '../components/FreeAppHeader';
 import { sFont, sPadding, isNarrowScreen } from '../utils/responsive';
 import Reanimated, { FadeIn, FadeInUp, FadeOut, Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import {
-  getStarterIdeas,
   getFilmPlan,
   getSoundIdeas,
-  checkInToday,
   getDefaultFilmStyle,
   getGoalCaption,
-  saveDraft as saveDraftToStore,
   IDEA_GOALS,
   type FilmStyle,
   type IdeaGoal,
@@ -40,6 +36,8 @@ import { ScheduleSheet } from '../components/composer/ScheduleSheet';
 import { PlatformLogo } from '../components/onboarding/PlatformLogo';
 import { FilmMethodPicker, FilmPlanCard, PostedCheck, type FilmMethod } from '../components/composer/FilmBlocks';
 import { handOffToPlatform, isHandoffPlatform, HANDOFF_NAMES, type HandoffPlatform } from '../utils/handoff';
+import { useTikTokSettings } from '../hooks/useTikTokSettings';
+import { TikTokSettingsCard } from '../components/composer/TikTokSettingsCard';
 import { captureWithCamera, pickFromLibrary, type PickedMedia } from '../utils/media';
 import { AppState } from 'react-native';
 import { GlassBackdrop } from '../components/glass/GlassBackdrop';
@@ -51,6 +49,22 @@ import { STAGE_1_PLATFORMS } from '../config/features';
 import { TikTokPrivateNote } from '../components/composer/TikTokPrivateNote';
 import { track } from '../config/analytics';
 import { NO_DISCLOSURE, PaidPartnershipCard, disclosureIncomplete, type Disclosure } from '../components/composer/PaidPartnershipCard';
+import { isProTier, showAutoPostUpsell } from '../config/features';
+import {
+  POST_PLATFORMS,
+  formatsAllowedFor,
+  mediaRequiredFor,
+  recommendedFormatFor,
+  resolveFormat,
+  type ComposerFormat,
+} from '../config/platforms';
+import { useDrafts } from '../hooks/useDrafts';
+import { nicheBrief, profileNiches, useIdeaBuffer } from '../hooks/useIdeaBuffer';
+import { describeIdeasError } from '../api/aiIdeas';
+import { usePlatforms } from '../hooks/usePlatforms';
+import { useConnect } from '../hooks/useConnect';
+import { checkInAndSync, refreshStreak } from '../api/streak';
+import { describePostError, describeSummary, labelFor, publishNow, schedulePost, type PostSummary } from '../api/posts';
 import {
   StepHeader,
   PlatformChip,
@@ -104,17 +118,6 @@ interface PostComposerScreenProps {
   onSaveProfile?: (updated: UserProfileData) => void;
 }
 
-interface NotificationItem {
-  id: string;
-  title: string;
-  body: string;
-  time: string;
-  unread: boolean;
-  iconEmoji: string;
-  badgeBg: string;
-  badgeBorder: string;
-}
-
 interface PlatformOption {
   id: string;
   name: string;
@@ -123,98 +126,13 @@ interface PlatformOption {
   multiplier: string;
   bgColor: string;
   gradient?: string[];
-  iconType: 'tiktok' | 'instagram' | 'youtube' | 'threads' | 'pinterest' | 'facebook';
+  iconType: 'tiktok' | 'instagram' | 'youtube' | 'threads' | 'pinterest' | 'facebook' | 'linkedin';
 }
 
-const NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: 'n1',
-    title: 'Peak Reach Window Active',
-    body: '7:30 PM is your optimal viral slot on TikTok & Instagram.',
-    time: '5m ago',
-    unread: true,
-    iconEmoji: '⚡',
-    badgeBg: '#EDE9FE',
-    badgeBorder: '#DDD6FE',
-  },
-  {
-    id: 'n2',
-    title: 'Streak Saver Ready',
-    body: "Convert today's idea into a post to kick off your creator streak.",
-    time: '2h ago',
-    unread: true,
-    iconEmoji: '🔥',
-    badgeBg: '#FEF6E0',
-    badgeBorder: '#F6DC94',
-  },
-];
+// Built from the shared platform list (src/config/platforms.ts), the same for every screen
+const ALL_AVAILABLE_PLATFORMS: PlatformOption[] = POST_PLATFORMS.map((p) => ({ ...p, iconType: p.id }));
 
-const SAMPLE_IDEAS = [
-  'One thing I wish I knew before I started creating',
-  'The #1 habit that doubled my views in 30 days',
-  '3 mistakes almost every beginner creator makes',
-  'How I batch-film 10 videos in 2 hours',
-];
-
-const ALL_AVAILABLE_PLATFORMS: PlatformOption[] = [
-  {
-    id: 'tiktok',
-    name: 'TikTok',
-    shortName: 'TikTok',
-    format: '9:16 Video / Reels',
-    multiplier: 'Best Fit',
-    bgColor: '#000000',
-    iconType: 'tiktok',
-  },
-  {
-    id: 'instagram',
-    name: 'Instagram',
-    shortName: 'IG',
-    format: 'Reels & Carousel',
-    multiplier: 'Recommended',
-    bgColor: '#833AB4',
-    gradient: ['#833AB4', '#FD1D1D', '#FCAF45'],
-    iconType: 'instagram',
-  },
-  {
-    id: 'youtube',
-    name: 'YouTube',
-    shortName: 'YT',
-    format: 'Shorts & Longform',
-    multiplier: 'High Retention',
-    bgColor: '#FF0000',
-    iconType: 'youtube',
-  },
-  {
-    id: 'threads',
-    name: 'Threads',
-    shortName: 'Threads',
-    format: 'Quotes & Insights',
-    multiplier: 'Strong Fit',
-    bgColor: '#000000',
-    iconType: 'threads',
-  },
-  {
-    id: 'pinterest',
-    name: 'Pinterest',
-    shortName: 'Pinterest',
-    format: 'Idea Pins & Saves',
-    multiplier: 'Visual Saves',
-    bgColor: '#E60023',
-    iconType: 'pinterest',
-  },
-  {
-    id: 'facebook',
-    name: 'Facebook',
-    shortName: 'FB',
-    format: 'Reels & Groups',
-    multiplier: 'Community',
-    bgColor: '#1877F2',
-    iconType: 'facebook',
-  },
-];
-
-export type ContentFormatType = 'short_video' | 'carousel' | 'image' | 'text' | 'long_video';
+export type ContentFormatType = ComposerFormat;
 
 export interface ContentFormatOption {
   id: ContentFormatType;
@@ -268,7 +186,7 @@ export const CONTENT_FORMATS: ContentFormatOption[] = [
     mediaLabel: 'Add high-res visual',
     mediaSub: '4:5 portrait or 9:16 vertical recommended',
     primaryMediaActionText: 'Add Image',
-    supportedPlatformIds: ['instagram', 'pinterest', 'facebook', 'threads'],
+    supportedPlatformIds: ['instagram', 'pinterest', 'facebook', 'threads', 'linkedin'],
   },
   {
     id: 'text',
@@ -281,7 +199,7 @@ export const CONTENT_FORMATS: ContentFormatOption[] = [
     mediaLabel: 'Media is optional for text posts',
     mediaSub: 'Attach an optional visual or write your post below',
     primaryMediaActionText: 'Add Optional Visual',
-    supportedPlatformIds: ['threads', 'facebook'],
+    supportedPlatformIds: ['linkedin', 'threads', 'facebook'],
   },
   {
     id: 'long_video',
@@ -302,6 +220,7 @@ export const CONTENT_FORMATS: ContentFormatOption[] = [
 
 // Official Real Social Media SVG Logos
 const PlatformIcon = ({ iconType, size = 38 }: { iconType: string; size?: number }) => {
+  if (iconType === 'linkedin') return <PlatformLogo type="linkedin" size={size} />;
   if (iconType === 'tiktok') {
     return (
       <View style={[styles.officialIconContainer, { width: size, height: size, backgroundColor: '#000000' }]}>
@@ -412,6 +331,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   // Content Format State (Intelligent Content Type)
   const [selectedFormat, setSelectedFormat] = useState<ContentFormatType>(initialFormat || 'short_video');
   // Short video only: film in TikTok / Reels / Shorts, or upload a finished video
+  const formatChosen = useRef(false);
   const [filmMethod, setFilmMethod] = useState<FilmMethod>('native');
 
   // Media State
@@ -443,20 +363,24 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   // Paid partnership label, sent with the post
   const [disclosure, setDisclosure] = useState<Disclosure>(NO_DISCLOSURE);
   const [scheduledTime, setScheduledTime] = useState('Today, 7:30 PM');
+  // The moment picked in ScheduleSheet; null until the creator confirms one
+  const [scheduledAt, setScheduledAt] = useState<Date | null>(null);
+  const publishingRef = useRef(false);
+  // Which platforms are connected comes from the backend
+  const { isConnected, loading: platformsLoading, platforms: connectedPlatforms } = usePlatforms();
+  // Connecting: the real provider flow; the list refreshes when it finishes so the chip becomes selectable
+  const connect = useConnect(isConnected);
+  const { save: saveDraftToBackend } = useDrafts();
 
   // Modals
   const [showPlatformsModal, setShowPlatformsModal] = useState(false);
-  const [showChangeIdeaModal, setShowChangeIdeaModal] = useState(false);
   const [showScheduleSheet, setShowScheduleSheet] = useState(false);
-  const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showChatModal, setShowChatModal] = useState(false);
   const [showCelebrationModal, setShowCelebrationModal] = useState(false);
   const [celebrationTitle, setCelebrationTitle] = useState('Post Scheduled!');
   const [celebrationSubtitle, setCelebrationSubtitle] = useState('Your post has been scheduled for Today at 7:30 PM.');
-  const [celebrationSpeech, setCelebrationSpeech] = useState('Day 1 post scheduled! +50 XP added to your creator level.');
-
-  const [notificationsList, setNotificationsList] = useState<NotificationItem[]>(NOTIFICATIONS);
+  const [celebrationSpeech, setCelebrationSpeech] = useState('Your post is lined up.');
 
   // Animations & Navigation Refs
   const flameFloatY = useRef(new Animated.Value(0)).current;
@@ -548,9 +472,19 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
 
   useEffect(() => {
     if (initialFormat) {
+      formatChosen.current = true;
       setSelectedFormat(initialFormat);
     }
   }, [initialFormat]);
+
+  // The format follows the platforms: text platforms (LinkedIn, Threads, Facebook) default to a text post,
+  // video-only platforms (YouTube, TikTok) force a video format. A format the creator picked is kept when allowed.
+  useEffect(() => {
+    if (selectedPlatforms.length === 0) return;
+    setSelectedFormat((cur) =>
+      formatChosen.current ? resolveFormat(cur, selectedPlatforms) : resolveFormat(recommendedFormatFor(selectedPlatforms), selectedPlatforms),
+    );
+  }, [selectedPlatforms]);
 
   useEffect(() => {
     if (initialPlatform) {
@@ -603,9 +537,18 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     }
     if (selectedPlatforms.includes(id)) {
       setSelectedPlatforms(selectedPlatforms.filter((p) => p !== id));
-    } else {
-      setSelectedPlatforms([...selectedPlatforms, id]);
+      return;
     }
+    // Only connected platforms can be picked; tapping any other starts its connect flow
+    if (!isConnected(id)) {
+      if (platformsLoading) {
+        showToastNotice('Checking your connected platforms. Try again in a moment.');
+      } else {
+        void connect.toggle(id);
+      }
+      return;
+    }
+    setSelectedPlatforms([...selectedPlatforms, id]);
   };
 
   // AI Prompt actions
@@ -747,6 +690,9 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
 
   // Real camera / camera roll (expo-image-picker)
   const [pickedMedia, setPickedMedia] = useState<PickedMedia | null>(null);
+  // TikTok settings: the card shows only with TikTok selected and a video attached
+  const tiktokActive = selectedPlatforms.includes('tiktok') && pickedMedia?.kind === 'video';
+  const tiktok = useTikTokSettings({ active: tiktokActive, videoDurationSec: pickedMedia?.duration ?? null });
   const wantsVideo = selectedFormat === 'short_video' || selectedFormat === 'long_video';
   const acceptMedia = (m: PickedMedia | null) => {
     if (!m) return;
@@ -772,7 +718,13 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     }, 3200);
   };
 
-  const handlePublishOrSchedule = () => {
+  useEffect(() => {
+    if (connect.message) showToastNotice(connect.message);
+    // showToastNotice only sets state
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connect.message]);
+
+  const handlePublishOrSchedule = async () => {
     // A brand post needs its label picked before it can go out
     if (publishMode !== 'draft' && disclosureIncomplete(disclosure)) {
       showToastNotice('Pick who this post promotes, or turn off “Promoting a brand?”');
@@ -781,13 +733,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     track('post_created', { mode: publishMode, platforms: selectedPlatforms.length, pro: false });
     // 1. Allow saving draft anytime without restriction
     if (publishMode === 'draft') {
-      if (Platform.OS !== 'web') {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
-      setCelebrationTitle('Draft Saved!');
-      setCelebrationSubtitle('Your post draft with full media & tags is saved in your queue.');
-      setCelebrationSpeech('Great work preparing ahead!');
-      setShowCelebrationModal(true);
+      await persistDraft();
       return;
     }
 
@@ -822,38 +768,101 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
       else showToastNotice('Pick TikTok, Instagram or YouTube to film there');
       return;
     }
-    if (Platform.OS !== 'web') {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }
-    if (publishMode === 'now') {
-      setCelebrationTitle('Published Live!');
-      setCelebrationSubtitle('Your content is live across your connected platforms.');
-      setCelebrationSpeech('Streak preserved! Great consistency today.');
-    } else if (publishMode === 'schedule' && isNativeFilm) {
+    if (publishMode === 'schedule' && isNativeFilm) {
+      // Reminder to film: local, nothing is posted
+      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setCelebrationTitle('Reminder set!');
       setCelebrationSubtitle(`We'll nudge you at ${scheduledTime} with your hook, shots and caption ready.`);
       setCelebrationSpeech('Your plan is saved. Film it when the time comes.');
-    } else if (publishMode === 'schedule') {
-      setCelebrationTitle('Post Scheduled!');
-      setCelebrationSubtitle(`Your post is locked in for ${scheduledTime}.`);
-      setCelebrationSpeech('Day 1 post scheduled! +50 XP added to your creator level.');
+      setShowCelebrationModal(true);
+      return;
     }
+
+    // Real publishing (post now / schedule) through the backend
+    if (publishingRef.current) return;
+    const connected = selectedPlatforms.filter((p) => isConnected(p));
+    if (connected.length < selectedPlatforms.length) {
+      const missing = selectedPlatforms.filter((p) => !isConnected(p)).map(labelFor).join(' and ');
+      showToastNotice(`Connect ${missing} first, or remove it from this post.`);
+      navigateToSection('platforms');
+      return;
+    }
+    if (mediaRequired !== 'none' && !pickedMedia) {
+      showToastNotice('Add your media before scheduling');
+      navigateToSection('media');
+      return;
+    }
+    if (tiktokActive && tiktok.problem) {
+      // The TikTok card sits right under the platforms step and says what's missing
+      showToastNotice(tiktok.problem);
+      navigateToSection('platforms');
+      return;
+    }
+    let when: Date | null = null;
+    if (publishMode === 'schedule') {
+      const now = new Date();
+      // Before the creator picks a time the label reads "Today, 7:30 PM"
+      when = scheduledAt ?? new Date(now.getFullYear(), now.getMonth(), now.getDate(), 19, 30);
+      if (when.getTime() < now.getTime() + 30_000) {
+        showToastNotice('Pick a time in the future');
+        navigateToSection('schedule');
+        return;
+      }
+    }
+
+    publishingRef.current = true;
+    showToastNotice(pickedMedia ? 'Uploading your media...' : publishMode === 'now' ? 'Posting...' : 'Scheduling...');
+    let summary: PostSummary;
+    try {
+      const input = {
+        content: [caption.trim(), tags.join(' ')].filter(Boolean).join('\n\n'),
+        platforms: connected,
+        media: pickedMedia
+          ? { uri: pickedMedia.uri, kind: pickedMedia.kind, mimeType: pickedMedia.mimeType, sizeBytes: pickedMedia.sizeBytes }
+          : null,
+        tiktok: tiktokActive ? tiktok.options : null,
+      };
+      summary = when ? await schedulePost({ ...input, scheduledAt: when }) : await publishNow(input);
+    } catch (e) {
+      publishingRef.current = false;
+      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToastNotice(describePostError(e));
+      return;
+    }
+    publishingRef.current = false;
+
+    if (!summary.anyOk) {
+      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      showToastNotice(describeSummary(summary, publishMode === 'now' ? 'Posted' : 'Scheduled'));
+      return;
+    }
+    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    const where = summary.succeeded.map(labelFor).join(', ');
+    // The backend counts the streak day itself when a post is published; just show the new number
+    if (publishMode === 'now') void refreshStreak();
+    if (publishMode === 'now') {
+      setCelebrationTitle('Published Live!');
+      setCelebrationSubtitle(`Your content is live on ${where}.`);
+      setCelebrationSpeech('Streak preserved! Great consistency today.');
+    } else {
+      setCelebrationTitle('Post Scheduled!');
+      setCelebrationSubtitle(`Your post is locked in for ${scheduledTime} on ${where}.`);
+      setCelebrationSpeech('Your post is lined up.');
+    }
+    // Some platforms failed: say which, and why (the toast sits behind the modal, so it goes in the subtitle)
+    if (!summary.allOk) setCelebrationSubtitle(describeSummary(summary, publishMode === 'now' ? 'Posted' : 'Scheduled'));
     setShowCelebrationModal(true);
   };
 
   // Content Format Resolution & Intelligence
-  const getRecommendedFormatId = (platforms: string[]): ContentFormatType => {
-    if (platforms.length === 1 && platforms[0] === 'threads') return 'text';
-    if (platforms.length === 1 && platforms[0] === 'pinterest') return 'carousel';
-    return 'short_video';
-  };
-
-  const recommendedFormatId = getRecommendedFormatId(selectedPlatforms);
+  const recommendedFormatId = recommendedFormatFor(selectedPlatforms);
+  const allowedFormats = formatsAllowedFor(selectedPlatforms);
+  const mediaRequired = mediaRequiredFor(selectedPlatforms);
   const currentFormatConfig =
     CONTENT_FORMATS.find((f) => f.id === selectedFormat) || CONTENT_FORMATS[0];
   const recommendedFormatConfig =
     CONTENT_FORMATS.find((f) => f.id === recommendedFormatId) || CONTENT_FORMATS[0];
-  const otherFormats = CONTENT_FORMATS.filter((f) => f.id !== recommendedFormatId);
+  const otherFormats = CONTENT_FORMATS.filter((f) => f.id !== recommendedFormatId && allowedFormats.includes(f.id));
 
   // Platform-Aware Dynamic Media Subtitle
   const getDynamicMediaSub = (formatId: ContentFormatType, platforms: string[]): string => {
@@ -895,10 +904,10 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   // Platforms: 25%, Media: 30%, Caption: 20%, Schedule: 15%, Content Format: 10%
   const isFormatReady = Boolean(selectedFormat);
   const isCaptionReady = caption.trim().length >= 10;
-  const isPlatformsReady = selectedPlatforms.length > 0;
   const isNativeFilm = selectedFormat === 'short_video' && filmMethod === 'native';
+  const isPlatformsReady = selectedPlatforms.some((p) => isNativeFilm || isConnected(p)) && !(tiktokActive && tiktok.problem);
   const isCameraFilm = selectedFormat === 'short_video' && filmMethod === 'camera';
-  const isMediaReady = selectedFormat === 'text' || hasMedia || isNativeFilm;
+  const isMediaReady = mediaRequired === 'none' || selectedFormat === 'text' || hasMedia || isNativeFilm;
   const isScheduleReady =
     publishMode === 'now' ||
     publishMode === 'draft' ||
@@ -944,18 +953,11 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     }
   };
 
-  const unreadNotifCount = notificationsList.filter((n) => n.unread).length;
-
-  // "Another" swaps the idea in place (same as the Create tab): the icon spins,
-  // Jarvis "picks" for a beat, then the next idea slides in.
-  const ideaPool = React.useMemo(() => {
-    const starter = getStarterIdeas(
-      userProfile?.niches?.length ? userProfile.niches : ['lifestyle'],
-      userProfile?.connectedPlatforms?.length ? userProfile.connectedPlatforms : ['tiktok', 'instagram'],
-    ).map((i) => i.title);
-    return Array.from(new Set([...starter, ...SAMPLE_IDEAS]));
-  }, [userProfile?.niches, userProfile?.connectedPlatforms]);
-  const [ideaThinking, setIdeaThinking] = useState(false);
+  // "Another" asks Jarvis for a real idea in the creator's niche. Ideas come in a small batch,
+  // so most taps are answered straight away; the spinner shows only while the server is asked.
+  const ideaNiche = nicheBrief(profileNiches(userProfile?.niches), ideaGoal?.goal ?? 'often');
+  const ideaBuffer = useIdeaBuffer(ideaNiche);
+  const ideaThinking = ideaBuffer.loading;
 
   // Short video: film in TikTok / Reels / Shorts (sounds + filters) or upload
   const [pendingHandoff, setPendingHandoff] = useState<HandoffPlatform | null>(null);
@@ -999,51 +1001,58 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   const confirmPosted = () => {
     setShowPostedCheck(false);
     setPendingHandoff(null);
-    checkInToday(userProfile?.userPersona === 'returning' ? 'returning' : 'new');
+    // A check-in, not a post day: the backend counts a streak day only for a post it publishes itself
+    checkInAndSync(userProfile?.userPersona === 'returning' ? 'returning' : 'new');
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setCelebrationTitle('Nice work!');
     setCelebrationSubtitle(`Your ${pendingHandoff ? HANDOFF_NAMES[pendingHandoff] : ''} post counts toward today's check-in.`);
     setCelebrationSpeech('Posted is better than perfect.');
     setShowCelebrationModal(true);
   };
-  const ideaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ideaSpin = useSharedValue(0);
   const ideaSpinStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${ideaSpin.value * 360}deg` }] }));
-  useEffect(
-    () => () => {
-      if (ideaTimer.current) clearTimeout(ideaTimer.current);
-    },
-    [],
-  );
-  const shuffleIdea = () => {
+  const shuffleIdea = async () => {
     if (ideaThinking) return;
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     ideaSpin.value = withTiming(ideaSpin.value + 1, { duration: 500, easing: Easing.out(Easing.cubic) });
-    setIdeaThinking(true);
-    ideaTimer.current = setTimeout(() => {
-      const i = ideaPool.indexOf(currentIdea ?? '');
-      setCurrentIdea(ideaPool[(i + 1) % ideaPool.length]);
-      setIdeaThinking(false);
-    }, 550);
+    try {
+      const idea = await ideaBuffer.next({ skip: currentIdea });
+      if (idea) setCurrentIdea(idea.title);
+    } catch (e) {
+      showToastNotice(describeIdeasError(e));
+    }
   };
 
-  const saveDraft = () => {
-    saveDraftToStore({
-      id: `post-${currentIdea}`,
-      title: currentIdea ?? 'Untitled post',
-      kind: 'post',
-      format: currentFormatConfig.title,
-      platform: selectedPlatforms[0],
-    });
+  // Saves the caption, platforms and format to the backend (media is not saved with a draft yet)
+  const savingDraft = useRef(false);
+  const persistDraft = async () => {
+    if (savingDraft.current) return;
+    if (!caption.trim() && selectedPlatforms.length === 0) {
+      showToastNotice('Add a caption or pick a platform first');
+      return;
+    }
+    savingDraft.current = true;
+    const result = await saveDraftToBackend({ content: caption, platforms: selectedPlatforms, format: selectedFormat });
+    savingDraft.current = false;
+    if (!result.ok) {
+      showToastNotice(result.message);
+      return;
+    }
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setCelebrationTitle('Draft saved!');
-    setCelebrationSubtitle('Your draft with media and tags is saved. Pick it up any time.');
+    setCelebrationSubtitle(
+      hasMedia
+        ? 'Your caption and platforms are saved. Add your media again when you pick it up.'
+        : 'Your caption and platforms are saved. Pick it up any time.',
+    );
     setCelebrationSpeech('Nice work getting ahead!');
     setShowCelebrationModal(true);
   };
+  const saveDraft = () => {
+    void persistDraft();
+  };
   const captionTones: ('Helpful' | 'Viral' | 'Story')[] = ['Helpful', 'Viral', 'Story'];
   const captionCtas: ('Ask Question' | 'Save Post' | 'Share Thoughts')[] = ['Ask Question', 'Save Post', 'Share Thoughts'];
-  const stage1Platforms = ALL_AVAILABLE_PLATFORMS.filter((p) => (STAGE_1_PLATFORMS as readonly string[]).includes(p.id));
   const readinessSteps = [
     { key: 'platforms', label: 'Platforms', done: isPlatformsReady },
     { key: 'format', label: 'Format', done: isFormatReady },
@@ -1068,16 +1077,11 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           backgroundColor="transparent"
           onBack={onBack}
           onOpenJarvisPro={onOpenJarvisPro}
-          onOpenNotifications={() => {
-            triggerModalAnim();
-            setShowNotificationModal(true);
-          }}
           onOpenProfile={() => {
             triggerModalAnim();
             setShowProfileModal(true);
           }}
           userProfile={userProfile}
-          unreadCount={unreadNotifCount}
           isDark={isDark}
         />
 
@@ -1175,21 +1179,26 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
             viewRef={(v) => (sectionRefs.current.platforms = v)}
           />
           <View style={styles.chipsWrap}>
-            {stage1Platforms.map((plat) => (
+            {ALL_AVAILABLE_PLATFORMS.map((plat) => (
               <PlatformChip
                 key={plat.id}
                 id={plat.id}
                 name={plat.name}
                 selected={selectedPlatforms.includes(plat.id)}
+                connected={isConnected(plat.id)}
+                busy={connect.busy === plat.id}
                 onPress={() => togglePlatform(plat.id)}
               />
             ))}
           </View>
-          <Text style={styles.note}>
-            {userProfile?.tier === 'pro' || userProfile?.tier === 'founding'
-              ? 'Pro posts to each platform for you at the time you pick.'
-              : 'Free plans prepare posts for each platform. Auto-posting is part of Pro.'}
-          </Text>
+          {isProTier(userProfile?.tier) && (
+            <Text style={styles.note}>Pro posts to each platform for you at the time you pick.</Text>
+          )}
+          {showAutoPostUpsell(isProTier(userProfile?.tier)) && (
+            <Text style={styles.note}>Free plans prepare posts for each platform. Auto-posting is part of Pro.</Text>
+          )}
+
+          {tiktokActive && <TikTokSettingsCard settings={tiktok} />}
 
           {/* 2. FORMAT */}
           <StepHeader
@@ -1204,7 +1213,10 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
             badge={recommendedFormatConfig.badge}
             description={recommendedFormatConfig.recommendedDescription}
             selected={selectedFormat === recommendedFormatConfig.id}
-            onPress={() => setSelectedFormat(recommendedFormatConfig.id)}
+            onPress={() => {
+              formatChosen.current = true;
+              setSelectedFormat(recommendedFormatConfig.id);
+            }}
           />
           <View style={styles.tilesGrid}>
             {otherFormats.map((f) => (
@@ -1214,7 +1226,10 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
                 title={f.title}
                 badge={f.badge}
                 selected={selectedFormat === f.id}
-                onPress={() => setSelectedFormat(f.id)}
+                onPress={() => {
+                  formatChosen.current = true;
+                  setSelectedFormat(f.id);
+                }}
               />
             ))}
           </View>
@@ -1416,7 +1431,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
             <View style={styles.jarvisTime}>
               <JarvisOrb size={22} />
               <Text style={styles.jarvisTimeText}>
-                Jarvis suggests <Text style={styles.jarvisTimeBold}>7:30 PM</Text>, when your audience is usually around.
+                General tip: evenings around <Text style={styles.jarvisTimeBold}>7:30 PM</Text> are busy on most apps. Not based on your own stats.
               </Text>
             </View>
           </GlassCard>
@@ -1461,15 +1476,6 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
                   .
                 </Text>
               </Reanimated.View>
-            )}
-            {publishMode !== 'draft' && onOpenViralCoach && (
-              <LabEntryCard
-                icon="flame"
-                title="Check it with Viral Coach"
-                body="Viral Coach rates your hook, pace and captions against your own usual."
-                onPress={onOpenViralCoach}
-                style={{ marginBottom: 12 }}
-              />
             )}
             <AppButton
               title={
@@ -1608,119 +1614,19 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           </View>
         </Modal>
 
-        {/* MODAL 1: CHANGE IDEA */}
-        <Modal
-          visible={showChangeIdeaModal}
-          transparent={true}
-          animationType="fade"
-          onRequestClose={() => setShowChangeIdeaModal(false)}
-        >
-          <View style={[styles.modalOverlay, stripPad]}>
-            <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
-              <View style={styles.modalHeaderRow}>
-                <View style={styles.modalTitleContainer}>
-                  <Text style={styles.modalTitle}>Choose Post Idea</Text>
-                  <Text style={styles.modalSubtitle}>Choose an idea from your vault or start with a quick prompt.</Text>
-                </View>
-                <Pressable onPress={() => setShowChangeIdeaModal(false)} style={styles.modalCloseCircle} hitSlop={8}>
-                  <Text style={styles.modalCloseCross}>✕</Text>
-                </Pressable>
-              </View>
-
-              <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
-                {SAMPLE_IDEAS.map((idea, idx) => (
-                  <Pressable
-                    key={idx}
-                    onPress={() => {
-                      setCurrentIdea(idea);
-                      setShowChangeIdeaModal(false);
-                      if (Platform.OS !== 'web') {
-                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                      }
-                    }}
-                    style={[
-                      styles.ideaChoiceItem,
-                      currentIdea === idea && styles.ideaChoiceItemActive,
-                    ]}
-                  >
-                    <Text style={[styles.ideaChoiceText, currentIdea === idea && styles.ideaChoiceTextActive]}>
-                      &ldquo;{idea}&rdquo;
-                    </Text>
-                    {currentIdea === idea && (
-                      <View style={styles.ideaChoiceCheckmark}>
-                        <Text style={styles.ideaChoiceCheckmarkText}>✓</Text>
-                      </View>
-                    )}
-                  </Pressable>
-                ))}
-              </ScrollView>
-            </Animated.View>
-          </View>
-        </Modal>
-
         {/* WHEN TO POST: Jarvis's best times + any day / time in the next two weeks */}
         <ScheduleSheet
           visible={showScheduleSheet}
           onClose={() => setShowScheduleSheet(false)}
           mode={isNativeFilm ? 'remind' : 'schedule'}
-          onConfirm={(label) => {
+          onConfirm={(label, at) => {
             setScheduledTime(label);
+            setScheduledAt(at);
             setPublishMode('schedule');
             setShowScheduleSheet(false);
             showToastNotice(`${isNativeFilm ? 'Reminder set for' : 'Scheduled for'} ${label}`);
           }}
         />
-
-        {/* MODAL 3: NOTIFICATIONS CENTER */}
-        <Modal
-          visible={showNotificationModal}
-          transparent={true}
-          animationType="fade"
-          onRequestClose={() => setShowNotificationModal(false)}
-        >
-          <View style={[styles.modalOverlay, stripPad]}>
-            <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
-              <View style={styles.modalHeaderRow}>
-                <View style={styles.modalTitleContainer}>
-                  <Text style={styles.modalTitle}>Notifications</Text>
-                  <Text style={styles.modalSubtitle}>Streak updates &amp; creator alerts</Text>
-                </View>
-                <Pressable
-                  onPress={() => setShowNotificationModal(false)}
-                  style={styles.modalCloseCircle}
-                  hitSlop={8}
-                >
-                  <Text style={styles.modalCloseCross}>✕</Text>
-                </Pressable>
-              </View>
-
-              <ScrollView style={{ maxHeight: 260 }} showsVerticalScrollIndicator={false}>
-                {notificationsList.map((notif) => (
-                  <View key={notif.id} style={[styles.notifCard, notif.unread && styles.notifCardUnread]}>
-                    <View style={[styles.notifBadge, { backgroundColor: notif.badgeBg, borderColor: notif.badgeBorder }]}>
-                      <Text style={{ fontSize: 16 }}>{notif.iconEmoji}</Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.notifTitle}>{notif.title}</Text>
-                      <Text style={styles.notifBody}>{notif.body}</Text>
-                      <Text style={styles.notifTime}>{notif.time}</Text>
-                    </View>
-                  </View>
-                ))}
-              </ScrollView>
-
-              <Pressable
-                style={styles.modalFullBtn}
-                onPress={() => {
-                  setNotificationsList(notificationsList.map((n) => ({ ...n, unread: false })));
-                  setShowNotificationModal(false);
-                }}
-              >
-                <Text style={styles.modalFullBtnText}>Mark All Read &amp; Close</Text>
-              </Pressable>
-            </Animated.View>
-          </View>
-        </Modal>
 
         {/* MODAL 4: CREATOR PROFILE PASSPORT */}
         {/* UNIVERSAL CREATOR PASSPORT & PROFILE MODAL */}
@@ -1739,7 +1645,6 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           subtitle={celebrationSubtitle}
           speechBubble={celebrationSpeech}
           badgeText="POST READY"
-          xpEarned={50}
           streakCount={userProfile?.streakCount || 1}
           actionText="Keep Editing ➔"
           onDismiss={() => {
@@ -3819,100 +3724,6 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
 
-  ideaChoiceItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: '#EFECE6',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    marginBottom: 8,
-  },
-  ideaChoiceItemActive: {
-    backgroundColor: '#F5F3FF',
-    borderColor: '#582CDB',
-  },
-  ideaChoiceText: {
-    flex: 1,
-    fontSize: 13,
-    color: '#334155',
-    fontWeight: '600',
-    lineHeight: 18,
-  },
-  ideaChoiceTextActive: {
-    color: '#582CDB',
-    fontWeight: '800',
-  },
-  ideaChoiceCheckmark: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#582CDB',
-    justifyContent: 'center',
-    alignItems: 'center',
-    flexShrink: 0,
-  },
-  ideaChoiceCheckmarkText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-    lineHeight: 14,
-  },
-  notifCard: {
-    flexDirection: 'row',
-    gap: 10,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 14,
-    padding: 10,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: '#F5F2EC',
-  },
-  notifCardUnread: {
-    backgroundColor: '#F5F3FF',
-    borderColor: '#DDD6FE',
-  },
-  notifBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    borderWidth: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  notifTitle: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#171420',
-    marginBottom: 2,
-  },
-  notifBody: {
-    fontSize: 11,
-    color: '#64748B',
-    lineHeight: 15,
-  },
-  notifTime: {
-    fontSize: 10,
-    color: '#94A3B8',
-    marginTop: 4,
-  },
-  modalFullBtn: {
-    backgroundColor: '#582CDB',
-    height: 44,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  modalFullBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
   profileModalCardInner: {
     alignItems: 'center',
     paddingVertical: 14,

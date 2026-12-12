@@ -1,8 +1,7 @@
-import { react } from '../mascot/mascot';
 import React, { useEffect, useRef, useState } from 'react';
 import { usePageWidth } from '../hooks/useBreakpoint';
 import { View, ScrollView, Pressable, StyleSheet, Platform } from 'react-native';
-import { SafeAreaView } from '../components/SafeArea';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
   FadeIn,
@@ -24,9 +23,6 @@ import { JarvisOrb } from '../components/JarvisOrb';
 import { FreeAppHeader } from '../components/FreeAppHeader';
 import { FloatingTabBar, TabType } from '../components/FloatingTabBar';
 import { UserProfileModal, UserProfileData } from '../components/UserProfileModal';
-import { AnimatedCompletionModal } from '../components/AnimatedCompletionModal';
-import { DESIGN_MODE } from '../config/designMode';
-import { FOUNDING_PRICE, FREE_SUMMARY, PACKS_NOTE, PLANS, usd, yearlySaving, type Billing } from '../config/plans';
 import { ds, goldTokens } from '../theme/colors';
 
 // Jarvis Pro, for free creators. Light glass like the rest of the app; gold
@@ -34,6 +30,8 @@ import { ds, goldTokens } from '../theme/colors';
 // just scrolls to it. Free vs Pro is a switch, not a put-down of the free plan.
 // Stage 1 features only.
 
+// No price is written here: with in-app purchase the price comes from the store. This page is
+// hidden while payments are off (PAYMENTS_ENABLED in src/config/features.ts).
 const pointer = Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null;
 const smooth = { duration: 260, easing: Easing.out(Easing.cubic) };
 const tick = () => {
@@ -60,14 +58,15 @@ const BRIEF = [
 ];
 
 const COMPARE: { feature: string; free: string; pro: string }[] = [
-  { feature: 'Apps connected', free: '3 of your choice', pro: 'All 6' },
-  { feature: 'Posts', free: '1 a day', pro: 'Unlimited' },
-  { feature: 'AI credits', free: '5 a day', pro: '800 to 6,000 a month' },
-  { feature: 'Voice-overs', free: '3 a month', pro: '20 to 150 a month, in your own voice' },
-  { feature: 'Video Lab (clipping, editing)', free: 'Not included', pro: '30 to 300 minutes a month' },
-  { feature: 'Posting', free: 'Get posts ready', pro: 'Ghost posts for you (Autopilot and Studio)' },
+  { feature: 'Jarvis guidance', free: 'A weekly plan', pro: 'A daily brief made for you' },
+  { feature: 'Repurpose', free: '1 a week', pro: 'Unlimited' },
+  { feature: 'Script and caption rewrites', free: 'A few per post', pro: 'Unlimited' },
+  { feature: 'Voice Studio', free: 'Not included', pro: 'Voiceovers in your own voice' },
+  { feature: 'Audience details', free: 'Totals and platforms', pro: 'Ages, places and online times' },
+  { feature: 'Posting', free: 'Get posts ready', pro: 'Post for you at the best time' },
 ];
 
+const PLAN = ['Daily brief from Jarvis', 'Unlimited repurposing and rewrites', 'Voice Studio', 'Deeper audience insights', 'Auto-posting at your best times'];
 
 const FAQ = [
   {
@@ -76,7 +75,7 @@ const FAQ = [
   },
   {
     q: 'Do I lose anything on the free plan?',
-    a: 'No. Everything you use now stays free. Creator, Autopilot and Studio add more on top.',
+    a: 'No. Everything you use now stays free. Pro adds more on top.',
   },
   {
     q: 'Can I cancel any time?',
@@ -84,7 +83,7 @@ const FAQ = [
   },
   {
     q: 'Is Voice Studio included?',
-    a: 'Every plan gets voice-overs, Free included. Creator and up can clone your own voice, so every voice-over sounds like you.',
+    a: 'Yes. Voice Studio is only in Pro. It makes voiceovers that sound like you.',
   },
 ];
 
@@ -123,48 +122,6 @@ function Chevron({ open }: { open: boolean }) {
         <Path d="M6 9l6 6 6-6" stroke={ds.purple} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
     </Animated.View>
-  );
-}
-
-function BillingSwitch({ value, onChange }: { value: Billing; onChange: (v: Billing) => void }) {
-  const [w, setW] = useState(0);
-  const cell = w / 2;
-  const x = useSharedValue(0);
-  useEffect(() => {
-    if (cell > 0) x.value = withTiming(value === 'yearly' ? cell : 0, smooth);
-  }, [value, cell, x]);
-  const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
-  return (
-    <View
-      style={styles.switchTrack}
-      accessibilityRole="tablist"
-      onLayout={(e) => {
-        const nw = e.nativeEvent.layout.width - 8;
-        if (Math.abs(nw - w) > 1) {
-          setW(nw);
-          x.value = value === 'yearly' ? nw / 2 : 0;
-        }
-      }}
-    >
-      {cell > 0 && <Animated.View pointerEvents="none" style={[styles.switchPill, { width: cell }, pill]} />}
-      {(['monthly', 'yearly'] as const).map((id) => {
-        const on = id === value;
-        return (
-          <Pressable
-            key={id}
-            onPress={() => {
-              tick();
-              onChange(id);
-            }}
-            style={[styles.switchCell, pointer]}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-          >
-            <Text style={[styles.switchText, on && styles.switchTextOn]}>{id === 'monthly' ? 'Monthly' : 'Yearly · save up to 25%'}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
   );
 }
 
@@ -230,20 +187,8 @@ export const JarvisProScreen: React.FC<JarvisProScreenProps> = ({ onLogout, onNa
   const [openStep, setOpenStep] = useState<string | null>('hook');
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [view, setView] = useState<'free' | 'pro'>('pro');
-  const [welcome, setWelcome] = useState(false);
-  const [soon, setSoon] = useState(false);
 
   const enter = (d: number) => FadeInUp.delay(d).duration(500).easing(Easing.out(Easing.cubic));
-
-  const [billing, setBilling] = useState<Billing>('monthly');
-  const [chosen, setChosen] = useState('Pro');
-  const start = (planName = 'Pro') => {
-    setChosen(planName);
-    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    // Real payments are not connected yet: only design mode pretends to unlock Pro.
-    if (DESIGN_MODE) setWelcome(true);
-    else setSoon(true);
-  };
 
   return (
     <View style={styles.root}>
@@ -269,16 +214,11 @@ export const JarvisProScreen: React.FC<JarvisProScreenProps> = ({ onLogout, onNa
                 accessibilityLabel="Meet Jarvis Pro"
               />
               <Text style={styles.heroBody}>Your partner for what to post, when to post it, and how to start it.</Text>
-              <View style={styles.heroPrice}>
-                <Text style={styles.heroPriceSub}>From</Text>
-                <Text style={styles.heroPriceNum}>{usd(PLANS[0].monthly)}</Text>
-                <Text style={styles.heroPriceSub}>a month · cancel any time</Text>
-              </View>
               <View style={styles.heroCta}>
                 <AppButton
-                  title="See the plans"
+                  title="See what’s included"
                   variant="glass"
-                  onPress={() => scrollRef.current?.scrollTo({ y: Math.max(0, planY.current - 28), animated: true })}
+                  onPress={() => scrollRef.current?.scrollTo({ y: Math.max(0, planY.current - 12), animated: true })}
                 />
               </View>
             </GlassCard>
@@ -356,70 +296,37 @@ export const JarvisProScreen: React.FC<JarvisProScreenProps> = ({ onLogout, onNa
             </GlassCard>
           </Animated.View>
 
-          {/* Plans: Creator, Autopilot, Studio, monthly or yearly */}
+          {/* Plan (the one upgrade button) */}
           <Animated.View
             entering={enter(300)}
             onLayout={(e) => {
               planY.current = e.nativeEvent.layout.y;
             }}
           >
-            <Text style={styles.section}>Choose your plan</Text>
-            <BillingSwitch value={billing} onChange={setBilling} />
-            <View style={styles.plans}>
-              {PLANS.map((p) => {
-                const price = billing === 'monthly' ? p.monthly : p.yearly;
-                return (
-                  <GlassCard key={p.id} strong radius={26} padding={20} style={p.popular ? styles.planPopular : undefined}>
-                    {p.popular && <GoldGlow size={200} style={{ bottom: -90, left: -70 }} />}
-                    <View style={styles.planHead}>
-                      <Text style={styles.planName}>{p.name}</Text>
-                      {p.popular ? (
-                        <View style={styles.proChip}>
-                          <Text style={styles.proChipText}>MOST POPULAR</Text>
-                        </View>
-                      ) : null}
+            <Text style={styles.section}>Your plan</Text>
+            <GlassCard strong radius={26} padding={20}>
+              <GoldGlow size={200} style={{ bottom: -90, left: -70 }} />
+              <View style={styles.planHead}>
+                <Text style={styles.planName}>Jarvis Pro</Text>
+                <View style={styles.proChip}>
+                  <Text style={styles.proChipText}>PRO</Text>
+                </View>
+              </View>
+              <View style={styles.planList}>
+                {PLAN.map((p) => (
+                  <View key={p} style={styles.planItem}>
+                    <View style={styles.goldTick}>
+                      <Svg width={10} height={10} viewBox="0 0 24 24" fill="none">
+                        <Path d="M20 6L9 17l-5-5" stroke={goldTokens.dark} strokeWidth={3.6} strokeLinecap="round" strokeLinejoin="round" />
+                      </Svg>
                     </View>
-                    <Text style={styles.planFor}>{p.forWho}</Text>
-                    <View style={styles.planPriceRow}>
-                      <Text style={styles.planPrice}>{usd(price)}</Text>
-                      <Text style={styles.planPer}>{billing === 'monthly' ? '/ month' : '/ year'}</Text>
-                    </View>
-                    {billing === 'yearly' ? (
-                      <Text style={styles.planSave}>Save {yearlySaving(p)}% against paying monthly</Text>
-                    ) : null}
-                    {p.id === 'creator' && billing === 'monthly' ? (
-                      <Text style={styles.planFounding}>Founding Creators: {usd(FOUNDING_PRICE)} a month for life</Text>
-                    ) : null}
-                    <View style={styles.planList}>
-                      {p.highlights.map((h, i) => {
-                        const lead = i === 0 && h.startsWith('Everything in');
-                        return (
-                          <View key={h} style={styles.planItem}>
-                            {lead ? null : (
-                              <View style={styles.goldTick}>
-                                <Svg width={10} height={10} viewBox="0 0 24 24" fill="none">
-                                  <Path d="M20 6L9 17l-5-5" stroke={goldTokens.dark} strokeWidth={3.6} strokeLinecap="round" strokeLinejoin="round" />
-                                </Svg>
-                              </View>
-                            )}
-                            <Text style={[styles.planItemText, lead && styles.planItemLead]}>{h}</Text>
-                          </View>
-                        );
-                      })}
-                    </View>
-                    <AppButton
-                      title={`Choose ${p.name}`}
-                      variant={p.popular ? 'gold' : 'outline'}
-                      size="lg"
-                      onPress={() => start(p.name)}
-                    />
-                  </GlassCard>
-                );
-              })}
-            </View>
-            <Text style={styles.planNote}>Free stays free: {FREE_SUMMARY}</Text>
-            <Text style={styles.planNote}>{PACKS_NOTE}</Text>
-            <Text style={styles.planNote}>Cancel any time from your profile.</Text>
+                    <Text style={styles.planItemText}>{p}</Text>
+                  </View>
+                ))}
+              </View>
+              <AppButton title="Coming soon" variant="gold" size="lg" disabled />
+              <Text style={styles.planNote}>Cancel any time from your profile.</Text>
+            </GlassCard>
           </Animated.View>
 
           {/* FAQ */}
@@ -457,26 +364,6 @@ export const JarvisProScreen: React.FC<JarvisProScreenProps> = ({ onLogout, onNa
 
       <FloatingTabBar activeTab="growth" onTabPress={(t) => onNavigateTab?.(t)} />
 
-      <AnimatedCompletionModal
-        visible={welcome}
-        title={`Welcome to ${chosen}`}
-        subtitle="Your daily brief, Voice Studio and unlimited repurposing are ready."
-        badgeText="PRO UNLOCKED"
-        actionText="Start exploring"
-        onDismiss={() => {
-          setWelcome(false);
-          onUpgraded?.();
-          react('pro');
-        }}
-      />
-      <AnimatedCompletionModal
-        visible={soon}
-        title="Pro opens soon"
-        subtitle="Paid plans aren't on sale yet. We'll let you know the moment Jarvis Pro opens."
-        badgeText="COMING SOON"
-        actionText="Got it"
-        onDismiss={() => setSoon(false)}
-      />
       <UserProfileModal visible={showProfile} onClose={() => setShowProfile(false)} onLogout={onLogout} initialProfile={userProfile} onSaveProfile={onSaveProfile} />
     </View>
   );
@@ -548,12 +435,6 @@ const styles = StyleSheet.create({
   planItem: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   planItemText: { flex: 1, fontSize: 14.5, lineHeight: 20, fontWeight: '600', color: ds.text2 },
   planNote: { fontSize: 12.5, color: ds.text3, textAlign: 'center', marginTop: 10 },
-  plans: { gap: 14, marginTop: 14 },
-  planPopular: { borderWidth: 1.5, borderColor: goldTokens.border },
-  planFor: { fontSize: 13.5, lineHeight: 19, fontWeight: '600', color: ds.text3, marginTop: 4 },
-  planSave: { fontSize: 12.5, fontWeight: '800', color: goldTokens.dark, marginTop: 2 },
-  planFounding: { fontSize: 12.5, fontWeight: '700', color: ds.purple, marginTop: 2 },
-  planItemLead: { fontWeight: '800', color: ds.ink },
 
   faq: { paddingHorizontal: 12 },
   faqLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(23, 20, 32, 0.08)' },

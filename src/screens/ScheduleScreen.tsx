@@ -28,8 +28,9 @@ import { GlassBackdrop } from '../components/glass/GlassBackdrop';
 import { FitLines } from '../components/ui/FitLines';
 import { JarvisOrb } from '../components/JarvisOrb';
 import { CalendarSheet } from '../components/home/CalendarSheet';
+import { showAutoPostUpsell } from '../config/features';
 import { TodayCard, WeekStrip, PostRow, EmptyDay, PlatformMixCard, BestTimeCard, AutoPostCard } from '../components/schedule/ScheduleBlocks';
-import { getWeekSchedule } from '../data';
+import { useQueue } from '../hooks/useQueue';
 import type { UserPersona } from '../components/HeaderDualModePills';
 import { ds } from '../theme/colors';
 import { useStripPad } from '../components/glass/dialog';
@@ -227,7 +228,8 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
   const tourScroll = useTourScroll();
   const isDark = false;
   const isNewUser = (userPersona || userProfile?.userPersona || 'new') === 'new';
-  const week = getWeekSchedule(isNewUser ? 'new' : 'returning');
+  // The creator's real queue (posts table). Empty queue -> the existing empty states below.
+  const { week } = useQueue(isNewUser ? 'new' : 'returning');
   const [dayIndex, setDayIndex] = useState(week.todayIndex);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const selectedDayData = week.days[dayIndex];
@@ -247,9 +249,10 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
     if (onOpenCreateIdea) onOpenCreateIdea();
     else onNavigateTab?.('create');
   };
-  const [activeTab, setActiveTab] = useState<TabType>('create');
+  const [activeTab, setActiveTab] = useState<TabType>('schedule');
   const [selectedDay, setSelectedDay] = useState<number>(15);
   const [calendarSelectedDay, setCalendarSelectedDay] = useState<number>(15);
+  // TODO(demo): legacy in-screen modals (not reachable from the current layout) still use INITIAL_POSTS
   const [posts, setPosts] = useState<ScheduledPost[]>(INITIAL_POSTS);
 
   // Modals
@@ -280,7 +283,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
   // Completion Modal Config
   const [completionTitle, setCompletionTitle] = useState('Post Scheduled!');
   const [completionSubtitle, setCompletionSubtitle] = useState('Your post has been locked in for optimal reach.');
-  const [completionSpeech, setCompletionSpeech] = useState('Ghost says: Great consistency Amara! +35 XP awarded!');
+  const [completionSpeech, setCompletionSpeech] = useState('Nice, that’s on your schedule.');
   const [completionBadge, setCompletionBadge] = useState('SCHEDULED');
   const [completionXp, setCompletionXp] = useState(35);
 
@@ -355,7 +358,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
 
     setCompletionTitle('Post Scheduled!');
     setCompletionSubtitle('"' + newPost.title + '" is queued for ' + newPost.time + '.');
-    setCompletionSpeech('Ghost says: Your consistency is protected Amara!');
+    setCompletionSpeech('Ghost says: Your consistency is protected!');
     setCompletionBadge('SCHEDULED');
     setCompletionXp(35);
     setShowCompletionModal(true);
@@ -373,7 +376,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
 
     setCompletionTitle('Draft Scheduled!');
     setCompletionSubtitle("Instagram Reel scheduled for tonight's 7:30 PM peak reach window.");
-    setCompletionSpeech('Ghost says: Awesome work finishing that draft! +40 XP awarded!');
+    setCompletionSpeech('Nice work finishing that draft!');
     setCompletionBadge('DRAFT LOCKED');
     setCompletionXp(40);
     setShowCompletionModal(true);
@@ -484,11 +487,14 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               <AutoPostCard isNewUser={isNewUser} />
             </Reanimated.View>
           ) : (
-            <Pressable onPress={onOpenJarvisPro} hitSlop={6} style={styles.proNote} accessibilityRole="button">
-              <Text style={styles.proNoteText}>
-                Free plans let you plan and track posts. <Text style={styles.proNoteLink}>Pro posts for you at the best time.</Text>
-              </Text>
-            </Pressable>
+            // Beta: everyone can post and schedule, so the Pro note shows only once payments are on
+            showAutoPostUpsell(false) && (
+              <Pressable onPress={onOpenJarvisPro} hitSlop={6} style={styles.proNote} accessibilityRole="button">
+                <Text style={styles.proNoteText}>
+                  Free plans let you plan and track posts. <Text style={styles.proNoteLink}>Pro posts for you at the best time.</Text>
+                </Text>
+              </Pressable>
+            )
           )}
 
           {/* Bottom Space for Floating Tab Bar */}

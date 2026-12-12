@@ -29,6 +29,7 @@ const PLATFORM_NAMES: Record<string, string> = {
   youtube: 'YouTube',
   threads: 'Threads',
   facebook: 'Facebook',
+  linkedin: 'LinkedIn',
 };
 const WEEKDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -177,8 +178,10 @@ export function PostRow({ post, onPress }: { post: CalendarPost; onPress: () => 
       ? { label: 'Posted', bg: ds.greenBg, fg: ds.greenFill }
       : post.status === 'draft'
       ? { label: 'Draft', bg: ds.cream, fg: ds.text2 }
+      : post.status === 'failed'
+      ? { label: 'Failed', bg: ds.cream, fg: ds.text2 }
       : { label: 'Scheduled', bg: ds.lavender, fg: ds.purple };
-  const action = post.status === 'draft' ? 'Finish' : post.status === 'posted' ? 'View' : 'Open';
+  const action = post.status === 'draft' || post.status === 'failed' ? 'Finish' : post.status === 'posted' ? 'View' : 'Open';
   return (
     <PressableCard onPress={onPress} accessibilityLabel={`${post.title}. ${PLATFORM_NAMES[post.platform]} at ${post.time}. ${chip.label}. ${action}`}>
       <GlassCard strong radius={20} padding={14}>
@@ -257,15 +260,15 @@ export function PlatformMixCard({ mix }: { mix: { platform: string; count: numbe
   );
 }
 
-// ─── Jarvis best time ───────────────────────────────────────────────────────
+// ─── A common posting time (general advice: the app has no audience data to pick one from) ───────────────────────────────────────────────────────
 export function BestTimeCard({ orb, time, isNewUser, onUse }: { orb: React.ReactNode; time: string; isNewUser: boolean; onUse: () => void }) {
   return (
     <GlassCard strong radius={26} padding={20}>
       <View style={styles.row}>
         {orb}
         <View style={styles.flex}>
-          <Text style={styles.eyebrow}>JARVIS SUGGESTS</Text>
-          <Text style={styles.cardTitle}>{isNewUser ? 'A good time for your first post' : 'Your best time today'}</Text>
+          <Text style={styles.eyebrow}>GENERAL TIP</Text>
+          <Text style={styles.cardTitle}>{isNewUser ? 'A popular time for your first post' : 'A popular time to post'}</Text>
         </View>
       </View>
       <View style={styles.timeBox}>
@@ -274,7 +277,7 @@ export function BestTimeCard({ orb, time, isNewUser, onUse }: { orb: React.React
           <Path d="M12 7v5l3 2" stroke={ds.purple} strokeWidth={2.2} strokeLinecap="round" />
         </Svg>
         <Text style={styles.timeBig}>{time}</Text>
-        <Text style={styles.timeSub}>{isNewUser ? 'When most people scroll' : 'Your audience is most active'}</Text>
+        <Text style={styles.timeSub}>Evenings are busy on most apps. Not based on your own stats.</Text>
       </View>
       <AppButton title="Use this time" variant="quiet" onPress={onUse} />
     </GlassCard>

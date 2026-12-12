@@ -10,6 +10,7 @@
 import { useSyncExternalStore } from 'react';
 import type { View } from 'react-native';
 import type { Emotion } from '../mascot/mascot';
+import { isHiddenScreen } from '../config/features';
 
 export type TourTargetId =
   | 'first-post' | 'check-in' | 'nav' | 'menu-button' | 'tab-bar' | 'studios' | 'ask-jarvis' | 'bell' | 'ghost' | 'home-ghost'
@@ -38,7 +39,7 @@ export interface TourStep {
   tryIt?: { hint: string; done: string; doneEmotion: Emotion };
 }
 
-export const TOUR_STEPS: TourStep[] = [
+const ALL_STEPS: TourStep[] = [
   {
     key: 'hello',
     page: 'dashboard',
@@ -69,10 +70,10 @@ export const TOUR_STEPS: TourStep[] = [
     targets: ['nav', 'tab-bar', 'menu-button'],
     emotion: 'happy',
     title: 'Find your way around',
-    body: 'Home, Create, Quests and Growth live here. Let me show you each one.',
+    body: 'Home, Create and the studios live here. Let me show you each one.',
     bodyFor: {
-      'menu-button': 'Tap here any time for Create, Quests, Growth and the studios. Let me show you each one.',
-      'tab-bar': 'Home, Create, Quests and Growth are always down here. Let me show you each one.',
+      'menu-button': 'Tap here any time for Create, your Schedule and the studios. Let me show you each one.',
+      'tab-bar': 'Home, Create and Schedule are always down here. Let me show you each one.',
     },
   },
   {
@@ -153,6 +154,9 @@ export const TOUR_STEPS: TourStep[] = [
     body: 'That’s the tour. Let’s make your first post together.',
   },
 ];
+
+/** The tour's steps, leaving out pages that are not in the app (see src/config/features.ts) */
+export const TOUR_STEPS: TourStep[] = ALL_STEPS.filter((s) => !isHiddenScreen(s.page));
 
 // ─── Targets on screen ──────────────────────────────────────────────────────
 const targets = new Map<TourTargetId, View>();

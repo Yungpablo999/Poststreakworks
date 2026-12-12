@@ -214,7 +214,7 @@ export const NicheSelectionScreen: React.FC<NicheSelectionScreenProps> = ({ onBa
               maxFontSize={40}
               accessibilityLabel="What kind of creator are you?"
             />
-            <Text style={styles.subtitle}>Pick up to 3. Jarvis uses them to suggest ideas and the best times to post. You can change them later.</Text>
+            <Text style={styles.subtitle}>Pick up to 3. Jarvis uses them to suggest ideas. You can change them later.</Text>
           </Animated.View>
 
           {/* Live counter */}

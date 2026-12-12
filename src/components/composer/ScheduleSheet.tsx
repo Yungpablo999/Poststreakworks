@@ -13,7 +13,7 @@ import { JarvisOrb } from '../JarvisOrb';
 import { ds } from '../../theme/colors';
 
 // Pick when a post goes out (or when to be reminded to film it).
-// One glass sheet: Jarvis's best times first, then any day in the next two
+// One glass sheet: a few common posting times first (general advice, not the creator's stats), then any day in the next two
 // weeks and a time. Real dates; past times today are unavailable.
 // Calm motion: glides up with an ease, no spring overshoot.
 
@@ -23,7 +23,7 @@ const TIMES: Slot[] = [
   { minutes: 9 * 60, label: 'Morning' },
   { minutes: 12 * 60 + 30, label: 'Lunch' },
   { minutes: 18 * 60, label: 'Evening' },
-  { minutes: 19 * 60 + 30, label: 'Best time', best: true },
+  { minutes: 19 * 60 + 30, label: 'Popular', best: true },
   { minutes: 20 * 60 + 30, label: 'Night' },
 ];
 const DAYS_AHEAD = 14;
@@ -74,8 +74,8 @@ const dayName = (d: Date, today: Date) => {
 interface ScheduleSheetProps {
   visible: boolean;
   onClose: () => void;
-  /** Receives a readable label like "Today, 7:30 PM" or "Fri 2 Oct, 6:00 PM". */
-  onConfirm: (label: string) => void;
+  /** Receives a readable label like "Today, 7:30 PM" or "Fri 2 Oct, 6:00 PM", and that moment as a Date. */
+  onConfirm: (label: string, at: Date) => void;
   /** 'remind' when the creator will film in TikTok etc. */
   mode?: 'schedule' | 'remind';
 }
@@ -103,7 +103,7 @@ export function ScheduleSheet({ visible, onClose, onConfirm, mode = 'schedule' }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nowMinutes, today.getTime()]);
 
-  // Pre-select the audience's best time (7:30 PM), not simply the earliest slot
+  // Pre-select the popular evening slot (7:30 PM, general advice), not simply the earliest slot
   const defaultPick = picks.find((p) => p.minutes === 19 * 60 + 30) ?? picks[0];
   const [dayIndex, setDayIndex] = useState(defaultPick?.dayIndex ?? 0);
   const [minutes, setMinutes] = useState(defaultPick?.minutes ?? 19 * 60 + 30);
@@ -163,7 +163,7 @@ export function ScheduleSheet({ visible, onClose, onConfirm, mode = 'schedule' }
           <View style={styles.header}>
             <View style={styles.flex}>
               <Text style={styles.title}>{mode === 'remind' ? 'When should we remind you?' : 'When should it go out?'}</Text>
-              <Text style={styles.subtitle}>Jarvis’s best times, or your own</Text>
+              <Text style={styles.subtitle}>Common posting times, or your own</Text>
             </View>
             <Pressable onPress={onClose} hitSlop={10} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Close">
               <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
@@ -332,7 +332,8 @@ export function ScheduleSheet({ visible, onClose, onConfirm, mode = 'schedule' }
               disabled={selectedPast}
               onPress={() => {
                 if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                onConfirm(chosenLabel);
+                const day = days[dayIndex];
+                onConfirm(chosenLabel, new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60, 0, 0));
                 react('scheduled');
               }}
             />

@@ -26,6 +26,8 @@ export interface CheckInStreak {
   /** Index of today within `week` (0 = Monday). */
   todayIndex: number;
   checkedInToday: boolean;
+  /** True when today already counts toward `currentDays` (a real post today). Defaults to checkedInToday. */
+  countedToday?: boolean;
 }
 
 const mondayFirstIndex = (date: Date) => (date.getDay() + 6) % 7;
@@ -49,7 +51,38 @@ function initialCheckInStreak(persona: Persona): CheckInStreak {
 const checkInStore: Partial<Record<Persona, CheckInStreak>> = {};
 const checkInListeners = new Set<() => void>();
 
+// Real mode: once the signed-in creator's streak is loaded (src/api/streak.ts), it replaces the sample
+// data above. The backend counts days with a PUBLISHED post, so a tap on "check in" without a post only
+// fills today's dot and cheers; it never adds a streak day.
+let real: (CheckInStreak & { today: string }) | null = null;
+let realView: CheckInStreak | null = null;
+let localCheckInDay: string | null = null;
+
+function rebuildRealView() {
+  if (!real) {
+    realView = null;
+    return;
+  }
+  const local = localCheckInDay === real.today && !real.checkedInToday;
+  const week = [...real.week];
+  if (local) week[real.todayIndex] = true;
+  realView = { currentDays: real.currentDays, week, todayIndex: real.todayIndex, checkedInToday: real.checkedInToday || local, countedToday: real.checkedInToday };
+}
+
+export function setRealCheckInStreak(snapshot: CheckInStreak & { today: string }): void;
+export function setRealCheckInStreak(snapshot: null): void;
+export function setRealCheckInStreak(snapshot: (CheckInStreak & { today: string }) | null): void {
+  real = snapshot;
+  if (!snapshot) localCheckInDay = null;
+  rebuildRealView();
+  checkInListeners.forEach((listener) => listener());
+}
+
+/** True once a real streak is loaded (the calendar then shows real days, not sample ones) */
+export const hasRealCheckInStreak = () => real !== null;
+
 export function getCheckInStreak(persona: Persona): CheckInStreak {
+  if (realView) return realView;
   if (!checkInStore[persona]) checkInStore[persona] = initialCheckInStreak(persona);
   return checkInStore[persona]!;
 }
@@ -57,6 +90,13 @@ export function getCheckInStreak(persona: Persona): CheckInStreak {
 export function checkInToday(persona: Persona): CheckInStreak {
   const current = getCheckInStreak(persona);
   if (current.checkedInToday) return current;
+  if (real) {
+    localCheckInDay = real.today;
+    rebuildRealView();
+    checkInListeners.forEach((listener) => listener());
+    react('checkIn');
+    return realView!;
+  }
   const week = [...current.week];
   week[current.todayIndex] = true;
   checkInStore[persona] = { ...current, week, checkedInToday: true, currentDays: current.currentDays + 1 };
@@ -150,56 +190,57 @@ export interface StarterIdea {
   title: string;
   hook: string;
   format: string;
+  /** Empty: there's no real audience data to pick a time from, so none is shown. */
   bestTime: string;
 }
 
-const IDEAS_BY_NICHE: Record<string, Omit<StarterIdea, 'id' | 'niche' | 'format'>[]> = {
+const IDEAS_BY_NICHE: Record<string, Omit<StarterIdea, 'id' | 'niche' | 'format' | 'bestTime'>[]> = {
   lifestyle: [
-    { title: 'My 5-minute morning reset', hook: 'I stopped scrolling first thing in the morning. Here is what I do instead.', bestTime: '7:30 AM' },
-    { title: 'A day in my life, honestly', hook: 'Not the aesthetic version. The real one.', bestTime: '6:00 PM' },
-    { title: '3 small habits that changed my week', hook: 'None of these take more than two minutes.', bestTime: '8:00 PM' },
+    { title: 'My 5-minute morning reset', hook: 'I stopped scrolling first thing in the morning. Here is what I do instead.' },
+    { title: 'A day in my life, honestly', hook: 'Not the aesthetic version. The real one.' },
+    { title: '3 small habits that changed my week', hook: 'None of these take more than two minutes.' },
   ],
   comedy: [
-    { title: 'When the group chat goes silent', hook: 'Everyone has sent this exact message at least once.', bestTime: '8:30 PM' },
-    { title: 'Things my mum says, ranked', hook: 'Number one is non-negotiable.', bestTime: '7:00 PM' },
-    { title: 'Me trying to be productive', hook: 'Step one: make a to-do list. Step two: lose it.', bestTime: '9:00 PM' },
+    { title: 'When the group chat goes silent', hook: 'Everyone has sent this exact message at least once.' },
+    { title: 'Things my mum says, ranked', hook: 'Number one is non-negotiable.' },
+    { title: 'Me trying to be productive', hook: 'Step one: make a to-do list. Step two: lose it.' },
   ],
   education: [
-    { title: 'One thing school never taught you', hook: 'I wish someone told me this at 16.', bestTime: '7:00 PM' },
-    { title: 'Explain it like I am five', hook: 'The simplest way to understand this in 30 seconds.', bestTime: '6:30 PM' },
-    { title: '3 myths people still believe', hook: 'Number two surprised me too.', bestTime: '8:00 PM' },
+    { title: 'One thing school never taught you', hook: 'I wish someone told me this at 16.' },
+    { title: 'Explain it like I am five', hook: 'The simplest way to understand this in 30 seconds.' },
+    { title: '3 myths people still believe', hook: 'Number two surprised me too.' },
   ],
   beauty: [
-    { title: 'My 3-product everyday look', hook: 'Five minutes, three products, done.', bestTime: '7:30 AM' },
-    { title: 'Outfit formula that always works', hook: 'Use this when you have nothing to wear.', bestTime: '6:00 PM' },
-    { title: 'Budget swap vs. the real thing', hook: 'Can you spot the difference?', bestTime: '8:00 PM' },
+    { title: 'My 3-product everyday look', hook: 'Five minutes, three products, done.' },
+    { title: 'Outfit formula that always works', hook: 'Use this when you have nothing to wear.' },
+    { title: 'Budget swap vs. the real thing', hook: 'Can you spot the difference?' },
   ],
   food: [
-    { title: 'A 10-minute dinner I make weekly', hook: 'Cheap, fast, and better than takeaway.', bestTime: '5:30 PM' },
-    { title: 'Rating the viral recipe honestly', hook: 'Is it actually worth it?', bestTime: '7:00 PM' },
-    { title: 'What I eat in a busy day', hook: 'Real food for a real schedule.', bestTime: '12:30 PM' },
+    { title: 'A 10-minute dinner I make weekly', hook: 'Cheap, fast, and better than takeaway.' },
+    { title: 'Rating the viral recipe honestly', hook: 'Is it actually worth it?' },
+    { title: 'What I eat in a busy day', hook: 'Real food for a real schedule.' },
   ],
   fitness: [
-    { title: 'A 10-minute workout, no equipment', hook: 'You can do this in your bedroom tonight.', bestTime: '6:30 AM' },
-    { title: 'One mistake beginners make', hook: 'I did this for a year before I noticed.', bestTime: '7:00 PM' },
-    { title: 'What I eat after training', hook: 'Simple, filling and it actually helps.', bestTime: '6:00 PM' },
+    { title: 'A 10-minute workout, no equipment', hook: 'You can do this in your bedroom tonight.' },
+    { title: 'One mistake beginners make', hook: 'I did this for a year before I noticed.' },
+    { title: 'What I eat after training', hook: 'Simple, filling and it actually helps.' },
   ],
   tech: [
-    { title: '3 apps that save me an hour a day', hook: 'Number three is free.', bestTime: '8:00 AM' },
-    { title: 'How I plan my week in 10 minutes', hook: 'The Sunday system that keeps me on track.', bestTime: '7:00 PM' },
-    { title: 'A money lesson I learned late', hook: 'I wish I started this in my first job.', bestTime: '8:30 PM' },
+    { title: '3 apps that save me an hour a day', hook: 'Number three is free.' },
+    { title: 'How I plan my week in 10 minutes', hook: 'The Sunday system that keeps me on track.' },
+    { title: 'A money lesson I learned late', hook: 'I wish I started this in my first job.' },
   ],
   music: [
-    { title: 'Learn this 8-count in 30 seconds', hook: 'Slow version first, then full speed.', bestTime: '7:00 PM' },
-    { title: 'The song stuck in my head this week', hook: 'My cover, one take, no edits.', bestTime: '8:30 PM' },
-    { title: 'Behind the scenes of my practice', hook: 'What an hour of practice really looks like.', bestTime: '6:00 PM' },
+    { title: 'Learn this 8-count in 30 seconds', hook: 'Slow version first, then full speed.' },
+    { title: 'The song stuck in my head this week', hook: 'My cover, one take, no edits.' },
+    { title: 'Behind the scenes of my practice', hook: 'What an hour of practice really looks like.' },
   ],
 };
 
-const GENERAL_IDEAS: Omit<StarterIdea, 'id' | 'niche' | 'format'>[] = [
-  { title: 'Why I started creating', hook: 'This is the reason I finally hit post.', bestTime: '7:30 PM' },
-  { title: 'One thing I wish I knew before I started', hook: 'Perfection is the enemy of posting.', bestTime: '7:00 PM' },
-  { title: 'Introduce yourself in 30 seconds', hook: 'Hi, I am new here. Here is what to expect.', bestTime: '6:30 PM' },
+const GENERAL_IDEAS: Omit<StarterIdea, 'id' | 'niche' | 'format' | 'bestTime'>[] = [
+  { title: 'Why I started creating', hook: 'This is the reason I finally hit post.' },
+  { title: 'One thing I wish I knew before I started', hook: 'Perfection is the enemy of posting.' },
+  { title: 'Introduce yourself in 30 seconds', hook: 'Hi, I am new here. Here is what to expect.' },
 ];
 
 function formatFor(platforms: string[]): string {
@@ -214,11 +255,11 @@ function formatFor(platforms: string[]): string {
 export function getStarterIdeas(niches: string[], platforms: string[]): StarterIdea[] {
   const format = formatFor(platforms);
   const fromNiches = normalizeNiches(niches).flatMap((n) =>
-    (IDEAS_BY_NICHE[n] ?? []).map((idea, i) => ({ ...idea, id: `${n}-${i}`, niche: n, format })),
+    (IDEAS_BY_NICHE[n] ?? []).map((idea, i) => ({ ...idea, id: `${n}-${i}`, niche: n, format, bestTime: '' })),
   );
   // Interleave niches so shuffling moves between them
   const byIndex = [0, 1, 2].flatMap((i) => fromNiches.filter((idea) => idea.id.endsWith(`-${i}`)));
-  const general = GENERAL_IDEAS.map((idea, i) => ({ ...idea, id: `general-${i}`, niche: 'general', format }));
+  const general = GENERAL_IDEAS.map((idea, i) => ({ ...idea, id: `general-${i}`, niche: 'general', format, bestTime: '' }));
   return [...byIndex, ...general];
 }
 
@@ -286,14 +327,14 @@ export const PLAN_POSTS_PER_WEEK = 3;
 // "Check in" on Home shows up here straight away.
 // ---------------------------------------------------------------------------
 
-export type CalendarPlatform = 'tiktok' | 'instagram' | 'youtube' | 'threads' | 'facebook';
+export type CalendarPlatform = 'tiktok' | 'instagram' | 'youtube' | 'threads' | 'facebook' | 'linkedin';
 
 export interface CalendarPost {
   id: string;
   title: string;
   platform: CalendarPlatform;
   time: string;
-  status: 'posted' | 'scheduled' | 'draft';
+  status: 'posted' | 'scheduled' | 'draft' | 'failed';
 }
 
 export interface CalendarDay {
@@ -341,7 +382,7 @@ export function getCalendarMonth(persona: Persona, year: number, month: number):
   const daysCount = new Date(year, month + 1, 0).getDate();
   const startOffset = mondayFirstIndex(first);
   // Days before today that count toward the current run of check-ins
-  const priorRun = streak.currentDays - (streak.checkedInToday ? 1 : 0);
+  const priorRun = streak.currentDays - ((streak.countedToday ?? streak.checkedInToday) ? 1 : 0);
 
   const days: CalendarDay[] = [];
   for (let d = 1; d <= daysCount; d++) {
@@ -350,7 +391,7 @@ export function getCalendarMonth(persona: Persona, year: number, month: number):
     const isToday = diff === 0;
     const isPast = diff < 0;
 
-    const checkedIn = isToday ? streak.checkedInToday : isPast && persona === 'returning' && -diff <= priorRun;
+    const checkedIn = isToday ? streak.checkedInToday : isPast && (persona === 'returning' || hasRealCheckInStreak()) && -diff <= priorRun;
 
     const posts: CalendarPost[] = [];
     if (persona === 'returning') {
@@ -644,7 +685,7 @@ export function getIdeaFeed(niches: string[], goal: IdeaGoal, platforms: string[
         title: tpl.title(t, cap),
         hook: tpl.hook(t),
         format: goalFormat(goal, base),
-        bestTime: list[ti % Math.max(1, list.length)]?.bestTime ?? '7:30 PM',
+        bestTime: '',
         why: WHY_BY_GOAL[goal],
       };
     }),
@@ -1233,7 +1274,7 @@ export function getTopicIdeas(topic: string, goal: IdeaGoal, format = '30-second
     title: tpl.title(lower, cap),
     hook: tpl.hook(lower),
     format,
-    bestTime: '7:30 PM',
+    bestTime: '',
     why: TOPIC_WHY[goal],
   }));
 }

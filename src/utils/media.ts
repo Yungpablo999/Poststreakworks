@@ -17,9 +17,16 @@ export type PickedMedia = {
   kind: 'video' | 'image';
   /** Seconds, for videos when the picker reports it. */
   duration?: number;
+  /** What the picker reported, kept so the file can be uploaded (src/api/posts.ts) */
+  mimeType?: string;
+  sizeBytes?: number;
+  fileName?: string;
 };
 
-type Want = 'video' | 'image';
+type Want = 'video' | 'image' | 'any';
+
+const typesFor = (want: Want): ImagePicker.MediaType[] =>
+  want === 'video' ? ['videos'] : want === 'image' ? ['images'] : ['images', 'videos'];
 
 const toPicked = (res: ImagePicker.ImagePickerResult): PickedMedia | null => {
   if (res.canceled || !res.assets?.length) return null;
@@ -28,6 +35,9 @@ const toPicked = (res: ImagePicker.ImagePickerResult): PickedMedia | null => {
     uri: a.uri,
     kind: a.type === 'video' ? 'video' : 'image',
     duration: a.duration ? Math.round(a.duration / 1000) : undefined,
+    mimeType: a.mimeType ?? undefined,
+    sizeBytes: a.fileSize ?? undefined,
+    fileName: a.fileName ?? undefined,
   };
 };
 
@@ -52,7 +62,7 @@ export async function captureWithCamera(want: Want): Promise<PickedMedia | null>
     return null;
   }
   const res = await ImagePicker.launchCameraAsync({
-    mediaTypes: want === 'video' ? ['videos'] : ['images'],
+    mediaTypes: typesFor(want),
     videoMaxDuration: 180,
     quality: 1,
   });
@@ -68,7 +78,7 @@ export async function pickFromLibrary(want: Want): Promise<PickedMedia | null> {
     }
   }
   const res = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: want === 'video' ? ['videos'] : ['images'],
+    mediaTypes: typesFor(want),
     quality: 1,
   });
   return toPicked(res);
@@ -84,4 +94,16 @@ export async function pickPhotos(limit = 10): Promise<string[]> {
   });
   if (res.canceled || !res.assets?.length) return [];
   return res.assets.map((a) => a.uri);
+}
+
+/** Web only: a video's length in whole seconds, read from its metadata (undefined if the browser can't tell) */
+export function readWebVideoDuration(url: string): Promise<number | undefined> {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    const v = document.createElement('video');
+    v.preload = 'metadata';
+    v.onloadedmetadata = () => resolve(Number.isFinite(v.duration) ? Math.round(v.duration) : undefined);
+    v.onerror = () => resolve(undefined);
+    v.src = url;
+  });
 }

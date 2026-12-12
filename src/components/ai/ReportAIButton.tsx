@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { Text, TextInput } from '../ui/AppText';
 import { AppButton } from '../ui/AppButton';
 import { ds } from '../../theme/colors';
-import { Sentry, SENTRY_ENABLED } from '../../config/sentry';
+import { captureMessage } from '../../monitoring/sentry';
 import { useStripPad } from '../glass/dialog';
 
 // Thumbs up / thumbs down on anything the AI wrote (hooks, scripts, captions,
@@ -33,8 +33,9 @@ const buzz = (kind: 'light' | 'success') => {
 };
 
 const send = (event: string, level: 'info' | 'warning', tags: Record<string, string>, extra: Record<string, string>) => {
-  if (!SENTRY_ENABLED) return;
-  Sentry.captureMessage(event, { level, tags: { ai_feedback: 'true', ...tags }, extra });
+  // Off unless EXPO_PUBLIC_SENTRY_DSN is set. The details ride in the message, which is scrubbed.
+  const details = Object.entries(extra).map(([k, v]) => `${k}: ${v}`).join('\n');
+  void captureMessage(details ? `${event}\n${details}` : event, level, { ai_feedback: 'true', ...tags });
 };
 
 function Thumb({ up, filled }: { up: boolean; filled: boolean }) {

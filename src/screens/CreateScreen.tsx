@@ -14,7 +14,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from '../components/SafeArea';
 import { Text, TextInput } from '../components/ui/AppText';
-import { getVoiceCloneSummary, getRepurposeAllowance, getScheduleSummary, getDrafts, subscribeToDrafts, draftAgo } from '../data';
+import { useQueue } from '../hooks/useQueue';
+import { useDrafts } from '../hooks/useDrafts';
+import { draftTitle } from '../api/drafts';
+import { labelFor } from '../api/posts';
+import { getVoiceCloneSummary, getRepurposeAllowance, getDrafts, subscribeToDrafts, draftAgo } from '../data';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { FloatingTabBar, TabType } from '../components/FloatingTabBar';
@@ -27,9 +31,11 @@ import Reanimated, { FadeInUp } from 'react-native-reanimated';
 import { GlassBackdrop } from '../components/glass/GlassBackdrop';
 import { FitLines } from '../components/ui/FitLines';
 import { IdeaHeroCard } from '../components/create/IdeaHeroCard';
+import { usePlatforms } from '../hooks/usePlatforms';
 import { ToolTile, GlassRow, AllowanceMeter, DraftRow, DraftsEmpty, VoiceStudioProCard, VoiceStudioCard, UnlimitedChip, ProTag } from '../components/create/CreateBlocks';
 import { ds } from '../theme/colors';
 import { useStripPad } from '../components/glass/dialog';
+import { isHiddenScreen, PAYMENTS_ENABLED } from '../config/features';
 
 const SCHEDULE_DATE_OPTIONS = (() => {
   const arr: string[] = [];
@@ -129,6 +135,7 @@ interface CreateScreenProps {
   /** Video Lab (clips, editing, sound, dubbing) and Viral Coach */
   onOpenVideoLab?: () => void;
   onOpenViralCoach?: () => void;
+  onOpenAutopilot?: () => void;
   userProfile?: UserProfileData;
   onSaveProfile?: (updated: UserProfileData) => void;
 }
@@ -234,16 +241,19 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
   onOpenHookStudio,
   onOpenVideoLab,
   onOpenViralCoach,
+  onOpenAutopilot,
   userProfile,
   onSaveProfile,
 }) => {
   // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
   const stripPad = useStripPad();
+  const { platforms: connectedPlatforms } = usePlatforms();
+  const connectedIds = React.useMemo(() => connectedPlatforms.map((p) => p.platform), [connectedPlatforms]);
   // Lets Ghost's tour scroll this page
   const tourScroll = useTourScroll();
   const isDark = false;
   const isNewUser = (userPersona || userProfile?.userPersona || 'new') === 'new';
-  const schedule = getScheduleSummary(isNewUser ? 'new' : 'returning');
+  const schedule = useQueue(isNewUser ? 'new' : 'returning').summary;
   const isPro = tier === 'pro';
   const repurpose = getRepurposeAllowance(isNewUser ? 'new' : 'returning', 'free');
   const voice = getVoiceCloneSummary(isNewUser ? 'new' : 'returning');
@@ -252,8 +262,18 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
   const [drafts, setDrafts] = useState<DraftItem[]>(INITIAL_DRAFTS);
   // Drafts saved from Script / the composer (shared store) come first
   const storeDrafts = React.useSyncExternalStore(subscribeToDrafts, getDrafts, getDrafts);
+  // Drafts saved to the backend from the post composer come first
+  const { drafts: backendDrafts } = useDrafts();
   const localDrafts = isNewUser ? drafts : drafts.length > 0 ? drafts : RETURNING_DRAFTS;
   const displayedDrafts = [
+    ...backendDrafts.map((d) => ({
+      id: d.id,
+      title: draftTitle(d),
+      platform: d.platforms.length > 0 ? labelFor(d.platforms[0]) : 'Draft',
+      editedTime: draftAgo(Date.parse(d.updated_at) || Date.now()),
+      imageSource: undefined,
+      isScript: false,
+    })),
     ...storeDrafts.map((d) => ({
       id: d.id,
       title: d.title,
@@ -374,7 +394,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
     if (draft.isScript && onOpenScript) {
       onOpenScript(draft.title);
     } else if (onOpenPostComposer) {
-      onOpenPostComposer(draft.title, draft.platform.toLowerCase());
+      onOpenPostComposer(draft.title, draft.platform === 'Draft' ? undefined : draft.platform.toLowerCase());
     } else if (onOpenIdeaDetail) {
       onOpenIdeaDetail(draft.title);
     } else {
@@ -440,7 +460,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
     // Trigger Animated Ghost Celebration Modal
     setCelebrationTitle('Post Draft Scheduled!');
     setCelebrationSubtitle('Your draft is stored and scheduled for tomorrow at 11:30 AM.');
-    setCelebrationSpeech(`Ghost says: You are on fire today Amara! ${userProfile?.streakCount || 1} day and counting!`);
+    setCelebrationSpeech('Ghost says: You are on fire today!');
     setCelebrationBadge('STREAK PROTECTED');
     setCelebrationXp(50);
     setShowCelebrationModal(true);
@@ -516,7 +536,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
             <IdeaHeroCard
               isNewUser={isNewUser}
               niches={userProfile?.niches?.length ? userProfile.niches : ['lifestyle']}
-              platforms={userProfile?.connectedPlatforms?.length ? userProfile.connectedPlatforms : ['tiktok', 'instagram']}
+              platforms={connectedIds}
               onUseIdea={(idea) => {
                 if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                 if (onOpenPostComposer) onOpenPostComposer(idea.title);
@@ -619,10 +639,22 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
                 title="Hook Studio"
                 subtitle="Strong first lines for your next video"
                 onPress={() => onOpenHookStudio?.()}
-                extra={<View style={{ marginTop: 8 }}><ProTag /></View>}
+                extra={PAYMENTS_ENABLED ? <View style={{ marginTop: 8 }}><ProTag /></View> : undefined}
                 icon={
                   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
                     <Path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" stroke={ds.purple} strokeWidth={2.1} strokeLinejoin="round" />
+                  </Svg>
+                }
+              />
+            )}
+            {onOpenAutopilot && (
+              <GlassRow
+                title="Autopilot"
+                subtitle="Pick topics and let Jarvis write your posts"
+                onPress={onOpenAutopilot}
+                icon={
+                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                    <Path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z" stroke={ds.purple} strokeWidth={2.1} strokeLinejoin="round" />
                   </Svg>
                 }
               />
@@ -672,7 +704,9 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
             </View>
           </Reanimated.View>
 
-          {/* 5. VOICE STUDIO (Pro only) */}
+          {/* 5. VOICE STUDIO (Pro only). Out of v1: the page is sample data and the card for free
+              creators only sells Pro (src/config/features.ts). */}
+          {!isHiddenScreen('voice-studio') && (isPro || PAYMENTS_ENABLED) && (
           <Reanimated.View entering={FadeInUp.delay(500).duration(550)} style={styles.voiceStudio}>
             {isPro ? (
               <VoiceStudioCard
@@ -686,6 +720,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
               <VoiceStudioProCard onUnlock={handleOpenVoiceStudioPro} />
             )}
           </Reanimated.View>
+          )}
 
           </ResponsiveColumns>
           {/* Bottom Space for Floating Tab Bar */}
@@ -1114,7 +1149,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
                   setShowCaptionModal(false);
                   setCelebrationTitle('Caption Copied!');
                   setCelebrationSubtitle('Your caption and viral creator hashtags are copied to your clipboard.');
-                  setCelebrationSpeech('Ghost says: Captions with clear takeaways get 40% more saves & shares!');
+                  setCelebrationSpeech('Ghost says: Captions with a clear takeaway get saved and shared.');
                   setCelebrationBadge('VIRAL COPY READY');
                   setCelebrationXp(25);
                   setShowCelebrationModal(true);

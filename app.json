@@ -18,11 +18,14 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "PostStreak uses your photos so you can add videos and images to your posts.",
-          "cameraPermission": "PostStreak uses your camera so you can film posts without leaving the app.",
-          "microphonePermission": "PostStreak uses your microphone to record sound with your videos and to set up voiceovers in your own voice."
+          "photosPermission": "PostStreak uses your photos so you can add videos and images to your posts and choose a profile photo.",
+          "cameraPermission": "PostStreak uses your camera so you can film videos and take photos for your posts without leaving the app.",
+          "microphonePermission": "PostStreak uses your microphone to record sound with the videos you film for your posts."
         }
       ],
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-apple-authentication",
       [
         "expo-build-properties",
         {
@@ -32,18 +35,9 @@
         }
       ],
       [
-        "@sentry/react-native/expo",
-        {
-          "url": "https://de.sentry.io/",
-          "note": "Use SENTRY_AUTH_TOKEN env to authenticate with Sentry.",
-          "project": "poststreak-app",
-          "organization": "polykoe"
-        }
-      ],
-      [
         "expo-audio",
         {
-          "microphonePermission": "PostStreak uses your microphone to record sound with your videos and to set up voiceovers in your own voice.",
+          "microphonePermission": "PostStreak uses your microphone to record sound with the videos you film for your posts.",
           "enableBackgroundPlayback": false,
           "enableBackgroundRecording": false
         }
@@ -60,8 +54,9 @@
       "expo-asset"
     ],
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.poststreak.app",
+      "usesAppleSignIn": true,
       "config": {
         "usesNonExemptEncryption": false
       }

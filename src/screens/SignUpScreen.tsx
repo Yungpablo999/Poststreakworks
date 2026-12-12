@@ -15,12 +15,12 @@ import { GlassCard } from '../components/glass/GlassCard';
 import { OnboardingProgress } from '../components/onboarding/OnboardingProgress';
 import { ds } from '../theme/colors';
 import { SocialButton, type SocialProvider } from '../components/auth/SocialButton';
-import { AgeQuestion, TooYoungCard } from '../components/onboarding/AgeGate';
-import { useAgeCheck } from '../config/ageCheck';
+import { AppleSignInButton } from '../components/auth/AppleSignInButton';
+import { MIN_AGE } from '../compliance/age';
+import { openLegalPage } from '../compliance/legal';
 
 // Onboarding step 4: create an account to save the plan they just made.
-// The birth year comes first (16 and over only), then one-tap Apple / Google,
-// with email-only as the fallback (name comes later).
+// One-tap Apple (iOS only) / Google first; email-only as the fallback (name comes later).
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -28,9 +28,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 interface SignUpScreenProps {
   onBack: () => void;
   onSignIn?: () => void;
-  onSubmit?: (username: string, email: string) => void;
-  /** One-tap sign-up (mock: continues straight on; a real app runs the provider's sign-in). */
-  onSocialSignUp?: (provider: SocialProvider) => void;
+  /** `age` is the minimum age they confirmed (the box is required before this runs) */
+  onSubmit?: (username: string, email: string, age: number) => void;
+  /** One-tap sign-up: runs the provider's sign-in (src/auth/apple.ts, src/auth/google.ts). */
+  onSocialSignUp?: (provider: SocialProvider, age: number) => void;
   /** The idea they kept on the "Your plan" step, shown as what they're saving. */
   savedIdeaTitle?: string;
 }
@@ -47,19 +48,31 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
   const [email, setEmail] = useState('');
   const [focused, setFocused] = useState(false);
   const [touched, setTouched] = useState(false);
-  const age = useAgeCheck();
-  const step: 'age' | 'young' | 'account' = age.blocked ? 'young' : age.birthYear ? 'account' : 'age';
+  const [ageOk, setAgeOk] = useState(false);
+  const [ageHint, setAgeHint] = useState(false);
+  const age = MIN_AGE;
 
   const trimmed = email.trim();
   const valid = EMAIL_RE.test(trimmed);
   const showHint = touched && trimmed.length > 0 && !valid;
 
+  const toggleAge = () => {
+    setAgeOk((v) => !v);
+    setAgeHint(false);
+  };
+
+  // Google and Apple do not need the box here: a signed-in account with no age confirmation is
+  // stopped by the age screen right after sign-in (see AgeGate in App.tsx)
   const handleSocial = (provider: SocialProvider) => {
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    onSocialSignUp?.(provider);
+    onSocialSignUp?.(provider, age);
   };
 
   const handleCreate = () => {
+    if (!ageOk) {
+      setAgeHint(true);
+      return;
+    }
     if (!valid) {
       setTouched(true);
       return;
@@ -67,13 +80,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     // Name is picked later; use the part before the @ for now
     const handle = trimmed.split('@')[0];
-    onSubmit?.(handle, trimmed);
-  };
-
-  const showLegal = (which: 'Terms' | 'Privacy') => {
-    const msg = `${which} will open here.`;
-    if (Platform.OS === 'web') window.alert(msg);
-    else Alert.alert(which, msg);
+    onSubmit?.(handle, trimmed, age);
   };
 
   return (
@@ -100,8 +107,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
 
           <ScrollView contentContainerStyle={[styles.scroll, wideFrame && webStyles.scroll]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {/* The mascot guides each step and reacts to your choices */}
-            <MascotSays text={step === 'young' ? 'Thanks for being honest with me.' : 'Almost there! Let’s make your account.'} />
-            {step !== 'young' && (
+            <MascotSays text="Almost there! Let’s make your account." />
             <Animated.View entering={FadeInUp.delay(120).duration(550)}>
               <FitLines
                 lines={['Save your', <Text key="p" style={styles.titleAccent}>starter plan</Text>]}
@@ -111,10 +117,9 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
               />
               <Text style={styles.subtitle}>Create a free account so Jarvis can keep your plan and first idea.</Text>
             </Animated.View>
-            )}
 
             {/* What they're saving */}
-            {savedIdeaTitle && step !== 'young' ? (
+            {savedIdeaTitle ? (
               <Animated.View entering={FadeIn.delay(260).duration(450)} style={styles.savedChip}>
                 <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
                   <Path d="M6 3h12v18l-6-4-6 4V3z" stroke={ds.purple} strokeWidth={2.2} strokeLinejoin="round" />
@@ -125,22 +130,24 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
               </Animated.View>
             ) : null}
 
-            {step === 'age' && (
-              <View style={styles.ageStep}>
-                <AgeQuestion />
-              </View>
-            )}
-            {step === 'young' && (
-              <View style={styles.ageStep}>
-                <TooYoungCard onBack={onBack} />
-              </View>
-            )}
+            {/* Age confirmation: needed before any way of signing up */}
+            <Animated.View entering={FadeIn.delay(280).duration(450)} style={styles.ageRow}>
+              <Pressable onPress={toggleAge} accessibilityRole="checkbox" accessibilityState={{ checked: ageOk }} accessibilityLabel={`I confirm I am at least ${age} years old`} hitSlop={8} style={styles.ageHit}>
+                <View style={[styles.ageBox, ageOk && styles.ageBoxOn]}>
+                  {ageOk ? (
+                    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+                      <Path d="M5 12.5l4.5 4.5L19 7.5" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+                    </Svg>
+                  ) : null}
+                </View>
+                <Text style={styles.ageText}>I confirm I am at least {age} years old.</Text>
+              </Pressable>
+              {ageHint && !ageOk ? <Text style={styles.hint}>Please confirm your age to continue.</Text> : null}
+            </Animated.View>
 
-            {step === 'account' && (
-            <>
             {/* One tap first */}
             <Animated.View entering={FadeInUp.delay(320).duration(500)} style={styles.socialStack}>
-              <SocialButton provider="apple" onPress={() => handleSocial('apple')} />
+              <AppleSignInButton onPress={() => handleSocial('apple')} />
               <SocialButton provider="google" onPress={() => handleSocial('google')} />
             </Animated.View>
 
@@ -188,12 +195,10 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                   </Animated.View>
                 )}
                 <View style={styles.createBtn}>
-                  <AppButton title="Create account" onPress={handleCreate} disabled={!valid} />
+                  <AppButton title="Create account" onPress={handleCreate} disabled={!valid || !ageOk} />
                 </View>
               </GlassCard>
             </Animated.View>
-            </>
-            )}
 
             {/* Desktop web shows this switch in the header, so it isn't repeated */}
             {!webFrame && (
@@ -207,8 +212,8 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
 
             <Text style={styles.legal}>
               By continuing you agree to our{' '}
-              <Text style={styles.legalLink} onPress={() => showLegal('Terms')}>Terms</Text> and{' '}
-              <Text style={styles.legalLink} onPress={() => showLegal('Privacy')}>Privacy Policy</Text>.
+              <Text style={styles.legalLink} accessibilityRole="link" onPress={() => void openLegalPage('terms')}>Terms</Text> and{' '}
+              <Text style={styles.legalLink} accessibilityRole="link" onPress={() => void openLegalPage('privacy')}>Privacy Policy</Text>.
             </Text>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -272,6 +277,11 @@ const styles = StyleSheet.create({
   // The glass field's purple border shows focus; drop the browser's own outline on web
   input: { flex: 1, fontSize: 16, color: ds.ink, height: '100%', ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}) },
   hint: { fontSize: 12.5, lineHeight: 17, color: ds.purple, marginTop: 8, fontWeight: '600' },
+  ageRow: { marginTop: 18 },
+  ageHit: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  ageBox: { width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: ds.line, backgroundColor: 'rgba(255, 255, 255, 0.9)', alignItems: 'center', justifyContent: 'center' },
+  ageBoxOn: { backgroundColor: ds.purple, borderColor: ds.purple },
+  ageText: { flex: 1, fontSize: 13.5, fontWeight: '600', color: ds.ink },
   createBtn: { marginTop: 14 },
   signInRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 20 },
   signInText: { fontSize: 14, color: ds.text2 },

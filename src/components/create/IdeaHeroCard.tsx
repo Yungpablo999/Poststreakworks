@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMascotThinking } from '../../mascot/mascot';
 import { View, Pressable, StyleSheet, Platform, ActivityIndicator } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInUp, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import Svg, { Path, Circle } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../ui/AppText';
 import { AppButton } from '../ui/AppButton';
@@ -31,7 +31,7 @@ export function IdeaHeroCard({ isNewUser, niches, platforms, onUseIdea }: IdeaHe
   useMascotThinking(thinking);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idea = ideas[index % ideas.length];
-  const shown = platforms.filter((p) => ['tiktok', 'instagram', 'youtube', 'threads', 'facebook'].includes(p)).slice(0, 3);
+  const shown = platforms.filter((p) => ['tiktok', 'instagram', 'youtube', 'threads', 'facebook', 'linkedin'].includes(p)).slice(0, 3);
 
   const spin = useSharedValue(0);
   const spinStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value * 360}deg` }] }));
@@ -101,13 +101,6 @@ export function IdeaHeroCard({ isNewUser, niches, platforms, onUseIdea }: IdeaHe
                 ))}
               </View>
             )}
-            <View style={styles.timeChip}>
-              <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
-                <Circle cx="12" cy="12" r="9" stroke={ds.purple} strokeWidth={2.2} />
-                <Path d="M12 7v5l3 2" stroke={ds.purple} strokeWidth={2.2} strokeLinecap="round" />
-              </Svg>
-              <Text style={styles.timeText}>Best at {idea.bestTime}</Text>
-            </View>
           </View>
         </Animated.View>
       )}
@@ -131,7 +124,7 @@ export function IdeaHeroCard({ isNewUser, niches, platforms, onUseIdea }: IdeaHe
           <Path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z" fill={ds.text3} />
         </Svg>
         <Text style={styles.learnText}>
-          {isNewUser ? 'Ideas sharpen as you post' : 'Based on what your audience liked'}
+          Starter ideas for your topics
         </Text>
       </View>
     </GlassCard>
@@ -168,16 +161,6 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' },
   logos: { flexDirection: 'row' },
   logoWrap: { borderRadius: 8, borderWidth: 2, borderColor: '#FFFFFF', backgroundColor: '#FFFFFF' },
-  timeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    height: 28,
-    paddingHorizontal: 10,
-    borderRadius: 999,
-    backgroundColor: ds.lavender,
-  },
-  timeText: { fontSize: 12.5, fontWeight: '800', color: ds.purple },
   cta: { marginTop: 18 },
   learnRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12 },
   learnText: { fontSize: 12, fontWeight: '600', color: ds.text3 },

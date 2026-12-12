@@ -21,11 +21,12 @@ const ENTER_MS = 650;
 const MASCOT_DELAY = 120;
 const MASCOT_ENTER_MS = 800;
 
-// Headline words rise in one after another; "Earn." uses the Playfair accent
-const HEADLINE = [
+// Headline words rise in one after another; the last word uses the Playfair accent.
+// No earning claims here: App Review rejects them.
+export const HEADLINE = [
   { word: 'Create.', accent: false },
-  { word: 'Grow.', accent: false },
-  { word: 'Earn.', accent: true },
+  { word: 'Post.', accent: false },
+  { word: 'Grow.', accent: true },
 ];
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onGetStarted = () => {}, onSignIn = () => {} }) => {
@@ -74,7 +75,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onGetStarted = () 
             style={[styles.headlineRow, { height: Math.round(maxHeadlineSize * 1.25) }]}
             accessible
             accessibilityRole="header"
-            accessibilityLabel="Create. Grow. Earn."
+            accessibilityLabel={HEADLINE.map((h) => h.word).join(' ')}
           >
             {HEADLINE.map(({ word, accent }, i) => (
               <Animated.View
@@ -87,7 +88,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onGetStarted = () 
                   style={[
                     styles.headline,
                     { fontSize: headlineSize, lineHeight: Math.round(headlineSize * 1.2) },
-                    accent && styles.earn,
+                    accent && styles.accentWord,
                   ]}
                 >
                   {word}
@@ -165,7 +166,7 @@ const styles = StyleSheet.create({
     letterSpacing: -1,
     color: ds.ink,
   },
-  earn: {
+  accentWord: {
     fontFamily: typography.earnAccent,
     color: ds.purple,
     letterSpacing: -0.5,

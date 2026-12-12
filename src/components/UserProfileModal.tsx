@@ -1,6 +1,6 @@
 import { deleteMyVoice, useMyVoice } from '../config/myVoice';
 import { REMINDER_TIMES, disableReminder, enableReminder, remindersSupported, timeLabel, useReminder } from '../config/reminders';
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -24,12 +24,19 @@ import { GlassCard } from './glass/GlassCard';
 import { PlatformRow } from './onboarding/PlatformRow';
 import { PlatformLogo, type PlatformLogoType } from './onboarding/PlatformLogo';
 import { ds, goldTokens } from '../theme/colors';
-import { STAGE_2_ENABLED } from '../config/features';
-import { setAIConsent, setAnalyticsConsent, useConsent } from '../config/consent';
+import { setAIConsent, useConsent as useAIConsent } from '../config/consent';
+import { isDeleteConfirmed } from '../api/account';
+import { openLegalPage } from '../compliance/legal';
+import { AccountActionsContext } from './accountActions';
+import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED, STAGE_2_ENABLED } from '../config/features';
+import { consentStore, useConsent } from '../consent/consentStore';
+import { usePlatforms } from '../hooks/usePlatforms';
+import { useConnect } from '../hooks/useConnect';
+import { describeEmailPrefError, getProductEmails, setProductEmails } from '../api/emailPreferences';
 
 // "Your profile": one glass sheet for every creator (free or Pro, new or
 // returning). Tabs: Profile (photo, name, what you make, topics), Accounts
-// (connect where you post) and Settings (reminders, sign out). The badge tab
+// (connect where you post) and Settings (emails, privacy, sign out). The badge tab
 // is Stage 2 (Creator Passport) and stays hidden until then.
 // The hero card updates live while you type; one button saves (or closes).
 
@@ -59,6 +66,25 @@ export interface UserProfileData {
   isVerified?: boolean;
   portfolioUrl?: string;
 }
+
+/**
+ * A signed-in creator before they fill anything in (App.tsx starts here; the name, handle and photo
+ * come from their account). Nothing is made up: the bio and "what you make" start empty.
+ */
+export const NEW_CREATOR_PROFILE: UserProfileData = {
+  name: '',
+  handle: '',
+  bio: '',
+  niche: '',
+  tier: 'free',
+  userPersona: 'new',
+  streakCount: 1,
+  level: 1,
+  xp: 0,
+  postsCount: 0,
+  connectedPlatforms: [],
+  niches: ['Lifestyle', 'Tech & AI', 'Storytelling'],
+};
 
 export const formatCompactStat = (val: number | undefined | null): string => {
   if (val === undefined || val === null) return '0';
@@ -91,6 +117,7 @@ export const ALL_NICHES = [
 ];
 
 const ACCOUNTS: { id: PlatformLogoType; name: string }[] = [
+  { id: 'linkedin', name: 'LinkedIn' },
   { id: 'tiktok', name: 'TikTok' },
   { id: 'instagram', name: 'Instagram' },
   { id: 'youtube', name: 'YouTube' },
@@ -106,8 +133,8 @@ const tick = () => {
 };
 
 // ─── Settings (kept for the session until there's a backend) ───────────────
-type Prefs = { reminder: boolean; bestTime: boolean; weekly: boolean; vibration: boolean };
-let prefs: Prefs = { reminder: true, bestTime: true, weekly: true, vibration: true };
+type Prefs = { vibration: boolean };
+let prefs: Prefs = { vibration: true };
 const prefListeners = new Set<() => void>();
 const setPrefs = (p: Prefs) => {
   prefs = p;
@@ -390,11 +417,28 @@ function DeleteVoiceRow() {
   );
 }
 
+/** A tappable settings row (opens a page or starts an action) */
+function LinkRow({ title, body, onPress, danger, testID }: { title: string; body?: string; onPress: () => void; danger?: boolean; testID?: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} testID={testID} style={({ pressed }) => [styles.setRow, pointer, pressed && { opacity: 0.7 }]}>
+      <View style={styles.flex}>
+        <Text style={[styles.setTitle, danger && { color: '#B91C1C' }]}>{title}</Text>
+        {body ? <Text style={styles.setBody}>{body}</Text> : null}
+      </View>
+      <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+        <Path d="M9 6l6 6-6 6" stroke={danger ? '#B91C1C' : ds.text3} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+    </Pressable>
+  );
+}
+
 // ─── The sheet ──────────────────────────────────────────────────────────────
 export interface UserProfileModalProps {
   visible: boolean;
   onClose: () => void;
   onLogout?: () => void;
+  /** Permanently deletes the account; resolves to an error message, or null when it worked */
+  onDeleteAccount?: (typed: string) => Promise<string | null>;
   initialProfile?: Partial<UserProfileData>;
   /** Older callers pass 'socials' / 'verification'; they map to Accounts / Badge. */
   initialSubTab?: 'profile' | 'socials' | 'verification' | 'settings' | 'accounts';
@@ -410,7 +454,12 @@ const toTab = (t?: UserProfileModalProps['initialSubTab']): Tab => {
   return 'profile';
 };
 
-export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onClose, onLogout, initialProfile, initialSubTab, onSaveProfile }) => {
+export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onClose, onLogout: onLogoutProp, onDeleteAccount: onDeleteAccountProp, initialProfile, initialSubTab, onSaveProfile }) => {
+  // Screens open this sheet themselves (Home's avatar on iPhone); App.tsx provides sign-out and
+  // deletion for all of them, so Delete account is always there for a signed-in creator.
+  const accountActions = useContext(AccountActionsContext);
+  const onLogout = onLogoutProp ?? accountActions.onLogout;
+  const onDeleteAccount = onDeleteAccountProp ?? accountActions.onDeleteAccount;
   const isPro = initialProfile?.tier === 'pro' || initialProfile?.tier === 'founding';
   const isNew = (initialProfile?.userPersona ?? 'new') === 'new';
   const consent = useConsent();
@@ -427,16 +476,24 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   const [connected, setConnected] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [confirmOut, setConfirmOut] = useState(false);
+  const [deleting, setDeleting] = useState<'idle' | 'confirm' | 'busy'>('idle');
+  const [deleteTyped, setDeleteTyped] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  // Set synchronously so a fast second tap cannot send a second delete before the state updates
+  const deleteBusy = useRef(false);
+  // null until the backend answers; the row stays hidden if it cannot be loaded
+  const [productEmails, setProductEmailsState] = useState<boolean | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const outTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const settings = useSyncExternalStore(subscribePrefs, () => prefs, () => prefs);
+  const aiConsent = useAIConsent();
 
   // Fresh copy of the profile each time the sheet opens
   useEffect(() => {
     if (!visible) return;
     setTab(toTab(initialSubTab));
-    setName(initialProfile?.name ?? 'Pablo');
-    setHandle(initialProfile?.handle ?? '@pablocreates');
+    setName(initialProfile?.name ?? '');
+    setHandle(initialProfile?.handle ?? '');
     setNiche(initialProfile?.niche ?? '');
     setBio(initialProfile?.bio ?? '');
     setAvatarId(initialProfile?.avatarId ?? null);
@@ -447,6 +504,22 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     setToast(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
+
+  useEffect(() => {
+    if (!visible) return;
+    let live = true;
+    getProductEmails().then((v) => live && setProductEmailsState(v)).catch(() => {});
+    return () => { live = false; };
+  }, [visible]);
+
+  const changeProductEmails = (next: boolean) => {
+    const before = productEmails;
+    setProductEmailsState(next);
+    setProductEmails(next).then(setProductEmailsState).catch((e) => {
+      setProductEmailsState(before);
+      showToast(describeEmailPrefError(e));
+    });
+  };
 
   useEffect(
     () => () => {
@@ -462,9 +535,17 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     toastTimer.current = setTimeout(() => setToast(null), 2200);
   };
 
+  // Accounts are the real connections from the backend, the same as the onboarding connect screen
+  const { isConnected } = usePlatforms();
+  const connect = useConnect(isConnected);
+  useEffect(() => {
+    if (connect.message) showToast(connect.message);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connect.message]);
+
   const cleanHandle = (h: string) => {
     const t = h.replace(/\s+/g, '').replace(/^@+/, '');
-    return t ? `@${t}` : initialProfile?.handle ?? '@pablocreates';
+    return t ? `@${t}` : initialProfile?.handle ?? '';
   };
 
   const avatarSource = customUri
@@ -475,7 +556,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
 
   const build = (overrides: Partial<UserProfileData> = {}): UserProfileData => ({
     ...(initialProfile as UserProfileData),
-    name: name.trim() || initialProfile?.name || 'Pablo',
+    name: name.trim() || initialProfile?.name || '',
     handle: cleanHandle(handle),
     niche: niche.trim(),
     bio: bio.trim(),
@@ -483,7 +564,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     avatarSource: avatarSource ?? undefined,
     customAvatarUri: customUri ?? undefined,
     niches,
-    connectedPlatforms: connected,
+    connectedPlatforms: ACCOUNTS.filter((a) => isConnected(a.id)).map((a) => a.id),
     streakCount: initialProfile?.streakCount ?? 1,
     level: initialProfile?.level ?? 1,
     xp: initialProfile?.xp ?? 0,
@@ -491,8 +572,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   });
 
   const dirty =
-    name.trim() !== (initialProfile?.name ?? 'Pablo') ||
-    cleanHandle(handle) !== (initialProfile?.handle ?? '@pablocreates') ||
+    name.trim() !== (initialProfile?.name ?? '') ||
+    cleanHandle(handle) !== (initialProfile?.handle ?? '') ||
     niche.trim() !== (initialProfile?.niche ?? '') ||
     bio.trim() !== (initialProfile?.bio ?? '') ||
     (avatarId ?? null) !== (initialProfile?.avatarId ?? null) ||
@@ -508,12 +589,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   };
 
   // Accounts connect on the spot (nothing to save)
-  const toggleAccount = (id: string) => {
-    const next = connected.includes(id) ? connected.filter((x) => x !== id) : [...connected, id];
-    setConnected(next);
+  const toggleAccount = async (id: string) => {
     const n = ACCOUNTS.find((a) => a.id === id)?.name ?? id;
-    showToast(connected.includes(id) ? `${n} removed` : `${n} connected`);
-    onSaveProfile?.({ ...(initialProfile as UserProfileData), connectedPlatforms: next });
+    const outcome = await connect.toggle(id);
+    if (outcome === 'connected') showToast(`${n} connected`);
+    else if (outcome === 'disconnected') showToast(`${n} removed`);
   };
 
   const pickAvatar = (id: string) => {
@@ -575,6 +655,27 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     onLogout?.();
   };
 
+  const submitDelete = async () => {
+    if (!onDeleteAccount || deleteBusy.current || !isDeleteConfirmed(deleteTyped)) return;
+    deleteBusy.current = true;
+    setDeleting('busy');
+    setDeleteError(null);
+    let error: string | null;
+    try {
+      error = await onDeleteAccount(deleteTyped);
+    } catch {
+      error = 'We could not delete your account. Nothing was lost; please try again.';
+    } finally {
+      deleteBusy.current = false;
+    }
+    if (error) {
+      setDeleteError(error);
+      setDeleting('confirm');
+      return;
+    }
+    onClose();
+  };
+
   const posts = initialProfile?.postsCount ?? 0;
   const displayName = name.trim() || 'Your name';
   const displayHandle = cleanHandle(handle);
@@ -599,14 +700,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
             ) : null}
           </View>
         </View>
-        <View style={styles.stats}>
-          <Stat value={formatCompactStat(posts)} label={posts === 1 ? 'Post' : 'Posts'} />
-          <View style={styles.statLine} />
-          <Stat value={String(initialProfile?.level ?? 1)} label="Level" />
-          <View style={styles.statLine} />
-          <Stat value={formatCompactStat(initialProfile?.xp ?? 0)} label="XP" />
-        </View>
-        {isNew ? <Text style={styles.heroNote}>Your numbers fill in as you post.</Text> : null}
+        {/* Posts, level and XP are sample numbers (nothing counts them yet): out of v1 (src/config/features.ts) */}
+        {DEMO_SCREENS_ENABLED && (
+          <>
+            <View style={styles.stats}>
+              <Stat value={formatCompactStat(posts)} label={posts === 1 ? 'Post' : 'Posts'} />
+              <View style={styles.statLine} />
+              <Stat value={String(initialProfile?.level ?? 1)} label="Level" />
+              <View style={styles.statLine} />
+              <Stat value={formatCompactStat(initialProfile?.xp ?? 0)} label="XP" />
+            </View>
+            {isNew ? <Text style={styles.heroNote}>Your numbers fill in as you post.</Text> : null}
+          </>
+        )}
       </GlassCard>
 
       <Text style={styles.section}>Photo</Text>
@@ -675,13 +781,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     </>
   );
 
-  const nConnected = ACCOUNTS.filter((a) => connected.includes(a.id)).length;
+  const nConnected = ACCOUNTS.filter((a) => isConnected(a.id)).length;
   const accountsTab = (
     <>
       <GlassCard strong radius={22} padding={14}>
         <View style={styles.logoRow}>
           {ACCOUNTS.map((a) => (
-            <View key={a.id} style={{ opacity: connected.includes(a.id) ? 1 : 0.3 }}>
+            <View key={a.id} style={{ opacity: isConnected(a.id) ? 1 : 0.3 }}>
               <PlatformLogo type={a.id} size={26} />
             </View>
           ))}
@@ -691,9 +797,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
       </GlassCard>
       <View style={styles.list}>
         {ACCOUNTS.map((a) => {
-          const on = connected.includes(a.id);
+          const on = isConnected(a.id);
           const h = (initialProfile as Record<string, unknown> | undefined)?.[`${a.id}Handle`];
-          return <PlatformRow key={a.id} name={a.name} logo={a.id} description={on ? (typeof h === 'string' && h) || 'Connected' : `Sign in with ${a.name}`} connected={on} onToggle={() => toggleAccount(a.id)} />;
+          return <PlatformRow key={a.id} name={a.name} logo={a.id} description={on ? (typeof h === 'string' && h) || 'Connected' : `Sign in with ${a.name}`} connected={on} onToggle={() => { void toggleAccount(a.id); }} />;
         })}
       </View>
       <View style={styles.privacy}>
@@ -743,11 +849,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
       <Text style={[styles.section, { marginTop: 0 }]}>Notifications</Text>
       <GlassCard strong radius={22} padding={0}>
         <CheckInReminderRow />
-        <SettingRow title="Posting reminder" body="A gentle note at the time you usually post" value={settings.reminder} onChange={(v) => setPrefs({ ...settings, reminder: v })} />
-        <View style={styles.setLine} />
-        <SettingRow title="Best time to post" body="When most of your audience is online" value={settings.bestTime} onChange={(v) => setPrefs({ ...settings, bestTime: v })} />
-        <View style={styles.setLine} />
-        <SettingRow title="Weekly recap" body="A short look at your week, every Monday" value={settings.weekly} onChange={(v) => setPrefs({ ...settings, weekly: v })} />
+        {productEmails !== null ? <SettingRow title="Product emails" body="Tips and updates from PostStreak. Account and payment emails always come through" value={productEmails} onChange={changeProductEmails} /> : null}
       </GlassCard>
 
       {Platform.OS !== 'web' ? (
@@ -764,14 +866,22 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
         <SettingRow
           title="AI features"
           body="Send the content you choose to our AI partners to write, voice and edit"
-          value={consent.ai === 'granted'}
+          value={aiConsent.ai === 'granted'}
           onChange={(v) => setAIConsent(v)}
         />
         <View style={styles.setLine} />
-        <SettingRow title="Help improve PostStreak" body="Share anonymous usage stats" value={consent.analytics} onChange={(v) => setAnalyticsConsent(v)} />
+        <SettingRow
+          title="Usage analytics"
+          body="Help us improve PostStreak by measuring which screens get used. Off until you allow it."
+          value={consent.state === 'granted'}
+          onChange={(v) => void consentStore.set(v ? 'granted' : 'denied')}
+        />
         <DeleteVoiceRow />
       </GlassCard>
 
+      {/* v1 is free-only: there is no plan to show unless the creator is a Pro member */}
+      {(isPro || PAYMENTS_ENABLED) && (
+      <>
       <Text style={styles.section}>Your plan</Text>
       <GlassCard strong radius={22} padding={14}>
         <View style={styles.planRow}>
@@ -786,6 +896,15 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
           </View>
         </View>
       </GlassCard>
+      </>
+      )}
+
+      <Text style={styles.section}>Legal</Text>
+      <GlassCard strong radius={22} padding={0}>
+        <LinkRow title="Privacy Policy" testID="legal-privacy" onPress={() => { tick(); void openLegalPage('privacy'); }} />
+        <View style={styles.setLine} />
+        <LinkRow title="Terms of Service" testID="legal-terms" onPress={() => { tick(); void openLegalPage('terms'); }} />
+      </GlassCard>
 
       {onLogout ? (
         <Pressable onPress={signOut} accessibilityRole="button" style={({ pressed }) => [styles.signOut, confirmOut && styles.signOutConfirm, pointer, pressed && { transform: [{ scale: 0.98 }] }]}>
@@ -796,6 +915,34 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
             <Text style={[styles.signOutText, confirmOut && { color: '#FFFFFF' }]}>{confirmOut ? 'Tap again to sign out' : 'Sign out'}</Text>
           </Animated.View>
         </Pressable>
+      ) : null}
+
+      {onDeleteAccount ? (
+        deleting === 'idle' ? (
+          <>
+            <Text style={styles.section}>Account</Text>
+            <GlassCard strong radius={22} padding={0}>
+              <LinkRow title="Delete account" body="Permanently remove your account and data" danger testID="delete-account" onPress={() => { tick(); setDeleting('confirm'); }} />
+            </GlassCard>
+          </>
+        ) : (
+          <GlassCard radius={20} padding={16} style={styles.deleteCard}>
+            <Text style={styles.setTitle}>Delete your account?</Text>
+            <Text style={styles.setBody}>This permanently deletes your PostStreak account and sign-in, with your posts, connected accounts, media, drafts, streaks and settings. It cannot be undone. Type DELETE to confirm.</Text>
+            <View style={{ marginTop: 10 }}>
+              <Input value={deleteTyped} onChangeText={setDeleteTyped} placeholder="DELETE" autoCapitalize="none" label="Type DELETE to confirm" />
+            </View>
+            {deleteError ? <Text style={styles.deleteError}>{deleteError}</Text> : null}
+            <View style={styles.deleteRow}>
+              <Pressable onPress={() => { setDeleting('idle'); setDeleteTyped(''); setDeleteError(null); }} accessibilityRole="button" disabled={deleting === 'busy'} style={[styles.deleteCancel, pointer]}>
+                <Text style={styles.deleteCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={submitDelete} accessibilityRole="button" accessibilityLabel="Delete forever" testID="delete-account-confirm" disabled={deleting === 'busy' || !isDeleteConfirmed(deleteTyped)} style={[styles.deleteConfirm, (deleting === 'busy' || !isDeleteConfirmed(deleteTyped)) && { opacity: 0.45 }, pointer]}>
+                <Text style={styles.deleteConfirmText}>{deleting === 'busy' ? 'Deleting…' : 'Delete forever'}</Text>
+              </Pressable>
+            </View>
+          </GlassCard>
+        )
       ) : null}
     </>
   );
@@ -809,9 +956,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
       title="Your profile"
       fill
       badge={
-        <View style={[styles.plan, isPro && styles.planPro]}>
-          <Text style={[styles.planText, isPro && styles.planTextPro]}>{isPro ? 'PRO' : 'FREE'}</Text>
-        </View>
+        isPro || PAYMENTS_ENABLED ? (
+          <View style={[styles.plan, isPro && styles.planPro]}>
+            <Text style={[styles.planText, isPro && styles.planTextPro]}>{isPro ? 'PRO' : 'FREE'}</Text>
+          </View>
+        ) : undefined
       }
       overlay={<AppToast message={toast} bottom={86} />}
       footer={<AppButton title={dirty ? 'Save changes' : 'Done'} size="lg" onPress={save} />}
@@ -941,5 +1090,12 @@ const styles = StyleSheet.create({
   signOut: { marginTop: 20, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(254, 242, 242, 0.9)', borderWidth: 1, borderColor: '#FECACA' },
   signOutConfirm: { backgroundColor: '#DC2626', borderColor: '#DC2626' },
   signOutInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  deleteCard: { marginTop: 14 },
+  deleteError: { marginTop: 8, fontSize: 12.5, fontWeight: '700', color: '#B91C1C' },
+  deleteRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  deleteCancel: { flex: 1, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.7)', borderWidth: 1, borderColor: ds.line },
+  deleteCancelText: { fontSize: 14.5, fontWeight: '800', color: ds.ink },
+  deleteConfirm: { flex: 1, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DC2626' },
+  deleteConfirmText: { fontSize: 14.5, fontWeight: '800', color: '#FFFFFF' },
   signOutText: { fontSize: 15, fontWeight: '800', color: '#B91C1C' },
 });

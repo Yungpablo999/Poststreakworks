@@ -63,6 +63,8 @@ export function requireAIConsent(): Promise<boolean> {
 export function answerAIConsent(ok: boolean, analytics: boolean) {
   set({ ai: ok ? 'granted' : 'declined', analytics, asking: false });
   save();
+  // The usage-stats choice lives in the app's one consent store (src/consent), shared with Settings
+  void consentStoreRef().set(analytics ? 'granted' : 'denied');
   const w = waiting;
   waiting = [];
   w.forEach((r) => r(ok));
@@ -76,6 +78,7 @@ export function setAIConsent(ok: boolean) {
 export function setAnalyticsConsent(ok: boolean) {
   set({ analytics: ok });
   save();
+  void consentStoreRef().set(ok ? 'granted' : 'denied');
 }
 
 /** Run an AI action only once the creator has agreed */
@@ -86,4 +89,9 @@ export function withAIConsent(action: () => void) {
 }
 
 /** Has the creator switched on anonymous usage stats? (for code outside React) */
-export const analyticsAllowed = () => state.loaded && state.analytics;
+export const analyticsAllowed = () => consentStoreRef().get() === 'granted';
+
+// Loaded lazily so this file stays free of the session storage in tests
+function consentStoreRef() {
+  return (require('../consent/consentStore') as typeof import('../consent/consentStore')).consentStore;
+}

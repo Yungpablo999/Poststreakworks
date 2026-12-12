@@ -41,7 +41,6 @@ import { ProUpsellCard } from '../components/home/ProUpsellCard';
 import { PressableCard } from '../components/ui/PressableCard';
 import { AudienceEmptyHero, ComingUpCard, JarvisStrategyCard, FirstReportCard } from '../components/growth/GrowthBlocks';
 import { ds } from '../theme/colors';
-import { LabEntryCard } from '../components/videolab/LabKit';
 import { useStripPad } from '../components/glass/dialog';
 
 
@@ -543,17 +542,6 @@ export const GrowthScreen: React.FC<GrowthScreenProps> = ({
             </Reanimated.View>
           )}
 
-          {/* VIRAL COACH */}
-          <Reanimated.View entering={FadeInUp.delay(280).duration(550)} style={styles.section}>
-            <LabEntryCard
-              icon="flame"
-              title="Viral Coach"
-              chip={isNewUser || tier !== 'pro' ? 'NEW' : '2.1× YOUR USUAL'}
-              body={isNewUser || tier !== 'pro' ? 'Score your video before you post, then see how it did.' : 'Your last post beat your usual. See why, and check the next one.'}
-              onPress={onOpenViralCoach}
-            />
-          </Reanimated.View>
-
           {/* 3. BEST POST + WHAT'S WORKING (returning) */}
           {!isNewUser && (
             <>
@@ -809,6 +797,7 @@ export const GrowthScreen: React.FC<GrowthScreenProps> = ({
 
         
         {/* Connect accounts: glass sheet */}
+        {/* TODO(demo): still the local fake connect (handleConnectSinglePlatform); wire to useConnectedAccounts */}
         <ConnectAccountsSheet
           visible={showConnectPlatformModal}
           onClose={() => setShowConnectPlatformModal(false)}

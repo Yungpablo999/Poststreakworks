@@ -16,6 +16,9 @@ import { OnboardingProgress } from '../components/onboarding/OnboardingProgress'
 import { PlatformRow } from '../components/onboarding/PlatformRow';
 import type { PlatformLogoType } from '../components/onboarding/PlatformLogo';
 import { JarvisOrb } from '../components/JarvisOrb';
+import { BrandToast } from '../components/BrandToast';
+import { usePlatforms } from '../hooks/usePlatforms';
+import { useConnect } from '../hooks/useConnect';
 import { ds } from '../theme/colors';
 
 interface PlatformItem {
@@ -25,11 +28,12 @@ interface PlatformItem {
   logo: PlatformLogoType;
 }
 
-// The five Stage 1 platforms, most popular first
+// The six platforms you can connect. LinkedIn is first: it is the one that posts text from the app today
 const PLATFORMS: PlatformItem[] = [
-  { id: 'tiktok', name: 'TikTok', description: 'Videos and growth insights', logo: 'tiktok' },
-  { id: 'instagram', name: 'Instagram', description: 'Posts, Reels and insights', logo: 'instagram' },
-  { id: 'youtube', name: 'YouTube', description: 'Shorts and channel growth', logo: 'youtube' },
+  { id: 'linkedin', name: 'LinkedIn', description: 'Posts for your network', logo: 'linkedin' },
+  { id: 'tiktok', name: 'TikTok', description: 'Videos', logo: 'tiktok' },
+  { id: 'instagram', name: 'Instagram', description: 'Posts and Reels', logo: 'instagram' },
+  { id: 'youtube', name: 'YouTube', description: 'Shorts and videos', logo: 'youtube' },
   { id: 'facebook', name: 'Facebook', description: 'Pages and groups', logo: 'facebook' },
   { id: 'threads', name: 'Threads', description: 'Text posts and replies', logo: 'threads' },
 ];
@@ -37,28 +41,41 @@ const PLATFORMS: PlatformItem[] = [
 interface PlatformConnectScreenProps {
   onBack: () => void;
   onContinue: (connectedPlatforms: string[]) => void;
-  /** Kept for compatibility; the "connect more later" link was removed (it dropped the connected list). */
+  /** Kept for compatibility. With nothing connected the main button skips via onContinue([]),
+   *  so "Your plan" still shows; App.tsx's onSkipLater would jump past it. */
   onSkipLater: () => void;
 }
 
 export const PlatformConnectScreen: React.FC<PlatformConnectScreenProps> = ({ onBack, onContinue }) => {
   const webFrame = useWebFrame();
   const wideFrame = useWideFrame();
-  const [connected, setConnected] = React.useState<string[]>([]);
+  const { isConnected } = usePlatforms();
+  // Connected state is the real one from the backend (only the platforms listed here count)
+  const connected = PLATFORMS.filter((p) => isConnected(p.id)).map((p) => p.id);
   const count = connected.length;
 
   // Counter pill bumps on every connect / disconnect
   const counterScale = useSharedValue(1);
   const counterStyle = useAnimatedStyle(() => ({ transform: [{ scale: counterScale.value }] }));
 
+  const connect = useConnect(isConnected, () => react('connected'));
   const togglePlatform = (id: string) => {
-    if (!connected.includes(id)) react('connected');
-    setConnected((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]));
-    counterScale.value = withSequence(withTiming(1.12, { duration: 110 }), withSpring(1, { damping: 10 }));
+    void connect.toggle(id);
   };
 
+  // Bump the pill whenever a connect / disconnect really changes the count
+  const lastCount = React.useRef(count);
+  React.useEffect(() => {
+    if (lastCount.current !== count) {
+      lastCount.current = count;
+      counterScale.value = withSequence(withTiming(1.12, { duration: 110 }), withSpring(1, { damping: 10 }));
+    }
+  }, [count, counterScale]);
+
+  // Connecting is optional: before sign-up there is no account to connect to yet, and the app
+  // works as a writing and scheduling tool without any platform. With none connected the
+  // button skips this step (an empty list) instead of being a dead end.
   const handleContinue = () => {
-    if (count === 0) return;
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onContinue(connected);
   };
@@ -66,9 +83,8 @@ export const PlatformConnectScreen: React.FC<PlatformConnectScreenProps> = ({ on
   // The one action: a sticky footer on phones, right under the content on desktop web
   const cta = (
     <AppButton
-      title={count === 0 ? 'Connect one to continue' : 'Continue'}
+      title={count === 0 ? 'Skip for now' : 'Continue'}
       size="lg"
-      disabled={count === 0}
       onPress={handleContinue}
       iconRight={
         count > 0 ? (
@@ -104,7 +120,7 @@ export const PlatformConnectScreen: React.FC<PlatformConnectScreenProps> = ({ on
 
         <ScrollView contentContainerStyle={[styles.scroll, wideFrame && webStyles.scroll]} showsVerticalScrollIndicator={false}>
           {/* The mascot guides each step and reacts to your choices */}
-          <MascotSays text={'Connect where you post and I’ll learn what works for you.'} />
+          <MascotSays text={'Connect where you post, so you can post there from PostStreak.'} />
           {/* Title: always "Connect your creator" / "platforms" */}
           <Animated.View entering={FadeInUp.delay(120).duration(550)}>
             <FitLines
@@ -114,7 +130,7 @@ export const PlatformConnectScreen: React.FC<PlatformConnectScreenProps> = ({ on
               accessibilityLabel="Connect your creator platforms"
             />
             <Text style={styles.subtitle}>
-              Connect at least one. PostStreak uses it to track your growth and suggest what to post next.
+              Connect one so PostStreak can post for you, or skip and connect later. You can write, save and schedule drafts without one.
             </Text>
           </Animated.View>
 
@@ -153,11 +169,13 @@ export const PlatformConnectScreen: React.FC<PlatformConnectScreenProps> = ({ on
             <JarvisOrb size={30} />
             <Text style={styles.jarvisText}>
               <Text style={styles.jarvisName}>Jarvis: </Text>
-              start with the one you post on most. I'll learn what works for you from there.
+              start with the one you post on most.
             </Text>
           </Animated.View>
           {wideFrame && <View style={webStyles.cta}>{cta}</View>}
         </ScrollView>
+
+        <BrandToast message={connect.message} />
 
         {/* Sticky glass footer with the one clear action */}
         {!wideFrame && (

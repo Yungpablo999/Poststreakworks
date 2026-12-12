@@ -34,10 +34,11 @@ import { ChipRow, SaveButton } from '../components/ideas/IdeasBlocks';
 import { PlatformFitCard } from '../components/caption/PlatformFitCard';
 import { CaptionOptionCard } from '../components/caption/CaptionBlocks';
 import { ComposerToast } from '../components/composer/ComposerBlocks';
-import { getCaptionOptions, describeCaptionShape, saveDraft, removeDraft, IDEA_GOALS, CAPTION_TONES, type IdeaGoal } from '../data';
+import { describeCaptionShape, saveDraft, removeDraft, IDEA_GOALS, CAPTION_TONES, type IdeaGoal } from '../data';
 import { ds } from '../theme/colors';
 import { withAIConsent } from '../config/consent';
 import { useStripPad } from '../components/glass/dialog';
+import { captionBrief, composeCaptionOptions, composePost, describeAiError, splitCaption, type WrittenOption } from '../api/ai';
 
 interface CaptionScreenProps {
   ideaTitle?: string;
@@ -205,7 +206,7 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
   const [showCelebrationModal, setShowCelebrationModal] = useState(false);
   const [celebrationTitle, setCelebrationTitle] = useState('Caption Ready!');
   const [celebrationSubtitle, setCelebrationSubtitle] = useState('Your viral caption and hashtags are primed for your post.');
-  const [celebrationSpeech, setCelebrationSpeech] = useState('Day 1 post ready! +35 XP earned.');
+  const [celebrationSpeech, setCelebrationSpeech] = useState('Your caption is ready.');
   const [celebrationBadge, setCelebrationBadge] = useState('CAPTION CRAFTED');
 
   const [notificationsList, setNotificationsList] = useState<NotificationItem[]>(NOTIFICATIONS);
@@ -286,7 +287,7 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
     );
     setCelebrationTitle('Recommendation Applied!');
     setCelebrationSubtitle('First line strengthened with a specific realization hook.');
-    setCelebrationSpeech('Viewer retention probability boosted by +24%!');
+    setCelebrationSpeech('A specific first line helps people stop scrolling.');
     setCelebrationBadge('JARVIS OPTIMIZED');
     setShowCelebrationModal(true);
   };
@@ -328,7 +329,7 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
     if (next) {
       setCelebrationTitle('Caption Saved!');
       setCelebrationSubtitle('Caption and hashtags saved to your creator drafts.');
-      setCelebrationSpeech('Day 1 post ready! Ready anytime.');
+      setCelebrationSpeech('Saved. Ready anytime.');
       setCelebrationBadge('DRAFT SAVED');
       setShowCelebrationModal(true);
     }
@@ -349,12 +350,17 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
   const [goal, setGoal] = useState<IdeaGoal>('comments');
   const [tones, setTones] = useState<string[]>(['Helpful', 'Honest']);
   const [round, setRound] = useState(0);
-  const [thinking, setThinking] = useState(false);
-  const options = React.useMemo(() => getCaptionOptions(postTopic, goal, tones, round), [postTopic, goal, tones, round]);
+  // Starts true: Jarvis writes the first options as soon as the screen opens
+  const [thinking, setThinking] = useState(true);
+  // Only Jarvis's own captions are shown. Until they arrive there is a loading state, and if
+  // Jarvis can't be reached the error toast shows with a "Try again" button (no canned captions).
+  const [aiOptions, setAiOptions] = useState<WrittenOption[] | null>(null);
+  const [writeFailed, setWriteFailed] = useState(false);
+  const options = aiOptions ?? [];
   const [pickedId, setPickedId] = useState<string | null>(null);
-  const [body, setBody] = useState(options[0].body);
-  const [ending, setEnding] = useState(options[0].ending);
-  const [tags, setTags] = useState(options[0].hashtags);
+  const [body, setBody] = useState('');
+  const [ending, setEnding] = useState('');
+  const [tags, setTags] = useState('');
   const [bodyFocused, setBodyFocused] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [touching, setTouching] = useState<string | null>(null);
@@ -373,46 +379,58 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
     setEnding(o.ending);
     setTags(o.hashtags);
   };
-  // New goal / tone: show Jarvis rewriting for a beat, then the reshaped
-  // options arrive and the first one fills the editor
-  const firstShape = useRef(true);
+  // New goal / tone / "New options": Jarvis writes three captions (POST /api/ai/compose, one call each).
+  // An answer that arrives after a newer request was made is dropped.
+  const latestWrite = useRef(0);
   useEffect(() => {
-    applyOption(options[0]);
-    if (firstShape.current) {
-      firstShape.current = false;
-      return;
-    }
+    const mine = ++latestWrite.current;
     setThinking(true);
-    const id = setTimeout(() => setThinking(false), 500);
-    return () => clearTimeout(id);
+    setWriteFailed(false);
+    composeCaptionOptions(postTopic, { goal, tones, idPrefix: `${goal}-${round}` })
+      .then((written) => {
+        if (mine !== latestWrite.current) return;
+        setAiOptions(written);
+        applyOption(written[0]);
+      })
+      .catch((e) => {
+        if (mine !== latestWrite.current) return;
+        // Options written for an older goal/tone would no longer match, so clear them
+        setAiOptions(null);
+        setPickedId(null);
+        setWriteFailed(true);
+        showToast(describeAiError(e));
+      })
+      .finally(() => {
+        if (mine === latestWrite.current) setThinking(false);
+      });
+    // applyOption and showToast are stable for this screen
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [goal, tones.join('|')]);
-  useEffect(() => {
-    applyOption(options[0]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [round]);
+  }, [goal, tones.join('|'), round]);
 
   const newOptions = () => withAIConsent(() => {
     if (thinking) return;
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     spin.value = withTiming(spin.value + 1, { duration: 500, easing: Easing.out(Easing.cubic) });
-    setThinking(true);
-    setTimeout(() => {
-      setRound((r) => r + 1);
-      setThinking(false);
-    }, 650);
+    setRound((r) => r + 1);
   });
 
   // Quick Jarvis touches on the caption, with a short thinking beat
+  const TOUCH_ASK: Record<'short' | 'personal' | 'opening', string> = {
+    short: 'Make it much shorter, one or two sentences.',
+    personal: 'Make it more personal, in first person, like it happened to me.',
+    opening: 'Give it a stronger opening line that stops the scroll.',
+  };
   const touch = (kind: 'short' | 'personal' | 'opening') => {
+    if (touching) return;
     setTouching(kind);
-    setTimeout(() => {
-      if (kind === 'short') setBody((b) => b.match(/^[^.!?\n]*[.!?]?/)?.[0]?.trim() || b);
-      if (kind === 'personal') setBody((b) => `When I started, this was me. ${b}`);
-      if (kind === 'opening') setBody((b) => `Stop scrolling if this is you. ${b}`);
-      setTouching(null);
-      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }, 600);
+    composePost(captionBrief(postTopic, { instruction: `${TOUCH_ASK[kind]} Rewrite this caption, keep its meaning: "${body}"` }))
+      .then((text) => {
+        const next = splitCaption(text);
+        setBody(next.body || text);
+        if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      })
+      .catch((e) => showToast(describeAiError(e)))
+      .finally(() => setTouching(null));
   };
 
   const fullCaption = [body.trim(), ending.trim()].filter(Boolean).join('\n\n');
@@ -534,20 +552,27 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
             {thinking ? (
               <Reanimated.View entering={FadeIn.duration(120)} style={styles.thinking}>
                 <JarvisOrb size={22} />
-                <Text style={styles.thinkingText}>Jarvis is rewriting for you…</Text>
+                <Text style={styles.thinkingText}>Jarvis is writing your captions…</Text>
               </Reanimated.View>
+            ) : options.length === 0 ? (
+              <View style={styles.thinking} testID="caption-options-empty">
+                <Text style={styles.emptyText}>{writeFailed ? "Jarvis couldn't write captions this time." : 'No captions yet.'}</Text>
+                <Pressable onPress={newOptions} hitSlop={8} accessibilityRole="button" accessibilityLabel="Try writing captions again" style={styles.newBtn}>
+                  <Text style={styles.newBtnText}>Try again</Text>
+                </Pressable>
+              </View>
             ) : (
               onDesktop ? (
                 // Desktop: the options share the full width, side by side
                 <View key={`${round}-${goal}-${tones.join('')}`} style={styles.optionsRow}>
                   {options.map((o, i) => (
-                    <CaptionOptionCard key={o.id} fill option={o} index={i} selected={(pickedId ?? options[0].id) === o.id} onPress={() => applyOption(o)} />
+                    <CaptionOptionCard key={o.id} fill option={o} index={i} selected={(pickedId ?? options[0]?.id) === o.id} onPress={() => applyOption(o)} />
                   ))}
                 </View>
               ) : (
               <ScrollView key={`${round}-${goal}-${tones.join('')}`} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.options}>
                 {options.map((o, i) => (
-                  <CaptionOptionCard key={o.id} option={o} index={i} selected={(pickedId ?? options[0].id) === o.id} onPress={() => applyOption(o)} />
+                  <CaptionOptionCard key={o.id} option={o} index={i} selected={(pickedId ?? options[0]?.id) === o.id} onPress={() => applyOption(o)} />
                 ))}
               </ScrollView>
               )
@@ -822,6 +847,7 @@ const styles = StyleSheet.create({
   thinking: { height: 160, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   thinkingInline: { minHeight: 80, flexDirection: 'row', alignItems: 'center', gap: 8 },
   thinkingText: { fontSize: 13, fontWeight: '700', color: ds.purple },
+  emptyText: { fontSize: 13, fontWeight: '600', color: ds.text2 },
   count: { alignSelf: 'flex-end', fontSize: 11.5, fontWeight: '700', color: ds.text3, marginTop: 6 },
   touches: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
   touch: { flexGrow: 1, height: 36, paddingHorizontal: 10, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: ds.lavender },

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { TourTarget } from '../tour/GhostTour';
 import { LiveMascot } from '../mascot/LiveMascot';
+import { Bloub } from '../Bloub';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
@@ -12,26 +13,30 @@ import type { UserProfileData } from '../UserProfileModal';
 import { ds, goldTokens } from '../../theme/colors';
 import { SIDEBAR_W } from '../../hooks/useBreakpoint';
 import { DESIGN_MODE } from '../../config/designMode';
+import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED } from '../../config/features';
+import { SIDEBAR_MAIN_IDS, SIDEBAR_STUDIO_IDS, visibleSidebar, type SidebarId } from '../../navigation/appNav';
 
 // Desktop side menu (the web app on big screens). Replaces the bottom tab
-// bar: the four main pages, the studios, a Pro card for free creators and
-// the creator's profile at the bottom. Frosted glass like the rest of the
-// app; the highlight glides between items (no bounce).
+// bar: the main pages, the studios and the creator's profile at the bottom.
+// Only pages that are in the app are listed (src/navigation/appNav.ts); the Pro
+// card waits for payments and the preview switches for sample data
+// (src/config/features.ts). Frosted glass like the rest of the app; the
+// highlight glides between items (no bounce).
 
-export type SidebarId = 'home' | 'create' | 'quests' | 'growth' | 'schedule' | 'repurpose' | 'hook-studio' | 'voice-studio' | 'video-lab' | 'viral-coach';
+export type { SidebarId } from '../../navigation/appNav';
 
 type Item = { id: SidebarId; label: string; icon: (c: string) => React.ReactNode; pro?: boolean };
 
 const stroke = (c: string) => ({ stroke: c, strokeWidth: 2.2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' });
 
-const MAIN: Item[] = [
+const ALL_MAIN: Item[] = [
   { id: 'home', label: 'Home', icon: (c) => <HomeNavIcon color={c} /> },
   { id: 'create', label: 'Create', icon: (c) => <CreateNavIcon color={c} /> },
   { id: 'quests', label: 'Quests', icon: (c) => <QuestsNavIcon color={c} /> },
   { id: 'growth', label: 'Growth', icon: (c) => <GrowthNavIcon color={c} /> },
 ];
 
-const STUDIOS: Item[] = [
+const ALL_STUDIOS: Item[] = [
   {
     id: 'schedule',
     label: 'Schedule',
@@ -49,26 +54,6 @@ const STUDIOS: Item[] = [
       <Svg width={20} height={20} viewBox="0 0 24 24">
         <Path d="M4 9a7 7 0 0112.5-3.5L19 8M20 15a7 7 0 01-12.5 3.5L5 16" {...stroke(c)} />
         <Path d="M19 3.5V8h-4.5M5 20.5V16h4.5" {...stroke(c)} />
-      </Svg>
-    ),
-  },
-  {
-    id: 'video-lab',
-    label: 'Video Lab',
-    icon: (c) => (
-      <Svg width={20} height={20} viewBox="0 0 24 24">
-        <Rect x="3" y="5" width="13" height="14" rx="3" {...stroke(c)} />
-        <Path d="M16 10l5-3v10l-5-3" {...stroke(c)} />
-        <Path d="M7.5 9.5l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2z" {...stroke(c)} />
-      </Svg>
-    ),
-  },
-  {
-    id: 'viral-coach',
-    label: 'Viral Coach',
-    icon: (c) => (
-      <Svg width={20} height={20} viewBox="0 0 24 24">
-        <Path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 01-10 0c0-2.2 1.2-3.6 2.4-4.6.3 1.6 1 2.6 2 3 0-3.2.2-5.8.6-8.4z" {...stroke(c)} />
       </Svg>
     ),
   },
@@ -95,6 +80,13 @@ const STUDIOS: Item[] = [
   },
 ];
 
+const shown = (items: Item[], ids: readonly SidebarId[]) => {
+  const keep = visibleSidebar(ids);
+  return items.filter((i) => keep.includes(i.id));
+};
+const MAIN = shown(ALL_MAIN, SIDEBAR_MAIN_IDS);
+const STUDIOS = shown(ALL_STUDIOS, SIDEBAR_STUDIO_IDS);
+
 const ITEM_H = 44;
 const smooth = { duration: 280, easing: Easing.out(Easing.cubic) };
 const pointer = Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null;
@@ -117,7 +109,7 @@ function NavItem({ item, on, onPress, onLayout }: { item: Item; on: boolean; onP
       <Text style={[styles.itemLabel, { color }]} numberOfLines={1}>
         {item.label}
       </Text>
-      {item.pro ? (
+      {item.pro && PAYMENTS_ENABLED ? (
         <View style={[styles.proTag, on && styles.proTagOn]}>
           <Text style={[styles.proTagText, on && { color: '#FFFFFF' }]}>PRO</Text>
         </View>
@@ -182,11 +174,12 @@ export function AppSidebar({
   profile?: UserProfileData;
   onNavigate: (id: SidebarId) => void;
   onOpenProfile: () => void;
-  onOpenPro: () => void;
-  /** Preview switches (sample data): free/Pro and new/returning creator */
-  persona: 'new' | 'returning';
-  onToggleTier: () => void;
-  onTogglePersona: () => void;
+  /** The Pro card (only while payments are on) */
+  onOpenPro?: () => void;
+  /** Preview switches (only while sample data is on): free/Pro and new/returning creator */
+  persona?: 'new' | 'returning';
+  onToggleTier?: () => void;
+  onTogglePersona?: () => void;
   /** Fill its container (the phone menu drawer) instead of the fixed desktop width */
   fill?: boolean;
 }) {
@@ -211,12 +204,10 @@ export function AppSidebar({
           <NavGroup items={STUDIOS} active={active} onNavigate={onNavigate} />
         </TourTarget>
 
-        {!isPro ? (
+        {PAYMENTS_ENABLED && !isPro && onOpenPro ? (
           <Pressable onPress={onOpenPro} accessibilityRole="button" style={({ pressed }) => [styles.proCard, pointer, pressed && { transform: [{ scale: 0.98 }] }]}>
             <View style={styles.proCardHead}>
-              <Svg width={16} height={16} viewBox="0 0 24 24">
-                <Path d="M12 3l2.6 5.6 6.1.7-4.5 4.1 1.2 6L12 16.4 6.6 19.4l1.2-6L3.3 9.3l6.1-.7L12 3z" fill={goldTokens.primary} />
-              </Svg>
+              <Bloub size={22} expression="heureux" />
               <Text style={styles.proCardTitle}>Jarvis Pro</Text>
             </View>
             <Text style={styles.proCardBody}>Unlimited ideas, Repurpose and Voice Studio.</Text>
@@ -227,13 +218,13 @@ export function AppSidebar({
         ) : null}
       </ScrollView>
 
-      {/* Preview the four versions of the app (sample data for now) */}
-      {/* The live mascot keeps you company, next to the preview switches */}
+      {/* The live mascot keeps you company. The switches that preview the four versions of the
+          app (free/Pro, new/returning) are sample data: only shown while that is on. */}
       <View style={styles.buddyRow}>
         <TourTarget id="ghost" style={styles.buddy}>
-          <LiveMascot size={64} bubble="top" bubbleWidth={220} />
+          <LiveMascot size={64} bubble="top" bubbleWidth={220} face="bloub" />
         </TourTarget>
-        {DESIGN_MODE ? (
+        {DEMO_SCREENS_ENABLED && onToggleTier && onTogglePersona ? (
           <View style={[styles.preview, styles.flex]}>
             <Text style={styles.previewLabel}>Preview as</Text>
             <View style={styles.previewRow}>
@@ -263,9 +254,12 @@ export function AppSidebar({
             {profile?.handle || ''}
           </Text>
         </View>
-        <View style={[styles.plan, isPro && styles.planPro]}>
-          <Text style={[styles.planText, isPro && styles.planTextPro]}>{isPro ? 'PRO' : 'FREE'}</Text>
-        </View>
+        {/* A plan badge only for Pro members: v1 is free-only, so there is no plan to show */}
+        {isPro || PAYMENTS_ENABLED ? (
+          <View style={[styles.plan, isPro && styles.planPro]}>
+            <Text style={[styles.planText, isPro && styles.planTextPro]}>{isPro ? 'PRO' : 'FREE'}</Text>
+          </View>
+        ) : null}
       </Pressable>
     </View>
   );

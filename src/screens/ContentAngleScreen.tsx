@@ -1,34 +1,22 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useMascotThinking } from '../mascot/mascot';
-import {
-  StyleSheet,
-  View,
-  ScrollView,
-  Pressable,
-  Platform,
-  Animated,
-  Modal,
-  Image,
-  StatusBar,
-} from 'react-native';
+import { StyleSheet, View, ScrollView, Pressable, Platform, StatusBar } from 'react-native';
 import { SafeAreaView } from '../components/SafeArea';
 import { Text } from '../components/ui/AppText';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
-import Svg, { Path, Circle } from 'react-native-svg';
 import { FloatingTabBar, TabType } from '../components/FloatingTabBar';
 import { UserProfileModal, UserProfileData } from '../components/UserProfileModal';
-import { AnimatedCompletionModal } from '../components/AnimatedCompletionModal';
 import { FreeAppHeader } from '../components/FreeAppHeader';
-import { sFont, sPadding, isNarrowScreen } from '../utils/responsive';
 import Reanimated, { FadeIn, FadeInUp, FadeOut } from 'react-native-reanimated';
 import { GlassBackdrop } from '../components/glass/GlassBackdrop';
 import { FitLines } from '../components/ui/FitLines';
-import { ChipRow, TopPickCard, IdeaRow, IdeaRowSkeleton, QuotaCard, SavedRow, TopicIdeasCard, UnlimitedIdeasCard } from '../components/ideas/IdeasBlocks';
+import { ChipRow, TopPickCard, IdeaRow, IdeaRowSkeleton, NewIdeasCard, SavedRow, TopicIdeasCard, UnlimitedIdeasCard } from '../components/ideas/IdeasBlocks';
 import { ComposerToast } from '../components/composer/ComposerBlocks';
-import { getIdeaFeed, getTopicIdeas, IDEA_GOALS, NICHE_LABELS, normalizeNiches, type IdeaGoal } from '../data';
+import { IDEA_GOALS, NICHE_LABELS, normalizeNiches, type FeedIdea, type IdeaGoal } from '../data';
+import { describeIdeasError, generateIdeas, type AiIdea } from '../api/aiIdeas';
+import { nicheBrief } from '../hooks/useIdeaBuffer';
 import { ds } from '../theme/colors';
-import { useStripPad } from '../components/glass/dialog';
+import { sFont } from '../utils/responsive';
 
 interface ContentAngleScreenProps {
   onBack: () => void;
@@ -39,208 +27,53 @@ interface ContentAngleScreenProps {
   onUseIdea?: (ideaTitle: string, format?: string, goal?: IdeaGoal, hook?: string) => void;
   userProfile?: UserProfileData;
   onSaveProfile?: (updated: UserProfileData) => void;
-  /** Pro members: unlimited ideas and ideas about their own topic. */
+  /** Pro members: ideas about their own topic. */
   tier?: 'free' | 'pro';
   onSwitchToFree?: () => void;
 }
 
-interface NotificationItem {
-  id: string;
-  title: string;
-  body: string;
-  time: string;
-  unread: boolean;
-  iconEmoji: string;
-  badgeBg: string;
-  badgeBorder: string;
-}
-
-interface IdeaCardItem {
-  id: string;
-  title: string;
-  desc?: string;
-  tags: string[];
-  format: string;
-  goal: string;
-  bookmarked: boolean;
-}
-
+/** Ideas the creator saved this session (kept in memory: there is no saved-ideas API yet) */
 interface SavedIdeaItem {
   id: string;
   title: string;
   format: string;
+  hook?: string;
   savedTime: string;
 }
 
-const INITIAL_SAVED_IDEAS: SavedIdeaItem[] = [
-  {
-    id: 'saved_1',
-    title: 'My morning setup routine',
-    format: 'Short Reel',
-    savedTime: 'Saved 2 h ago',
-  },
-  {
-    id: 'saved_2',
-    title: 'My simple content planning routine',
-    format: 'Carousel',
-    savedTime: 'Saved Yesterday',
-  },
-  {
-    id: 'saved_3',
-    title: 'How I turn 1 idea into 4 different posts across platforms',
-    format: 'Carousel / Reel',
-    savedTime: 'Saved 3 days ago',
-  },
-  {
-    id: 'saved_4',
-    title: '3 creator habits that made posting easier',
-    format: 'Short Reel',
-    savedTime: 'Saved 5 days ago',
-  },
-];
+/** The format the composer opens in for each goal (the route does not suggest one) */
+const GOAL_FORMAT: Record<IdeaGoal, string> = {
+  followers: '30-second Reel',
+  saves: 'Carousel',
+  comments: '30-second Reel',
+  often: '15-second video',
+};
 
-const NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: 'n1',
-    title: 'Peak Reach Window Active',
-    body: '7:30 PM is your optimal viral slot on TikTok & Instagram.',
-    time: '5m ago',
-    unread: true,
-    iconEmoji: '⚡',
-    badgeBg: '#EDE9FE',
-    badgeBorder: '#DDD6FE',
-  },
-  {
-    id: 'n2',
-    title: 'Streak Saver Ready',
-    body: "Convert today's idea into a post to kick off your creator streak.",
-    time: '2h ago',
-    unread: true,
-    iconEmoji: '🔥',
-    badgeBg: '#FEF6E0',
-    badgeBorder: '#F6DC94',
-  },
-];
+// The niche line sent with each request (shared with the other idea spots)
+export { nicheBrief };
 
-const ALL_IDEAS_LIST: IdeaCardItem[] = [
-  {
-    id: 'idea_1',
-    title: '3 creator habits that made posting easier',
-    format: 'Short Reel',
-    goal: 'Build consistency',
-    tags: ['Reel', 'Habits'],
-    bookmarked: false,
-  },
-  {
-    id: 'idea_2',
-    title: 'My simple content planning routine',
-    format: 'Carousel',
-    goal: 'Get saves',
-    tags: ['Carousel', 'Planning'],
-    bookmarked: true,
-  },
-  {
-    id: 'idea_3',
-    title: 'The exact gear I use to film in 10 minutes',
-    format: 'TikTok / Short',
-    goal: 'Gear review',
-    tags: ['Short', 'Gear'],
-    bookmarked: false,
-  },
-  {
-    id: 'idea_4',
-    title: 'How I turn 1 idea into 4 different posts across platforms',
-    format: 'Carousel / Reel',
-    goal: 'Content Repurposing',
-    tags: ['Growth', 'Repurposing'],
-    bookmarked: false,
-  },
-  {
-    id: 'idea_5',
-    title: 'The #1 mistake that cost me 3 months of momentum',
-    format: 'Talking Head',
-    goal: 'Relatable Story',
-    tags: ['Story', 'Retention'],
-    bookmarked: false,
-  },
-  {
-    id: 'idea_6',
-    title: 'My 15-minute morning batch-filming routine',
-    format: 'Mini Vlog',
-    goal: 'Protect streak',
-    tags: ['Routine', 'Vlog'],
-    bookmarked: false,
-  },
-  {
-    id: 'idea_7',
-    title: 'Stop doing this if you want your posts to get shared',
-    format: 'Short Reel',
-    goal: 'High shares',
-    tags: ['Viral Hook', 'Shares'],
-    bookmarked: false,
-  },
-];
+const FEED_COUNT = 5;
+const MORE_COUNT = 3;
+const TOPIC_COUNT = 3;
 
 export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
   onBack,
   onLogout,
-  onOpenSchedule,
   onOpenJarvisPro,
   onNavigateTab,
   onUseIdea,
-
   userProfile,
   onSaveProfile,
   tier = 'free',
-  onSwitchToFree,}) => {
-  // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
-  const stripPad = useStripPad();
+  onSwitchToFree,
+}) => {
   const isDark = false;
   const [activeTab, setActiveTab] = useState<TabType>('create');
-
-  // Niche & Goal Filters (Select & Unselect)
-  const [selectedNiches, setSelectedNiches] = useState<string[]>(['Creator Advice']);
-  const [selectedGoals, setSelectedGoals] = useState<string[]>(['Grow engagement', 'Protect streak']);
-
-  // Idea items state
-  const [isHeroSaved, setIsHeroSaved] = useState(false);
-  const [allIdeas, setAllIdeas] = useState<IdeaCardItem[]>(ALL_IDEAS_LIST);
-  const [showAllIdeas, setShowAllIdeas] = useState(false);
-  const [savedIdeasList, setSavedIdeasList] = useState<SavedIdeaItem[]>(INITIAL_SAVED_IDEAS);
-  const [showAllSavedIdeas, setShowAllSavedIdeas] = useState(false);
-  const [quotaUsed, setQuotaUsed] = useState(3);
-  const [selectedAngleFilters, setSelectedAngleFilters] = useState<string[]>(['faster']);
-  const [selectedJarvisChips, setSelectedJarvisChips] = useState<string[]>([]);
-
-  // Three-dot Idea Action Menu & Filter States
-  const [selectedIdeaForMenu, setSelectedIdeaForMenu] = useState<IdeaCardItem | null>(null);
-  const [showIdeaMenuModal, setShowIdeaMenuModal] = useState(false);
-  const [hiddenIdeaIds, setHiddenIdeaIds] = useState<string[]>([]);
-  const [actionToast, setActionToast] = useState<string | null>(null);
-
-  // Modals
-  const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
-  const [showCelebrationModal, setShowCelebrationModal] = useState(false);
-  const [celebrationTitle, setCelebrationTitle] = useState('Idea Generated!');
-  const [celebrationSubtitle, setCelebrationSubtitle] = useState('New batch of viral content angles added to your vault.');
-  const [celebrationSpeech, setCelebrationSpeech] = useState('Great work exploring new creator angles!');
-
-  const [notificationsList, setNotificationsList] = useState<NotificationItem[]>(NOTIFICATIONS);
-
-  // Animations
-  const modalPopScale = useRef(new Animated.Value(0.9)).current;
-
-
-  const triggerModalAnim = () => {
-    modalPopScale.setValue(0.9);
-    Animated.spring(modalPopScale, {
-      toValue: 1,
-      tension: 65,
-      friction: 8,
-      useNativeDriver: true,
-    }).start();
-  };
+  const [actionToast, setActionToast] = useState<string | null>(null);
+  // Saved ideas start empty: only what the creator saves
+  const [savedIdeasList, setSavedIdeasList] = useState<SavedIdeaItem[]>([]);
+  const [showAllSavedIdeas, setShowAllSavedIdeas] = useState(false);
 
   const triggerToast = (msg: string) => {
     setActionToast(msg);
@@ -249,293 +82,179 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
     }, 3000);
   };
 
-  const handleOpenIdeaMenu = (idea: IdeaCardItem) => {
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
-    setSelectedIdeaForMenu(idea);
-    triggerModalAnim();
-    setShowIdeaMenuModal(true);
-  };
-
-  const handleMenuAction = (action: 'save' | 'hide' | 'not_relevant' | 'report') => {
-    if (!selectedIdeaForMenu) return;
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    }
-    const currentIdea = selectedIdeaForMenu;
-    setShowIdeaMenuModal(false);
-
-    if (action === 'save') {
-      toggleBookmark(currentIdea.id);
-      triggerToast(currentIdea.bookmarked ? 'Idea removed from saved' : 'Idea saved to bookmarks');
-    } else if (action === 'hide') {
-      setHiddenIdeaIds((prev) => [...prev, currentIdea.id]);
-      triggerToast('Idea hidden from feed');
-    } else if (action === 'not_relevant') {
-      setHiddenIdeaIds((prev) => [...prev, currentIdea.id]);
-      triggerToast('Thanks! Jarvis will recommend fewer ideas like this');
-    } else if (action === 'report') {
-      triggerToast('Report received. Thank you for your feedback');
-    }
-  };
-
   const handleTabPress = (tab: TabType) => {
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setActiveTab(tab);
-    if (onNavigateTab) {
-      onNavigateTab(tab);
-    }
+    onNavigateTab?.(tab);
   };
 
-  const toggleNiche = (niche: string) => {
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
-    if (selectedNiches.includes(niche)) {
-      setSelectedNiches(selectedNiches.filter((n) => n !== niche));
-    } else {
-      setSelectedNiches([...selectedNiches, niche]);
-    }
-  };
-
-  const toggleGoal = (goal: string) => {
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
-    if (selectedGoals.includes(goal)) {
-      setSelectedGoals(selectedGoals.filter((g) => g !== goal));
-    } else {
-      setSelectedGoals([...selectedGoals, goal]);
-    }
-  };
-
-  const toggleAngleFilter = (filterId: string) => {
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
-    if (selectedAngleFilters.includes(filterId)) {
-      setSelectedAngleFilters(selectedAngleFilters.filter((f) => f !== filterId));
-    } else {
-      setSelectedAngleFilters([...selectedAngleFilters, filterId]);
-    }
-  };
-
-  const toggleJarvisChip = (chipId: string) => {
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
-    if (selectedJarvisChips.includes(chipId)) {
-      setSelectedJarvisChips(selectedJarvisChips.filter((c) => c !== chipId));
-    } else {
-      setSelectedJarvisChips([...selectedJarvisChips, chipId]);
-    }
-  };
-
-  const handleToggleHeroSave = () => {
-    if (Platform.OS !== 'web') {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }
-    const nextSaved = !isHeroSaved;
-    setIsHeroSaved(nextSaved);
-
-    if (nextSaved) {
-      setSavedIdeasList((prev) => [
-        {
-          id: 'saved_hero',
-          title: 'One thing I wish I knew before I started creating',
-          format: 'Short Reel',
-          savedTime: 'Saved just now',
-        },
-        ...prev.filter((s) => s.id !== 'saved_hero'),
-      ]);
-      setCelebrationTitle('Idea Saved!');
-      setCelebrationSubtitle('"One thing I wish I knew before I started creating" has been saved to your vault.');
-      setCelebrationSpeech('Day 1 idea saved! Ready to turn into a post anytime.');
-      setShowCelebrationModal(true);
-    } else {
-      setSavedIdeasList((prev) => prev.filter((s) => s.id !== 'saved_hero'));
-    }
-  };
-
-  const toggleBookmark = (id: string) => {
-    if (Platform.OS !== 'web') {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }
-    let savedTitle = '';
-    let savedFormat = 'Short Reel';
-    let becameSaved = false;
-
-    setAllIdeas((prev) =>
-      prev.map((item) => {
-        if (item.id === id) {
-          const next = !item.bookmarked;
-          becameSaved = next;
-          savedTitle = item.title;
-          savedFormat = item.format;
-          return { ...item, bookmarked: next };
-        }
-        return item;
-      })
-    );
-
-    if (becameSaved) {
-      setSavedIdeasList((prev) => [
-        {
-          id: `saved_${id}`,
-          title: savedTitle,
-          format: savedFormat,
-          savedTime: 'Saved just now',
-        },
-        ...prev.filter((s) => s.id !== `saved_${id}`),
-      ]);
-      setCelebrationTitle('Idea Saved!');
-      setCelebrationSubtitle(`"${savedTitle}" has been saved to your vault.`);
-      setCelebrationSpeech('Day 1 idea saved! Ready in your vault.');
-      setShowCelebrationModal(true);
-    } else {
-      setSavedIdeasList((prev) => prev.filter((s) => s.id !== `saved_${id}`));
-    }
-  };
-
-  const handleSelectIdea = (ideaTitle: string, format?: string, hook?: string) => {
-    if (Platform.OS !== 'web') {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }
-    if (onUseIdea) {
-      onUseIdea(ideaTitle, format, goal, hook);
-    }
-  };
-
-  const handleToggleViewAll = () => {
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
-    setShowAllIdeas((prev) => !prev);
-  };
-
-  const handleGenerateMoreIdeas = () => {
-    if (quotaUsed >= 5) {
-      if (Platform.OS !== 'web') {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      }
-      if (onOpenJarvisPro) onOpenJarvisPro();
-      return;
-    }
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    }
-    setQuotaUsed((q) => Math.min(5, q + 1));
-
-    const newIdea: IdeaCardItem = {
-      id: `idea_${Date.now()}`,
-      title: 'How I turn 1 idea into 4 different posts across platforms',
-      format: 'Short Reel',
-      goal: 'Content Repurposing',
-      tags: ['Growth', 'Workflow'],
-      bookmarked: false,
-    };
-
-    setAllIdeas([newIdea, ...allIdeas]);
-    setCelebrationTitle('New Ideas Generated!');
-    setCelebrationSubtitle('Fresh angles tailored for your niche are ready to create.');
-    setCelebrationSpeech('Day 1 momentum active! Keep up this awesome focus.');
-    setShowCelebrationModal(true);
-  };
-
-  const unreadNotifCount = notificationsList.filter((n) => n.unread).length;
-
-  // ── Ideas feed: the creator's niches + one goal drive the ideas ──────────
+  // ── Ideas: the creator's niches (from onboarding / profile) + one goal, written by Jarvis ──
   const [niches, setNiches] = useState<string[]>(() => {
     const n = normalizeNiches(userProfile?.niches);
     return n.length ? n : ['lifestyle'];
   });
   const [goal, setGoal] = useState<IdeaGoal>('followers');
   const [editNiches, setEditNiches] = useState(false);
-  const feed = React.useMemo(
-    () => getIdeaFeed(niches, goal, userProfile?.connectedPlatforms ?? []),
-    [niches, goal, userProfile?.connectedPlatforms],
-  );
-  const [topIndex, setTopIndex] = useState(0);
-  const [pickThinking, setPickThinking] = useState(false);
-  const [listCount, setListCount] = useState(3);
-  const [generating, setGenerating] = useState(false);
-  useMascotThinking(generating);
-  const top = feed[topIndex % feed.length];
   const isPro = tier === 'pro';
-  const [topicIdeas, setTopicIdeas] = useState<typeof feed>([]);
+  const niche = nicheBrief(niches, goal);
+
+  const [feed, setFeed] = useState<FeedIdea[]>([]);
+  const [topIndex, setTopIndex] = useState(0);
+  const [feedBusy, setFeedBusy] = useState(false);
+  const [feedError, setFeedError] = useState<string | null>(null);
+  const [pickThinking, setPickThinking] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [topicIdeas, setTopicIdeas] = useState<FeedIdea[]>([]);
   const [topicBusy, setTopicBusy] = useState(false);
-  const [lastTopic, setLastTopic] = useState('');
-  const [topicRound, setTopicRound] = useState(0);
-  const askTopic = (t: string, g: IdeaGoal = goal, fresh = false) => {
-    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setTopicBusy(true);
-    // Same topic again = the next 3; new topic or goal = start over
-    const round = !fresh && t === lastTopic && g === goal && topicIdeas.length ? topicRound + 1 : 0;
-    setTopicRound(round);
-    setLastTopic(t);
-    setTimeout(() => {
-      setTopicIdeas(getTopicIdeas(t, g, feed[0]?.format, round));
-      setTopicBusy(false);
-    }, 800);
-  };
-  // Changing the goal reshapes the topic ideas
-  useEffect(() => {
-    if (lastTopic) askTopic(lastTopic, goal, true);
+  useMascotThinking(generating || feedBusy || pickThinking || topicBusy);
+
+  // Every idea gets its own id, so saving one never marks another
+  const seq = useRef(0);
+  const toFeedIdeas = useCallback(
+    (ideas: AiIdea[], g: IdeaGoal, nicheId: string): FeedIdea[] =>
+      ideas.map((a) => ({
+        id: `ai-${++seq.current}`,
+        niche: nicheId,
+        title: a.title,
+        hook: a.hook,
+        why: a.angle,
+        format: GOAL_FORMAT[g],
+        bestTime: '',
+      })),
+    [],
+  );
+
+  // A feed answer that arrives after the niches or goal changed again is dropped
+  const feedReq = useRef(0);
+  const loadedFor = useRef<string | null>(null);
+  const loadFeed = useCallback(() => {
+    if (!niche) return;
+    const mine = ++feedReq.current;
+    loadedFor.current = niche;
+    setFeedBusy(true);
+    setFeedError(null);
+    generateIdeas({ niche, count: FEED_COUNT })
+      .then((ideas) => {
+        if (mine !== feedReq.current) return;
+        setFeed(toFeedIdeas(ideas, goal, niches[0]));
+        setTopIndex(0);
+      })
+      .catch((e) => {
+        if (mine !== feedReq.current) return;
+        const msg = describeIdeasError(e);
+        setFeed([]);
+        setFeedError(msg);
+        triggerToast(msg);
+      })
+      .finally(() => {
+        if (mine === feedReq.current) setFeedBusy(false);
+      });
+    // triggerToast only sets state
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [goal]);
-  const listIdeas = feed.filter((i) => i.id !== top.id).slice(0, listCount);
+  }, [niche, goal, niches, toFeedIdeas]);
+
+  // Ask once on open and again when the goal or niches change (niches: when "Done" is tapped)
+  useEffect(() => {
+    if (editNiches || loadedFor.current === niche) return;
+    loadFeed();
+  }, [editNiches, niche, loadFeed]);
+
+  /** More ideas from Jarvis, added to the feed. Resolves to how many arrived (0 on failure). */
+  const fetchMore = async (count: number): Promise<number> => {
+    if (!niche) return 0;
+    const forNiche = niche;
+    try {
+      const ideas = await generateIdeas({ niche: forNiche, count });
+      if (forNiche !== loadedFor.current) return 0;
+      const fresh = toFeedIdeas(
+        ideas.filter((a) => !feed.some((f) => f.title.toLowerCase() === a.title.toLowerCase())),
+        goal,
+        niches[0],
+      );
+      setFeed((prev) => [...prev, ...fresh]);
+      setFeedError(null);
+      return fresh.length;
+    } catch (e) {
+      triggerToast(describeIdeasError(e));
+      return 0;
+    }
+  };
+
+  const top = feed.length ? feed[Math.min(topIndex, feed.length - 1)] : null;
+  const listIdeas = feed.filter((i) => i.id !== top?.id);
+
+  const showAnotherPick = async () => {
+    if (pickThinking || feedBusy) return;
+    if (!feed.length) {
+      loadFeed();
+      return;
+    }
+    if (topIndex + 1 < feed.length) {
+      setTopIndex((i) => i + 1);
+      return;
+    }
+    setPickThinking(true);
+    const added = await fetchMore(MORE_COUNT);
+    if (added > 0) setTopIndex(feed.length);
+    setPickThinking(false);
+  };
+
+  const generateMore = async () => {
+    if (generating || feedBusy) return;
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (!feed.length) {
+      loadFeed();
+      return;
+    }
+    setGenerating(true);
+    await fetchMore(MORE_COUNT);
+    setGenerating(false);
+  };
+
+  // Pro: ideas about the creator's own topic, in their niche
+  const topicReq = useRef(0);
+  const askTopic = (t: string) => {
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const mine = ++topicReq.current;
+    setTopicBusy(true);
+    generateIdeas({ niche: niche || undefined, topic: t, count: TOPIC_COUNT })
+      .then((ideas) => {
+        if (mine === topicReq.current) setTopicIdeas(toFeedIdeas(ideas, goal, niches[0]));
+      })
+      .catch((e) => {
+        if (mine === topicReq.current) triggerToast(describeIdeasError(e));
+      })
+      .finally(() => {
+        if (mine === topicReq.current) setTopicBusy(false);
+      });
+  };
+
+  const handleSelectIdea = (ideaTitle: string, format?: string, hook?: string) => {
+    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    onUseIdea?.(ideaTitle, format, goal, hook);
+  };
+
   const savedIds = savedIdeasList.map((s) => s.id);
   const isSaved = (id: string) => savedIds.includes(`feed_${id}`);
-
-  useEffect(() => {
-    setTopIndex(0);
-    setListCount(3);
-  }, [niches, goal]);
-
-  const toggleNicheId = (id: string) =>
-    setNiches((prev) => (prev.includes(id) ? (prev.length > 1 ? prev.filter((n) => n !== id) : prev) : [...prev, id]));
-
-  const showAnotherPick = () => {
-    if (pickThinking) return;
-    setPickThinking(true);
-    setTimeout(() => {
-      setTopIndex((i) => i + 1);
-      setPickThinking(false);
-    }, 550);
-  };
-
-  const toggleSaveIdea = (idea: { id: string; title: string; format: string }) => {
+  const toggleSaveIdea = (idea: { id: string; title: string; format: string; hook?: string }) => {
     const key = `feed_${idea.id}`;
     if (savedIds.includes(key)) {
       setSavedIdeasList((prev) => prev.filter((s) => s.id !== key));
       triggerToast('Removed from saved ideas');
     } else {
-      setSavedIdeasList((prev) => [{ id: key, title: idea.title, format: idea.format, savedTime: 'Saved just now' }, ...prev]);
+      setSavedIdeasList((prev) => [{ id: key, title: idea.title, format: idea.format, hook: idea.hook, savedTime: 'Saved just now' }, ...prev]);
       triggerToast('Saved. Find it under Saved ideas');
     }
   };
 
-  const generateIdeas = () => {
-    if (generating || (!isPro && quotaUsed >= 5)) return;
-    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setGenerating(true);
-    setTimeout(() => {
-      setQuotaUsed((q) => Math.min(5, q + 1));
-      setListCount((c) => c + 2);
-      setGenerating(false);
-    }, 900);
-  };
-  const displayedIdeas = allIdeas
-    .filter((item) => !hiddenIdeaIds.includes(item.id))
-    .slice(0, showAllIdeas ? allIdeas.length : 2);
+  const toggleNicheId = (id: string) =>
+    setNiches((prev) => (prev.includes(id) ? (prev.length > 1 ? prev.filter((n) => n !== id) : prev) : [...prev, id]));
+
   const displayedSavedIdeas = showAllSavedIdeas ? savedIdeasList : savedIdeasList.slice(0, 2);
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
-      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
+    <SafeAreaView style={[styles.safeArea, isDark && { backgroundColor: '#0C0A12' }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={isDark ? '#0C0A12' : '#FAF8F5'} />
       <View style={[styles.container, isDark && { backgroundColor: '#0C0A12' }]}>
         <GlassBackdrop />
         {/* 1. TOP AIRY HEADER BAR */}
@@ -544,25 +263,13 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
           onBack={onBack}
           onOpenJarvisPro={onOpenJarvisPro}
           onSwitchToFree={onSwitchToFree}
-          onOpenNotifications={() => {
-            triggerModalAnim();
-            setShowNotificationModal(true);
-          }}
-          onOpenProfile={() => {
-            triggerModalAnim();
-            setShowProfileModal(true);
-          }}
+          onOpenProfile={() => setShowProfileModal(true)}
           userProfile={userProfile}
-          unreadCount={unreadNotifCount}
           isDark={isDark}
         />
 
         {/* 2. MAIN SCROLLABLE CONTENT */}
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          bounces={true}
-        >
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} bounces={true}>
           {/* HEADLINE — same two-line structure on every screen size */}
           <Reanimated.View entering={FadeInUp.duration(500)} style={styles.headline}>
             <FitLines
@@ -603,7 +310,7 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
             <Reanimated.View entering={FadeInUp.delay(120).duration(550)} style={styles.section}>
               <TopicIdeasCard
                 busy={topicBusy}
-                onAsk={(t) => askTopic(t)}
+                onAsk={askTopic}
                 goalLabel={IDEA_GOALS.find((g) => g.id === goal)?.label ?? 'Grow followers'}
                 results={topicIdeas}
                 isSaved={isSaved}
@@ -617,26 +324,21 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
           <Reanimated.View entering={FadeInUp.delay(160).duration(550)} style={styles.section}>
             <TopPickCard
               idea={top}
-              thinking={pickThinking}
-              saved={isSaved(top.id)}
+              thinking={feedBusy || pickThinking}
+              emptyText={feedError ? `${feedError} Tap Another to try again.` : undefined}
+              saved={top ? isSaved(top.id) : false}
               onAnother={showAnotherPick}
-              onUse={() => handleSelectIdea(top.title, top.format, top.hook)}
-              onSave={() => toggleSaveIdea(top)}
+              onUse={() => top && handleSelectIdea(top.title, top.format, top.hook)}
+              onSave={() => top && toggleSaveIdea(top)}
             />
           </Reanimated.View>
 
-
           {/* MORE IDEAS */}
-          <Text style={styles.sectionLabel}>More ideas</Text>
+          {(listIdeas.length > 0 || generating) && <Text style={styles.sectionLabel}>More ideas</Text>}
           <View style={styles.stack}>
             {generating && <IdeaRowSkeleton />}
             {listIdeas.map((idea, i) => (
-              <Reanimated.View
-                key={`${goal}-${idea.id}`}
-                entering={FadeInUp.delay(i < 3 ? 60 * i : 0).duration(320)}
-                exiting={FadeOut.duration(150)}
-               
-              >
+              <Reanimated.View key={idea.id} entering={FadeInUp.delay(i < 3 ? 60 * i : 0).duration(320)} exiting={FadeOut.duration(150)}>
                 <IdeaRow
                   idea={idea}
                   saved={isSaved(idea.id)}
@@ -647,12 +349,12 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
             ))}
           </View>
 
-          {/* DAILY IDEAS */}
+          {/* NEW IDEAS (the server keeps the daily limit and says when it is reached) */}
           <View style={styles.section}>
             {isPro ? (
-              <UnlimitedIdeasCard generating={generating} onGenerate={generateIdeas} />
+              <UnlimitedIdeasCard generating={generating} onGenerate={generateMore} />
             ) : (
-              <QuotaCard used={quotaUsed} limit={5} generating={generating} onGenerate={generateIdeas} onPro={() => onOpenJarvisPro?.()} />
+              <NewIdeasCard generating={generating} onGenerate={generateMore} />
             )}
           </View>
 
@@ -673,7 +375,7 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
                     <SavedRow
                       title={s.title}
                       meta={`${s.savedTime} · ${s.format}`}
-                      onPress={() => handleSelectIdea(s.title, s.format)}
+                      onPress={() => handleSelectIdea(s.title, s.format, s.hook)}
                       onUnsave={() => {
                         setSavedIdeasList((prev) => prev.filter((x) => x.id !== s.id));
                         triggerToast('Removed from saved ideas');
@@ -691,58 +393,6 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
         {/* UNIFIED SIGNATURE FLOATING TAB BAR */}
         <FloatingTabBar activeTab={activeTab} onTabPress={handleTabPress} />
 
-        {/* MODAL: NOTIFICATIONS CENTER */}
-        <Modal
-          visible={showNotificationModal}
-          transparent={true}
-          animationType="fade"
-          onRequestClose={() => setShowNotificationModal(false)}
-        >
-          <View style={[styles.modalOverlay, stripPad]}>
-            <Animated.View style={[styles.modalCard, { transform: [{ scale: modalPopScale }] }]}>
-              <View style={styles.modalHeaderRow}>
-                <View>
-                  <Text style={styles.modalTitle}>Notifications</Text>
-                  <Text style={styles.modalSubtitle}>Streak updates &amp; creator alerts</Text>
-                </View>
-                <Pressable
-                  onPress={() => setShowNotificationModal(false)}
-                  style={styles.modalCloseCircle}
-                  hitSlop={8}
-                >
-                  <Text style={styles.modalCloseCross}>✕</Text>
-                </Pressable>
-              </View>
-
-              <ScrollView style={{ maxHeight: 260 }} showsVerticalScrollIndicator={false}>
-                {notificationsList.map((notif) => (
-                  <View key={notif.id} style={[styles.notifCard, notif.unread && styles.notifCardUnread]}>
-                    <View style={[styles.notifBadge, { backgroundColor: notif.badgeBg, borderColor: notif.badgeBorder }]}>
-                      <Text style={{ fontSize: 16 }}>{notif.iconEmoji}</Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.notifTitle}>{notif.title}</Text>
-                      <Text style={styles.notifBody}>{notif.body}</Text>
-                      <Text style={styles.notifTime}>{notif.time}</Text>
-                    </View>
-                  </View>
-                ))}
-              </ScrollView>
-
-              <Pressable
-                style={styles.modalFullBtn}
-                onPress={() => {
-                  setNotificationsList(notificationsList.map((n) => ({ ...n, unread: false })));
-                  setShowNotificationModal(false);
-                }}
-              >
-                <Text style={styles.modalFullBtnText}>Mark All Read &amp; Close</Text>
-              </Pressable>
-            </Animated.View>
-          </View>
-        </Modal>
-
-        {/* MODAL: CREATOR PROFILE PASSPORT */}
         {/* UNIVERSAL CREATOR PASSPORT & PROFILE MODAL */}
         <UserProfileModal
           visible={showProfileModal}
@@ -751,130 +401,11 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
           initialProfile={userProfile}
           onSaveProfile={onSaveProfile}
         />
-
-        {/* IDEA OPTIONS THREE-DOT MENU MODAL */}
-        <Modal
-          visible={showIdeaMenuModal}
-          transparent={true}
-          animationType="fade"
-          onRequestClose={() => setShowIdeaMenuModal(false)}
-        >
-          <View style={[styles.modalOverlay, stripPad]}>
-            <Animated.View style={[styles.ideaMenuCard, { transform: [{ scale: modalPopScale }] }]}>
-              <View style={styles.ideaMenuHeaderRow}>
-                <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={styles.ideaMenuSubtitle}>IDEA OPTIONS</Text>
-                  <Text style={styles.ideaMenuTitle} numberOfLines={1}>
-                    &ldquo;{selectedIdeaForMenu?.title}&rdquo;
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={() => setShowIdeaMenuModal(false)}
-                  style={styles.modalCloseCircle}
-                  hitSlop={8}
-                >
-                  <Text style={styles.modalCloseCross}>✕</Text>
-                </Pressable>
-              </View>
-
-              <View style={styles.ideaMenuList}>
-                {/* 1. Save / Unsave */}
-                <Pressable
-                  style={({ pressed }) => [styles.ideaMenuItem, pressed && styles.btnPressed]}
-                  onPress={() => handleMenuAction('save')}
-                >
-                  <View style={styles.ideaMenuIconCircle}>
-                    <Svg width={16} height={16} viewBox="0 0 24 24" fill={selectedIdeaForMenu?.bookmarked ? '#582CDB' : 'none'}>
-                      <Path
-                        d="M19 21L12 16L5 21V5C5 3.89543 5.89543 3 7 3H17C18.1046 3 19 3.89543 19 5V21Z"
-                        stroke="#582CDB"
-                        strokeWidth="2.2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </Svg>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.ideaMenuItemTitle}>
-                      {selectedIdeaForMenu?.bookmarked ? 'Remove from Saved' : 'Save idea'}
-                    </Text>
-                    <Text style={styles.ideaMenuItemSub}>
-                      {selectedIdeaForMenu?.bookmarked ? 'Remove bookmark from your vault' : 'Bookmark to your inspiration vault'}
-                    </Text>
-                  </View>
-                </Pressable>
-
-                {/* 2. Hide idea */}
-                <Pressable
-                  style={({ pressed }) => [styles.ideaMenuItem, pressed && styles.btnPressed]}
-                  onPress={() => handleMenuAction('hide')}
-                >
-                  <View style={styles.ideaMenuIconCircle}>
-                    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-                      <Path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22" stroke="#64748B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </Svg>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.ideaMenuItemTitle}>Hide idea</Text>
-                    <Text style={styles.ideaMenuItemSub}>Hide from your current idea feed</Text>
-                  </View>
-                </Pressable>
-
-                {/* 3. Not relevant */}
-                <Pressable
-                  style={({ pressed }) => [styles.ideaMenuItem, pressed && styles.btnPressed]}
-                  onPress={() => handleMenuAction('not_relevant')}
-                >
-                  <View style={styles.ideaMenuIconCircle}>
-                    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-                      <Circle cx="12" cy="12" r="10" stroke="#64748B" strokeWidth="2" />
-                      <Path d="M4.93 4.93l14.14 14.14" stroke="#64748B" strokeWidth="2" strokeLinecap="round" />
-                    </Svg>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.ideaMenuItemTitle}>Not relevant</Text>
-                    <Text style={styles.ideaMenuItemSub}>Tune Jarvis to suggest fewer like this</Text>
-                  </View>
-                </Pressable>
-
-                {/* 4. Report */}
-                <Pressable
-                  style={({ pressed }) => [styles.ideaMenuItem, styles.ideaMenuItemLast, pressed && styles.btnPressed]}
-                  onPress={() => handleMenuAction('report')}
-                >
-                  <View style={[styles.ideaMenuIconCircle, { backgroundColor: '#FEE2E2' }]}>
-                    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-                      <Path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7" stroke="#DC2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </Svg>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.ideaMenuItemTitle, { color: '#DC2626' }]}>Report</Text>
-                    <Text style={styles.ideaMenuItemSub}>Flag inappropriate or broken idea</Text>
-                  </View>
-                </Pressable>
-              </View>
-            </Animated.View>
-          </View>
-        </Modal>
-
-        {/* SIGNATURE ANIMATED GHOST CELEBRATION MODAL */}
-        <AnimatedCompletionModal
-          visible={showCelebrationModal}
-          title={celebrationTitle}
-          subtitle={celebrationSubtitle}
-          speechBubble={celebrationSpeech}
-          badgeText="IDEAS READY"
-          xpEarned={30}
-          streakCount={userProfile?.streakCount || 1}
-          actionText="Keep Exploring ➔"
-          onDismiss={() => {
-            setShowCelebrationModal(false);
-          }}
-        />
       </View>
     </SafeAreaView>
   );
 };
+
 
 const styles = StyleSheet.create({
   safeArea: {
@@ -1003,7 +534,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#F2C14E',
+    backgroundColor: '#F59E0B',
   },
   freeIdeasPillText: {
     fontSize: 11,
@@ -1083,9 +614,9 @@ const styles = StyleSheet.create({
   streakSaverPickBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEF6E0',
+    backgroundColor: '#FEF3C7',
     borderWidth: 1,
-    borderColor: '#F6DC94',
+    borderColor: '#FDE68A',
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 8,
@@ -1097,7 +628,7 @@ const styles = StyleSheet.create({
   streakSaverPickText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#946B0F',
+    color: '#B45309',
     letterSpacing: 0.5,
   },
   heroIdeaTitle: {
@@ -1373,9 +904,9 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   quotaCardReached: {
-    backgroundColor: '#FFFBEF',
+    backgroundColor: '#FFFBEB',
     borderWidth: 1,
-    borderColor: '#F6DC94',
+    borderColor: '#FDE68A',
   },
   quotaProgressTrack: {
     height: 8,
@@ -1386,11 +917,11 @@ const styles = StyleSheet.create({
   },
   quotaProgressFill: {
     height: '100%',
-    backgroundColor: '#F2C14E',
+    backgroundColor: '#F59E0B',
     borderRadius: 4,
   },
   quotaProgressFillMax: {
-    backgroundColor: '#D9A532',
+    backgroundColor: '#D97706',
   },
   quotaGenerateBtn: {
     height: 42,
@@ -1411,7 +942,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#F2C14E',
+    borderColor: '#F59E0B',
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 8,
@@ -1419,7 +950,7 @@ const styles = StyleSheet.create({
   quotaReachedBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#946B0F',
+    color: '#B45309',
   },
 
   // 6. Jarvis Insight Card
@@ -1715,17 +1246,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   profileModalLevelPill: {
-    backgroundColor: '#FEF6E0',
+    backgroundColor: '#FEF3C7',
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 100,
     borderWidth: 1,
-    borderColor: '#F6DC94',
+    borderColor: '#FDE68A',
   },
   profileModalLevelText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#946B0F',
+    color: '#B45309',
   },
   chatCard: {
     backgroundColor: '#FAF8F5',

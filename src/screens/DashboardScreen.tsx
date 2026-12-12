@@ -1,4 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useQueue } from '../hooks/useQueue';
+import { useHomeSummary } from '../hooks/useHomeSummary';
+import { withRealScheduledDays } from '../api/queueMapping';
 import { TourTarget, useTourScroll } from '../components/tour/GhostTour';
 import { IdeasStrip } from '../components/web/IdeasStrip';
 import {
@@ -35,8 +38,11 @@ import { UserProfileModal, UserProfileData } from '../components/UserProfileModa
 import { BrandToast } from '../components/BrandToast';
 import { sFont, sPadding, moderateScale, isNarrowScreen } from '../utils/responsive';
 import { HeaderDualModePills, UserPersona } from '../components/HeaderDualModePills';
+import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED } from '../config/features';
 import { NotificationsSheet, useUnreadNotifications } from '../components/notifications/NotificationsSheet';
 import { useStripPad } from '../components/glass/dialog';
+import { firstNameOf } from '../auth/profile';
+import { JarvisOrb } from '../components/JarvisOrb';
 
 interface DashboardScreenProps {
   onLogout?: () => void;
@@ -571,6 +577,10 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const tourScroll = useTourScroll();
   const isDark = false;
   const isNewUser = (userPersona || userProfile?.userPersona) === 'new';
+  // The sample "returning" Home (made-up followers, level, brief) only exists behind the demo flag.
+  // Everyone else gets the real Home: day one until they post, then their own counts.
+  const showSampleReturning = DEMO_SCREENS_ENABLED && !isNewUser;
+  const homeSummary = useHomeSummary();
   // Desktop shows the logo in the side menu
   const onDesktop = useWebChrome();
   // Two-column extras (ideas row) only where there's room
@@ -685,17 +695,15 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     };
   }, [ghostFloatY, ghostScale, flamePulse]);
 
+  // scheduledDays come from the real queue; completed/freeze days are demo streak history.
+  // TODO(demo): completedDays / freezeDays in CALENDAR_DATA_CHRONOLOGICAL
+  const { posts: queuePosts } = useQueue();
   const calendarMonthsData: MonthData[] = useMemo(() => {
-    if (isNewUser) {
-      return CALENDAR_DATA_CHRONOLOGICAL.map((m) => ({
-        ...m,
-        completedDays: [],
-        scheduledDays: [],
-        freezeDays: [],
-      }));
-    }
-    return CALENDAR_DATA_CHRONOLOGICAL;
-  }, [isNewUser]);
+    const base = isNewUser
+      ? CALENDAR_DATA_CHRONOLOGICAL.map((m) => ({ ...m, completedDays: [], freezeDays: [] }))
+      : CALENDAR_DATA_CHRONOLOGICAL;
+    return withRealScheduledDays(base, queuePosts);
+  }, [isNewUser, queuePosts]);
 
   const selectedMonthIndexRef = useRef(selectedMonthIndex);
   useEffect(() => {
@@ -960,13 +968,16 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             <View style={styles.headerLeftGroup}>
               {!onDesktop && <BrandLogo size="sm" isDark={isDark} />}
 
-              <HeaderDualModePills
-                tier={tier === 'pro' ? 'pro' : 'free'}
-                persona={isNewUser ? 'new' : 'returning'}
-                onToggleTier={tier === 'pro' ? onSwitchToFree : onSwitchToPro || onOpenJarvisPro}
-                onTogglePersona={onTogglePersona}
-                isDark={isDark}
-              />
+              {/* Free/Pro and new/returning preview switches: sample data, out of v1 */}
+              {DEMO_SCREENS_ENABLED && (
+                <HeaderDualModePills
+                  tier={tier === 'pro' ? 'pro' : 'free'}
+                  persona={isNewUser ? 'new' : 'returning'}
+                  onToggleTier={tier === 'pro' ? onSwitchToFree : onSwitchToPro || onOpenJarvisPro}
+                  onTogglePersona={onTogglePersona}
+                  isDark={isDark}
+                />
+              )}
             </View>
 
             {/* Right: Notification & Person Profile Photo Upload */}
@@ -979,6 +990,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               {/* Top-Right: Person Icon Placeholder where users add their profile picture */}
               <Pressable
                 onPress={openPhotoModal}
+                accessibilityRole="button"
+                accessibilityLabel="Your profile and settings"
                 style={({ pressed }) => [
                   styles.profilePhotoBtn,
                   currentSelectedAvatar && styles.profilePhotoBtnActive,
@@ -1029,12 +1042,14 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           showsVerticalScrollIndicator={false}
           bounces={true}
         >
-          {/* New creators get a true day-0 Home: no stats, one clear next step. */}
-          {isNewUser ? (
+          {/* The real Home: day 0 (no stats, one clear next step) until the creator has posted,
+              scheduled or drafted, then only their real counts. */}
+          {!showSampleReturning ? (
             <HomeDayZero
+              summary={homeSummary}
               tier={tier}
               onOpenVoiceStudio={onOpenVoiceStudio}
-              firstName={userProfile?.name?.split(' ')[0]}
+              firstName={firstNameOf(userProfile?.name) || undefined}
               isDark={isDark}
               onPlanFirstPost={() => (onNavigateTab ? onNavigateTab('create') : undefined)}
               onOpenSchedule={onOpenSchedule}
@@ -1043,7 +1058,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             />
           ) : (
             <HomeReturning
-              firstName={userProfile?.name?.split(' ')[0]}
+              firstName={firstNameOf(userProfile?.name) || undefined}
               onPlanPost={() => onNavigateTab?.('create')}
               onOpenSchedule={onOpenSchedule}
               onOpenGrowth={() => onNavigateTab?.('growth')}
@@ -1063,9 +1078,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             />
           )}
 
-          {/* 9. UNLOCK JARVIS PRO (gold = Pro only; members don't see it).
-              On desktop the side menu already offers Pro, so it isn't repeated here. */}
-          {tier !== 'pro' && !onDesktop && (
+          {/* 9. UNLOCK JARVIS PRO (gold = Pro only; members don't see it). Only while payments are
+              on (v1 is free-only). On desktop the side menu offers Pro, so it isn't repeated here. */}
+          {PAYMENTS_ENABLED && tier !== 'pro' && !onDesktop && (
           <Reanimated.View entering={FadeInUp.delay(360).duration(550)} style={styles.proUpsell}>
             <ProUpsellCard onUpgrade={() => (onOpenJarvisPro ? onOpenJarvisPro() : openProModal())} />
           </Reanimated.View>
@@ -1811,11 +1826,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                   },
                 ]}
               >
-                <Image
-                  source={require('../../assets/images/jarvis-core-flame.png')}
-                  style={styles.modalPureStarImage}
-                  resizeMode="contain"
-                />
+                <JarvisOrb size={56} />
               </Animated.View>
 
               <Text style={styles.modalTitle}>Mission 1: The Reel Hook 🚀</Text>

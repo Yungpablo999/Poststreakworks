@@ -10,16 +10,14 @@ import { TipsCard, RAIL_W } from './TodayRail';
 import { openComposer } from './webActions';
 import {
   PLATFORM_FORMATS,
-  getRepurposeAllowance,
   getSavedHooks,
-  subscribeToRepurposes,
   subscribeToSavedHooks,
 } from '../../data';
 import { ds, goldTokens } from '../../theme/colors';
 
 // Desktop web app: the panel beside each studio, with things that help with
 // that tool, so the studio pages use the screen instead of leaving it empty.
-//   Repurpose: this week's free use, and what each platform gets
+//   Repurpose: what each platform gets
 //   Hook Studio: your saved hooks (live), and openings that work
 //   Voice Studio: voices to try (tap to hear a sample), and your minutes
 
@@ -28,31 +26,9 @@ export type StudioKind = 'repurpose' | 'hook' | 'voice';
 const pointer = Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null;
 const ease = Easing.out(Easing.cubic);
 
-const PLATFORM_NAMES: Record<string, string> = { tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube', threads: 'Threads', facebook: 'Facebook' };
+const PLATFORM_NAMES: Record<string, string> = { tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube', threads: 'Threads', facebook: 'Facebook', linkedin: 'LinkedIn' };
 
 // ─── Repurpose ──────────────────────────────────────────────────────────────
-function Allowance({ persona, tier }: { persona: 'new' | 'returning'; tier: 'free' | 'pro' }) {
-  // Read just the number used (a fresh object each read would re-render forever)
-  const used = useSyncExternalStore(subscribeToRepurposes, () => getRepurposeAllowance(persona, tier).usedThisWeek, () => getRepurposeAllowance(persona, tier).usedThisWeek);
-  const a = { usedThisWeek: used, weeklyLimit: getRepurposeAllowance(persona, tier).weeklyLimit };
-  const left = a.weeklyLimit === null ? null : Math.max(0, a.weeklyLimit - a.usedThisWeek);
-  const w = useSharedValue(0);
-  useEffect(() => {
-    w.value = withTiming(a.weeklyLimit === null ? 1 : (left ?? 0) / a.weeklyLimit, { duration: 600, easing: ease });
-  }, [left, a.weeklyLimit, w]);
-  const bar = useAnimatedStyle(() => ({ width: `${w.value * 100}%` }));
-  return (
-    <GlassCard strong radius={22} padding={16}>
-      <Text style={styles.eyebrow}>THIS WEEK</Text>
-      <Text style={styles.big}>{left === null ? 'Unlimited' : `${left} of ${a.weeklyLimit} free left`}</Text>
-      <View style={styles.track}>
-        <Animated.View style={[styles.trackFill, left === null && { backgroundColor: ds.gold }, bar]} />
-      </View>
-      <Text style={styles.muted}>{left === null ? 'Repurpose as much as you like with Pro.' : 'Each Repurpose watches your post closely, so free plans get one a week. It resets on Monday.'}</Text>
-    </GlassCard>
-  );
-}
-
 function WhatYouGet() {
   return (
     <GlassCard strong radius={22} padding={16}>
@@ -221,14 +197,14 @@ const STUDIO_TIPS: Record<StudioKind, string[]> = {
   ],
 };
 
-export function StudioRail({ kind, persona, tier }: { kind: StudioKind; persona: 'new' | 'returning'; tier: 'free' | 'pro' }) {
+export function StudioRail({ kind, tier }: { kind: StudioKind; persona?: 'new' | 'returning'; tier: 'free' | 'pro' }) {
   return (
     <View style={styles.rail}>
       <ScrollView contentContainerStyle={styles.railScroll} showsVerticalScrollIndicator={false}>
         {kind === 'repurpose' && (
           <>
-            <Animated.View entering={FadeInUp.duration(450).easing(ease)}><Allowance persona={persona} tier={tier} /></Animated.View>
-            <Animated.View entering={FadeInUp.delay(80).duration(450).easing(ease)}><WhatYouGet /></Animated.View>
+            {/* No on-device usage count: the server keeps the limit and says when it is reached */}
+            <Animated.View entering={FadeInUp.duration(450).easing(ease)}><WhatYouGet /></Animated.View>
           </>
         )}
         {kind === 'hook' && (
@@ -260,8 +236,6 @@ const styles = StyleSheet.create({
   big: { fontSize: 18, fontWeight: '800', color: ds.ink, marginTop: 4 },
   muted: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: ds.text3, marginTop: 2 },
   eyebrow: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8, color: ds.text3 },
-  track: { height: 8, borderRadius: 4, backgroundColor: ds.lavender, overflow: 'hidden', marginVertical: 10 },
-  trackFill: { height: 8, borderRadius: 4, backgroundColor: ds.purple },
   list: { gap: 8, marginTop: 12 },
   platRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   platName: { fontSize: 13.5, fontWeight: '800', color: ds.ink },

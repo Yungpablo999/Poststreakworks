@@ -9,11 +9,16 @@ import { AppButton } from '../ui/AppButton';
 import { GlassSheet } from '../glass/GlassSheet';
 import { JarvisOrb } from '../JarvisOrb';
 import { ds, goldTokens } from '../../theme/colors';
+import { DEMO_SCREENS_ENABLED } from '../../config/features';
+import { isHiddenPlace } from '../../navigation/appNav';
 
 // The bell's sheet, the same on every screen. What's in it depends on the
 // creator: new creators get a few getting-started notes; returning creators
-// get real updates (numbers match the Growth page). Pro adds Jarvis's daily
+// get updates (numbers match the Growth page). Pro adds Jarvis's daily
 // brief. No countdowns or "don't lose your streak" messages.
+// The returning and Pro feeds are sample data, so while that is off
+// (src/config/features.ts) everyone gets the getting-started notes, and a note
+// never leads to a page that is out of the app.
 // Notes about something to do say where they lead and open it when tapped.
 // Plain news has no action. Opening the sheet counts as reading: the new
 // ones stay highlighted while it's open, then the bell's dot clears.
@@ -41,7 +46,7 @@ type Persona = 'new' | 'returning';
 type Tier = 'free' | 'pro';
 
 const JARVIS_HI: Note = { id: 'hi', kind: 'jarvis', title: 'Hi, I’m Jarvis', body: 'Whenever you have an idea, I’ll help you shape it into a post.', time: 'Just now', action: { label: 'Start a post', target: 'create' } };
-const CONNECT: Note = { id: 'connect', kind: 'link', title: 'Connect where you post', body: 'Link TikTok, Instagram or YouTube to see your stats here.', time: '1h ago', action: { label: 'Connect an account', target: 'accounts' } };
+const CONNECT: Note = { id: 'connect', kind: 'link', title: 'Connect where you post', body: 'Link TikTok, Instagram or YouTube to post to them from PostStreak.', time: 'Just now', action: { label: 'Connect an account', target: 'accounts' } };
 const CHALLENGE: Note = { id: 'challenge', kind: 'flag', title: 'This week’s challenge is open', body: 'Post 3 times this week, at your own pace.', time: 'Today', action: { label: 'See the challenge', target: 'challenge' } };
 
 const FEEDS: Record<`${Persona}-${Tier}`, Note[]> = {
@@ -85,14 +90,17 @@ const markRead = (feed: string, ids: string[]) => {
   emit();
 };
 
-const feedKey = (persona?: string, tier?: string) => `${persona === 'returning' ? 'returning' : 'new'}-${tier === 'pro' || tier === 'founding' ? 'pro' : 'free'}` as `${Persona}-${Tier}`;
+const feedKey = (persona?: string, tier?: string): `${Persona}-${Tier}` =>
+  DEMO_SCREENS_ENABLED ? (`${persona === 'returning' ? 'returning' : 'new'}-${tier === 'pro' || tier === 'founding' ? 'pro' : 'free'}` as `${Persona}-${Tier}`) : 'new-free';
+/** The notes in a feed, without any that lead to a page that is out of the app */
+const notesIn = (feed: `${Persona}-${Tier}`) => FEEDS[feed].filter((n) => !n.action || !isHiddenPlace(n.action.target));
 const isUnread = (feed: string, idx: number, id: string, r: Record<string, true>) => idx < START_UNREAD[feed] && !r[keyOf(feed, id)];
 
 /** Unread count for the bell's dot. */
 export function useUnreadNotifications(persona?: string, tier?: string) {
   const r = useSyncExternalStore(subscribe, getRead, getRead);
   const feed = feedKey(persona, tier);
-  return FEEDS[feed].filter((n, i) => isUnread(feed, i, n.id, r)).length;
+  return notesIn(feed).filter((n, i) => isUnread(feed, i, n.id, r)).length;
 }
 
 // ─── Icons ──────────────────────────────────────────────────────────────────
@@ -188,7 +196,7 @@ function NoteRow({ note, unread, index, onAction }: { note: Note; unread: boolea
 export function NotificationsSheet({ visible, onClose, persona, tier }: { visible: boolean; onClose: () => void; persona?: string; tier?: string }) {
   useSyncExternalStore(subscribe, getRead, getRead);
   const feed = feedKey(persona, tier);
-  const notes = FEEDS[feed];
+  const notes = notesIn(feed);
 
   // What was new when the sheet opened stays highlighted while it's open.
   // Opening the sheet counts as seeing them: they're marked read on close.

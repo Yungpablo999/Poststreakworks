@@ -19,6 +19,9 @@ import { Text, TextInput } from '../components/ui/AppText';
 import { BrandLogo } from '../components/BrandLogo';
 import { HomeDayZero } from '../components/home/HomeDayZero';
 import { getVoiceCloneSummary } from '../data';
+import { useQueue } from '../hooks/useQueue';
+import { useLeaderboard } from '../hooks/useLeaderboard';
+import { withRealScheduledDays } from '../api/queueMapping';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -61,6 +64,7 @@ export const TinyGoldCheck = ({ size = 13 }: { size?: number }) => (
 
 
 import { HeaderDualModePills, UserPersona } from '../components/HeaderDualModePills';
+import { firstNameOf } from '../auth/profile';
 
 interface ProDashboardScreenProps {
   onLogout?: () => void;
@@ -234,6 +238,8 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
   onSaveProfile,
 }) => {
   const isNewUser = (userPersona || userProfile?.userPersona) === 'new';
+  // Real streak rank from the backend leaderboard (top 50); null when not ranked yet
+  const { myRank } = useLeaderboard();
   const voiceClone = getVoiceCloneSummary(isNewUser ? 'new' : 'returning');
   const streakDays = userProfile?.streakCount && userProfile.streakCount > 1 ? userProfile.streakCount : 48;
   const [activeTab, setActiveTab] = useState<TabType>('home');
@@ -412,17 +418,15 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
     }
   };
 
+  // scheduledDays come from the real queue; completed/freeze days are demo streak history.
+  // TODO(demo): completedDays / freezeDays in FULL_YEAR_CALENDAR
+  const { posts: queuePosts } = useQueue();
   const proCalendarMonthsData: MonthData[] = useMemo(() => {
-    if (isNewUser) {
-      return FULL_YEAR_CALENDAR.map((m) => ({
-        ...m,
-        completedDays: [],
-        scheduledDays: [],
-        freezeDays: [],
-      }));
-    }
-    return FULL_YEAR_CALENDAR;
-  }, [isNewUser]);
+    const base = isNewUser
+      ? FULL_YEAR_CALENDAR.map((m) => ({ ...m, completedDays: [], freezeDays: [] }))
+      : FULL_YEAR_CALENDAR;
+    return withRealScheduledDays(base, queuePosts);
+  }, [isNewUser, queuePosts]);
 
   const proStreakGrid: ('completed' | 'scheduled' | 'freeze' | 'empty')[][] = isNewUser
     ? [
@@ -660,7 +664,7 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
           {isNewUser ? (
             <HomeDayZero
               tier="pro"
-              firstName={userProfile?.name?.split(' ')[0]}
+              firstName={firstNameOf(userProfile?.name) || undefined}
               onPlanFirstPost={() => onOpenCreate?.()}
               onOpenSchedule={onOpenSchedule}
               onOpenGrowth={onOpenGrowth}
@@ -1330,10 +1334,10 @@ export const ProDashboardScreen: React.FC<ProDashboardScreenProps> = ({
                       adjustsFontSizeToFit
                       minimumFontScale={0.85}
                     >
-                      {isNewUser ? 'Starter 🚀' : 'Top 1% 👑'}
+                      {myRank ? `#${myRank} 👑` : 'Starter 🚀'}
                     </Text>
                     <Text style={[styles.calendarStatLabel, { color: '#A16207' }]} numberOfLines={1}>
-                      {isNewUser ? 'Rank Tier' : 'Worldwide'}
+                      {myRank ? 'Streak rank' : 'Rank Tier'}
                     </Text>
                   </View>
                   <View style={styles.calendarStatCard}>
