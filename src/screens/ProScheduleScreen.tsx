@@ -27,6 +27,7 @@ import { ProNotificationsModal, ProNotificationItem, DEFAULT_PRO_NOTIFICATIONS }
 import { SocialBrandIcon } from '../components/SocialBrandIcon';
 import { PurpleGoldSwitch } from '../components/PurpleGoldSwitch';
 import { useQueue } from '../hooks/useQueue';
+import { AwaitingApprovalSection } from '../components/schedule/AwaitingApprovalSection';
 import { toProQueueItems, toProScheduleItems } from '../api/queueMapping';
 import { sFont, sPadding, isNarrowScreen } from '../utils/responsive';
 import { JarvisOrb } from '../components/JarvisOrb';
@@ -605,6 +606,9 @@ export const ProScheduleScreen: React.FC<ProScheduleScreenProps> = ({
               Plan your content with precision.
             </Text>
           </View>
+
+          {/* Autopilot posts that wait for the creator's OK (never shown as scheduled) */}
+          <AwaitingApprovalSection onToast={showToast} />
 
           {/* ============================================================ */}
           {/* CARD 1: WEEKLY OUTLOOK (HERO CARD)                           */}

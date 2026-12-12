@@ -28,14 +28,16 @@ interface PlatformItem {
   logo: PlatformLogoType;
 }
 
-// The six platforms you can connect. LinkedIn is first: it is the one that posts text from the app today
-const PLATFORMS: PlatformItem[] = [
-  { id: 'linkedin', name: 'LinkedIn', description: 'Posts for your network', logo: 'linkedin' },
-  { id: 'tiktok', name: 'TikTok', description: 'Videos', logo: 'tiktok' },
-  { id: 'instagram', name: 'Instagram', description: 'Posts and Reels', logo: 'instagram' },
-  { id: 'youtube', name: 'YouTube', description: 'Shorts and videos', logo: 'youtube' },
-  { id: 'facebook', name: 'Facebook', description: 'Pages and groups', logo: 'facebook' },
-  { id: 'threads', name: 'Threads', description: 'Text posts and replies', logo: 'threads' },
+// The six platforms you can connect. LinkedIn is first: it is the one that posts text from the app today.
+// Each line says only what PostStreak does there: publish the creator's own posts to their own
+// account or Page. No groups, no replies, no analytics or growth promises (platform review).
+export const PLATFORMS: PlatformItem[] = [
+  { id: 'linkedin', name: 'LinkedIn', description: 'Publish posts to your profile', logo: 'linkedin' },
+  { id: 'tiktok', name: 'TikTok', description: 'Publish videos to your account', logo: 'tiktok' },
+  { id: 'instagram', name: 'Instagram', description: 'Professional accounts: publish posts and Reels', logo: 'instagram' },
+  { id: 'youtube', name: 'YouTube', description: 'Upload videos and Shorts to your channel', logo: 'youtube' },
+  { id: 'facebook', name: 'Facebook', description: 'Publish posts to a Page you manage', logo: 'facebook' },
+  { id: 'threads', name: 'Threads', description: 'Publish posts to your profile', logo: 'threads' },
 ];
 
 interface PlatformConnectScreenProps {
@@ -130,7 +132,7 @@ export const PlatformConnectScreen: React.FC<PlatformConnectScreenProps> = ({ on
               accessibilityLabel="Connect your creator platforms"
             />
             <Text style={styles.subtitle}>
-              Connect one so PostStreak can post for you, or skip and connect later. You can write, save and schedule drafts without one.
+              Connect one so PostStreak can publish the posts you write or approve to your own account or Page. Or skip and connect later: you can write, save and schedule drafts without one.
             </Text>
           </Animated.View>
 

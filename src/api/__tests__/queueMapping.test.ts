@@ -3,6 +3,7 @@ import {
   buildScheduleSummary,
   buildWeekSchedule,
   groupByDay,
+  mapAwaitingRows,
   mapRows,
   rowToPost,
   scheduledDaysInMonth,
@@ -240,5 +241,19 @@ describe('Pro screen shapes', () => {
   it('empty queue', () => {
     expect(toProQueueItems([], NOW)).toEqual([]);
     expect(toProScheduleItems([], ['2025-11-12'])).toEqual([]);
+  });
+});
+
+describe('awaiting_approval rows', () => {
+  const rows = [
+    row({ id: 's', status: 'scheduled', scheduled_at: local(2025, 11, 13, 9) }),
+    row({ id: 'w', status: 'awaiting_approval', content: 'Full text\nline two', platform: 'linkedin', scheduled_at: local(2025, 11, 13, 9) }),
+  ];
+  it('are never mapped as scheduled queue posts', () => {
+    expect(mapRows(rows).map((p) => p.id)).toEqual(['s']);
+    expect(buildScheduleSummary(mapRows(rows), NOW).scheduledCount).toBe(1);
+  });
+  it('map to waiting posts with the full text', () => {
+    expect(mapAwaitingRows(rows)).toEqual([expect.objectContaining({ id: 'w', content: 'Full text\nline two', platform: 'linkedin' })]);
   });
 });
