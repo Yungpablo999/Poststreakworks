@@ -1,5 +1,5 @@
 // The "Vibration" switch in Settings. A device setting, so it lives on the phone, not the server:
-// expo-secure-store (already in the app; @react-native-async-storage isn't installed). The web
+// AsyncStorage, like the app's other on-device choices (config/consent, config/reminders). The web
 // has no haptics, so it keeps nothing there. Default on; read once at start-up.
 
 export interface VibrationStore {
@@ -9,15 +9,15 @@ export interface VibrationStore {
 
 const KEY = 'poststreak.vibration';
 
-function secureStore(): VibrationStore | null {
+function deviceStore(): VibrationStore | null {
   try {
     // Required lazily so the web bundle and tests never load the native module
     const { Platform } = require('react-native') as typeof import('react-native');
     if (Platform.OS === 'web') return null;
-    const SecureStore = require('expo-secure-store') as typeof import('expo-secure-store');
+    const AsyncStorage = (require('@react-native-async-storage/async-storage') as typeof import('@react-native-async-storage/async-storage')).default;
     return {
-      get: () => SecureStore.getItemAsync(KEY),
-      set: (v) => SecureStore.setItemAsync(KEY, v),
+      get: () => AsyncStorage.getItem(KEY),
+      set: (v) => AsyncStorage.setItem(KEY, v),
     };
   } catch {
     return null;
@@ -28,7 +28,7 @@ let on = true;
 let store: VibrationStore | null | undefined;
 const listeners = new Set<() => void>();
 
-const getStore = () => (store === undefined ? (store = secureStore()) : store);
+const getStore = () => (store === undefined ? (store = deviceStore()) : store);
 
 /** Tests swap the storage */
 export function setVibrationStoreForTests(s: VibrationStore | null): void {
