@@ -1,14 +1,18 @@
 import React from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { dsRadius } from '../../theme/colors';
 
 // Frosted glass surface: blurs whatever sits behind it (the GlassBackdrop glows),
 // with a milky white fill and a thin bright edge. Use for cards, bars and sheets.
 
+// Android has no real blur behind views, so a see-through fill there just lets
+// whatever is behind the card show through. Android gets near-solid cards.
+const IS_ANDROID = Platform.OS === 'android';
+
 export const glass = {
-  fill: 'rgba(255, 255, 255, 0.55)',
-  fillStrong: 'rgba(255, 255, 255, 0.72)',
+  fill: IS_ANDROID ? 'rgba(255, 255, 255, 0.94)' : 'rgba(255, 255, 255, 0.55)',
+  fillStrong: IS_ANDROID ? '#FFFFFF' : 'rgba(255, 255, 255, 0.72)',
   edge: 'rgba(255, 255, 255, 0.85)',
   hairline: 'rgba(23, 20, 32, 0.06)',
   blur: 30,
@@ -28,7 +32,9 @@ export function GlassCard({ children, style, strong = false, radius = dsRadius.l
     <View style={[styles.shadow, { borderRadius: radius }, style]}>
       <View style={[styles.clip, { borderRadius: radius }]}>
         {/* iOS's blur ignores the parent's rounded clip, so it gets its own corners */}
-        <BlurView intensity={glass.blur} tint="light" style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]} />
+        {!IS_ANDROID && (
+          <BlurView intensity={glass.blur} tint="light" style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]} />
+        )}
         <View style={[StyleSheet.absoluteFill, { backgroundColor: strong ? glass.fillStrong : glass.fill }]} />
         {/* Bright top edge + faint outer hairline give the glass its rim */}
         <View
