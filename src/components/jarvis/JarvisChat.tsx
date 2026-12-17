@@ -23,7 +23,7 @@ import { JarvisOrb } from '../JarvisOrb';
 import { MASCOT_IMAGES } from '../mascot/LiveMascot';
 import { ds } from '../../theme/colors';
 import { ReportAIButton } from '../ai/ReportAIButton';
-import { ask, closeJarvis, ideaTasks, openJarvis, resetJarvis, runTask, useJarvisChat, type ChatMessage, type GhostTask, type TaskStatus } from '../../jarvis/chat';
+import { ask, closeJarvis, ideaTasks, openJarvis, replyText, resetJarvis, runTask, useJarvisChat, type ChatMessage, type GhostTask, type TaskStatus } from '../../jarvis/chat';
 
 // Chat with Jarvis from anywhere. Jarvis answers; when there's something to
 // do (start a post, save a draft, open a page, check in) the answer has
@@ -224,7 +224,7 @@ function Message({ m, last, onAsk, closeAfter }: { m: ChatMessage; last: boolean
             </View>
           )}
         </View>
-        <ReportAIButton surface="jarvis" align="left" content={[m.text, ...(m.list ?? []), m.caption ?? ''].filter(Boolean).join('\n')} />
+        <ReportAIButton surface="jarvis" align="left" content={replyText(m)} />
 
         {m.ideas?.map((idea, i) => (
           <Animated.View key={idea.id} entering={FadeInDown.delay(80 + i * 70).duration(260).easing(ease)} style={styles.ideaCard}>

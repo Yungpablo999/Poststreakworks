@@ -167,6 +167,12 @@ export function ask(raw: string) {
     });
 }
 
+/** A Jarvis reply as one piece of text: the answer, its list as bullets, then the caption */
+export function replyText(m: Pick<ChatMessage, 'text' | 'list' | 'caption'>): string {
+  const list = (m.list ?? []).map((line) => `- ${line}`).join('\n');
+  return [m.text, list, m.caption ?? ''].filter(Boolean).join('\n\n');
+}
+
 /** Clear the chat and start over */
 export function resetJarvis() {
   run++;

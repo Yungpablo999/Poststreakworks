@@ -225,7 +225,7 @@ export function ReadThrough({
             </Text>
           ))}
       </View>
-      <ReportAIButton surface="script" content={parts.map((p) => `${p.label}: ${p.text.trim()}`).join('\n')} />
+      <ReportAIButton surface="script" copy={false} content={parts.map((p) => `${p.label}: ${p.text.trim()}`).join('\n')} />
     </GlassCard>
   );
 }

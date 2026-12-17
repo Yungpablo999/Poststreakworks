@@ -164,7 +164,7 @@ export function PlatformFitCard({ body, ending, tags, onCopied }: { body: string
         </Svg>
         <Text style={styles.copyText}>Copy for {meta.name}</Text>
       </Pressable>
-      <ReportAIButton surface="caption" content={out.extra ? `${out.main}\n\n${out.extra}` : out.main} />
+      <ReportAIButton surface="caption" copy={false} content={out.extra ? `${out.main}\n\n${out.extra}` : out.main} />
     </GlassCard>
   );
 }
