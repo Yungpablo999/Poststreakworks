@@ -1,20 +1,27 @@
 import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { parseAuthCallback } from './callbackUrl';
+import { GoogleSignin, isErrorWithCode, statusCodes } from '@react-native-google-signin/google-signin';
+import { getGoogleIosClientId, getGoogleWebClientId } from '../config/env';
 import { getSupabase } from './supabase';
 
-// Google sign-in through Supabase Auth (PKCE).
+// Google sign-in through Supabase Auth.
 //
 // Web:    signInWithOAuth sends the page to Google; Google -> Supabase -> back to
 //         <origin>/auth/callback?code=, which the Supabase client exchanges on load
 //         (detectSessionInUrl, src/auth/supabase.ts).
-// Phones: the Google page opens in an in-app browser (expo-web-browser), which
-//         closes when Supabase redirects to poststreak://auth/callback?code=…;
-//         the code is exchanged for a session here.
+// Phones: the native Google sheet (@react-native-google-signin/google-signin) returns
+//         an ID token, which Supabase checks with signInWithIdToken, as Apple sign-in
+//         does (src/auth/apple.ts). No in-app browser opens, so iOS no longer shows
+//         its "Wants to Use <supabase domain> to Sign In" pop-up.
 //
-// A missing EXPO_PUBLIC_SUPABASE_* setting throws (MissingEnvError) rather than
-// being reported as an ordinary failure.
+// The free Google Sign-In library cannot pass a nonce, so the Supabase Google
+// provider needs "Skip nonce check" turned on. Supabase still checks the token's
+// signature and that its audience is one of the configured client IDs.
+//
+// A missing EXPO_PUBLIC_SUPABASE_* or EXPO_PUBLIC_GOOGLE_*_CLIENT_ID setting throws
+// (MissingEnvError) before the Google sheet opens, rather than being reported as an
+// ordinary failure.
 
 // Web: if this page is the redirect target of a popup sign-in, close the popup.
 WebBrowser.maybeCompleteAuthSession();
@@ -25,10 +32,11 @@ export type GoogleSignInResult =
   | { status: 'signedIn' }
   /** Web: the page is leaving for Google; the session is picked up when it comes back. */
   | { status: 'redirecting' }
+  /** The person closed the Google sheet: say nothing. */
   | { status: 'cancelled' }
   | { status: 'error'; message: string };
 
-/** Where Supabase sends the creator back to. Must be in Supabase's Redirect URLs list. */
+/** Where Supabase sends the creator back to on the web. Must be in Supabase's Redirect URLs list. */
 export function googleRedirectUrl(): string {
   // A real path (not the bare "/") so it matches Supabase's allow list entry
   // https://app.poststreak.app/** (and the exact-path form). If it doesn't match,
@@ -38,31 +46,48 @@ export function googleRedirectUrl(): string {
   return Linking.createURL(AUTH_CALLBACK_PATH);
 }
 
+const failed = (detail?: string): GoogleSignInResult => ({
+  status: 'error',
+  message: detail ? `Could not sign in with Google: ${detail}` : 'Could not sign in with Google. Please try again.',
+});
+
 export async function signInWithGoogle(): Promise<GoogleSignInResult> {
   const supabase = getSupabase();
-  const redirectTo = googleRedirectUrl();
 
   if (Platform.OS === 'web') {
+    const redirectTo = googleRedirectUrl();
     const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
     return error ? { status: 'error', message: error.message } : { status: 'redirecting' };
   }
 
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo, skipBrowserRedirect: true },
+  GoogleSignin.configure({
+    webClientId: getGoogleWebClientId(),
+    ...(Platform.OS === 'ios' ? { iosClientId: getGoogleIosClientId() } : {}),
   });
-  if (error || !data?.url) return { status: 'error', message: error?.message ?? 'Could not start Google sign-in.' };
 
-  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-  if (result.type !== 'success') return { status: 'cancelled' };
-
-  const callback = parseAuthCallback(result.url);
-  if (!callback) return { status: 'error', message: 'Google sign-in did not return a code.' };
-  if ('error' in callback) return { status: 'error', message: callback.error };
-
-  const exchanged = await supabase.auth.exchangeCodeForSession(callback.code);
-  if (exchanged.error || !exchanged.data.session) {
-    return { status: 'error', message: exchanged.error?.message ?? 'Google sign-in failed.' };
+  let idToken: string | null;
+  try {
+    // Android: asks the person to update Google Play services if needed; always true on iOS.
+    await GoogleSignin.hasPlayServices();
+    const response = await GoogleSignin.signIn();
+    if (response.type === 'cancelled') return { status: 'cancelled' };
+    idToken = response.data.idToken;
+  } catch (err) {
+    if (isErrorWithCode(err)) {
+      // Older Android versions report closing the sheet as an error; IN_PROGRESS means
+      // a sign-in is already open, which the screen already shows.
+      if (err.code === statusCodes.SIGN_IN_CANCELLED || err.code === statusCodes.IN_PROGRESS) {
+        return { status: 'cancelled' };
+      }
+      if (err.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        return failed('Google Play services is not available on this device.');
+      }
+    }
+    return failed(err instanceof Error ? err.message : undefined);
   }
+  if (!idToken) return failed('Google did not return an ID token.');
+
+  const { data, error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: idToken });
+  if (error || !data.session) return failed(error?.message);
   return { status: 'signedIn' };
 }

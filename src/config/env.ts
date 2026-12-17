@@ -27,6 +27,20 @@ export function getApiUrl(): string {
   return stripTrailingSlash(required('EXPO_PUBLIC_API_URL', process.env.EXPO_PUBLIC_API_URL));
 }
 
+/**
+ * Google OAuth client IDs for native Google sign-in (iOS and Android). Client IDs
+ * are public, not secrets. The web client ID is what Google puts in the ID token's
+ * audience for Supabase to check. The iOS client ID is needed on iOS only, so it is
+ * read (and required) only when asked for. Throws if a needed one is unset.
+ */
+export function getGoogleWebClientId(): string {
+  return required('EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID', process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID);
+}
+
+export function getGoogleIosClientId(): string {
+  return required('EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID', process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID);
+}
+
 /** Supabase project URL and anon (public) key. Throws if either is unset. */
 export function getSupabaseConfig(): { url: string; anonKey: string } {
   return {
