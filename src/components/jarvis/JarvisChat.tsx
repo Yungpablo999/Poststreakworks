@@ -23,6 +23,7 @@ import { JarvisOrb } from '../JarvisOrb';
 import { MASCOT_IMAGES } from '../mascot/LiveMascot';
 import { ds } from '../../theme/colors';
 import { ReportAIButton } from '../ai/ReportAIButton';
+import { Markdown, MarkdownInline } from '../ai/Markdown';
 import { ask, closeJarvis, ideaTasks, openJarvis, replyText, resetJarvis, runTask, useJarvisChat, type ChatMessage, type GhostTask, type TaskStatus } from '../../jarvis/chat';
 
 // Chat with Jarvis from anywhere. Jarvis answers; when there's something to
@@ -207,20 +208,20 @@ function Message({ m, last, onAsk, closeAfter }: { m: ChatMessage; last: boolean
       </View>
       <View style={styles.jBody}>
         <View style={styles.jBubble}>
-          <Text style={styles.jText}>{m.text}</Text>
+          <Markdown text={m.text} style={styles.jText} />
           {m.list && (
             <View style={styles.listBox}>
               {m.list.map((line) => (
                 <View key={line} style={styles.listRow}>
                   <View style={styles.dot} />
-                  <Text style={styles.listText}>{line}</Text>
+                  <MarkdownInline text={line} style={styles.listText} />
                 </View>
               ))}
             </View>
           )}
           {m.caption && (
             <View style={styles.captionBox}>
-              <Text style={styles.captionText}>{m.caption}</Text>
+              <Markdown text={m.caption} style={styles.captionText} />
             </View>
           )}
         </View>
