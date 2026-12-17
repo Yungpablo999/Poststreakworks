@@ -12,8 +12,9 @@ import { getSupabase } from './supabase';
 //         (detectSessionInUrl, src/auth/supabase.ts).
 // Phones: the native Google sheet (@react-native-google-signin/google-signin) returns
 //         an ID token, which Supabase checks with signInWithIdToken, as Apple sign-in
-//         does (src/auth/apple.ts). No in-app browser opens, so iOS no longer shows
-//         its "Wants to Use <supabase domain> to Sign In" pop-up.
+//         does (src/auth/apple.ts). Google's iOS SDK still opens a system web sheet,
+//         so iOS still shows a short "Wants to Use ... to Sign In" pop-up, but it
+//         names google.com instead of the Supabase domain.
 //
 // The free Google Sign-In library cannot pass a nonce, so the Supabase Google
 // provider needs "Skip nonce check" turned on. Supabase still checks the token's
