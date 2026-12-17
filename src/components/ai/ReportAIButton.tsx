@@ -8,9 +8,10 @@ import { AppButton } from '../ui/AppButton';
 import { ds } from '../../theme/colors';
 import { captureMessage } from '../../monitoring/sentry';
 import { useStripPad } from '../glass/dialog';
+import { CopyButton } from './CopyButton';
 
-// Thumbs up / thumbs down on anything the AI wrote (hooks, scripts, captions,
-// Jarvis replies). Thumbs down opens "What went wrong?", which is also how
+// Copy, thumbs up and thumbs down on anything the AI wrote (hooks, scripts, captions,
+// Jarvis replies). Copy is on unless the screen already has its own copy button. Thumbs down opens "What went wrong?", which is also how
 // people report harmful AI results (app stores expect AI apps to offer this).
 // Until our own review queue exists, feedback goes to the team's Sentry inbox
 // (tagged "ai_feedback", with no personal details).
@@ -48,7 +49,20 @@ function Thumb({ up, filled }: { up: boolean; filled: boolean }) {
   );
 }
 
-export function ReportAIButton({ surface, content, align = 'right', inline = false }: { surface: AiSurface; content: string; align?: 'left' | 'right'; inline?: boolean }) {
+export function ReportAIButton({
+  surface,
+  content,
+  align = 'right',
+  inline = false,
+  copy = true,
+}: {
+  surface: AiSurface;
+  content: string;
+  align?: 'left' | 'right';
+  inline?: boolean;
+  /** Show the one-tap copy button (off where the screen has its own) */
+  copy?: boolean;
+}) {
   // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
   const stripPad = useStripPad();
   const [vote, setVote] = useState<Vote>(null);
@@ -111,6 +125,7 @@ export function ReportAIButton({ surface, content, align = 'right', inline = fal
           <Text style={styles.thanks}>Thanks!</Text>
         </Animated.View>
       )}
+      {copy && <CopyButton text={content} label={inline ? null : 'Copy'} what={surface === 'jarvis' ? 'reply' : surface} />}
       <View style={styles.pill}>
         <Pressable
           onPress={thumbsUp}
