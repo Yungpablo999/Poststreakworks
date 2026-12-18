@@ -65,7 +65,7 @@ function AskJarvis({ onUseIdea, niche }: { onUseIdea: (title: string) => void; n
     <TourTarget id="ask-jarvis">
     <GlassCard strong radius={22} padding={16}>
       <View style={styles.head}>
-        <JarvisOrb size={24} />
+        <JarvisOrb size={44} mood={thinking ? 'working' : 'idle'} />
         <Text style={styles.title}>Ask Jarvis for an idea</Text>
       </View>
       <View style={[styles.inputBox, focus && styles.inputFocus]}>

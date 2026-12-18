@@ -38,6 +38,7 @@ export function Bloub({
   state = 'idle',
   expression = 'attentif',
   shape = 'squircle',
+  radii: customRadii,
   color = 'violet',
   paper,
   framed = 'tight',
@@ -49,6 +50,8 @@ export function Bloub({
   /** Resting face for idle-type states */
   expression?: BloubExpression;
   shape?: BloubShape;
+  /** A body outline of your own (one radius per engine sample); wins over `shape` */
+  radii?: number[];
   /** A Bloub colour id ('violet') or any hex */
   color?: string;
   /** What shows through the eyes. Omit to see the real background through them. */
@@ -61,7 +64,7 @@ export function Bloub({
   const live = animated && !reduce;
 
   const ink = COLOR_BY_ID.get(color)?.hex ?? color;
-  const radii = SHAPE_BY_ID.get(shape)?.radii ?? null;
+  const radii = customRadii ?? SHAPE_BY_ID.get(shape)?.radii ?? null;
   const expr = EXPRESSION_BY_ID.get(expression) ?? null;
 
   const uid = useMemo(() => `bloub${++seq}`, []);
@@ -128,12 +131,14 @@ export function Bloub({
     <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Svg width={size} height={size} viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`}>
         <Defs>
+          {/* Mask colours are not paint: data-keep-colors stops dark mode turning the
+              black eye holes light (which left a plain square with no eyes) */}
           <Mask id={maskId} maskUnits="userSpaceOnUse" x={-VB} y={-VB} width={VB * 2} height={VB * 2}>
-            <Path d={frame.bodyPath} fill="#fff" />
+            <Path d={frame.bodyPath} fill="#fff" data-keep-colors />
             {frame.eyes.map((eye, i) => (
-              <Path key={i} d={eye.d} transform={eye.matrix} opacity={eye.alpha} fill="#000" />
+              <Path key={i} d={eye.d} transform={eye.matrix} opacity={eye.alpha} fill="#000" data-keep-colors />
             ))}
-            {frame.notch ? <Circle cx={frame.notch.x} cy={frame.notch.y} r={frame.notch.r} fill="#000" /> : null}
+            {frame.notch ? <Circle cx={frame.notch.x} cy={frame.notch.y} r={frame.notch.r} fill="#000" data-keep-colors /> : null}
           </Mask>
           {frame.arcs.map((arc) => (
             <LinearGradient key={arc.id} id={`${uid}-${arc.id}`} gradientUnits="userSpaceOnUse" x1={arc.grad.x1} y1={arc.grad.y1} x2={arc.grad.x2} y2={arc.grad.y2}>

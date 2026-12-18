@@ -19,6 +19,7 @@ declare module 'react-test-renderer' {
 
   export interface ReactTestRenderer {
     toJSON(): ReactTestRendererJSON | ReactTestRendererJSON[] | null;
+    update(element: ReactElement): void;
     unmount(): void;
     root: ReactTestInstance;
   }
