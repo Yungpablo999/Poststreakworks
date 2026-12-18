@@ -10,11 +10,13 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
 import { ds } from '../../theme/colors';
+import { getLook } from '../../theme/appearance';
 
 // The app's glass "light source": the cream background with a few large, very
 // soft brand-purple glows that drift slowly. Frosted glass surfaces placed on top
 // blur these glows, which is what makes them read as glass.
 // Motion is skipped when the device has Reduce Motion turned on.
+// The Studio look (Settings → Appearance) has a plain page instead: no glows.
 
 type Glow = { color: string; opacity: number; size: number; x: number; y: number; drift: number; duration: number };
 
@@ -79,9 +81,9 @@ export function GlassBackdrop() {
       style={[StyleSheet.absoluteFill, styles.base, { top: -b.top, right: -b.right, bottom: -b.bottom, left: -b.left }]}
       pointerEvents="none"
     >
-      {GLOWS.map((glow, i) => (
-        <DriftingGlow key={i} glow={glow} index={i} width={width} height={height} />
-      ))}
+      {getLook() === 'studio'
+        ? null
+        : GLOWS.map((glow, i) => <DriftingGlow key={i} glow={glow} index={i} width={width} height={height} />)}
     </View>
   );
 }
