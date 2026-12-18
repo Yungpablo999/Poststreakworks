@@ -93,7 +93,7 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({ onBack, onCreateAcco
     <View style={styles.root}>
       <GlassBackdrop />
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={styles.flex} behavior="padding">
           {/* Desktop web: the website header above replaces this */}
           {!webFrame && (
             <View style={styles.header}>

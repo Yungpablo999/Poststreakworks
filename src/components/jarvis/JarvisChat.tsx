@@ -132,8 +132,9 @@ function Chat({ docked }: { docked: boolean }) {
     setText('');
   };
 
+  // Android draws behind the keyboard (edge-to-edge), so the box must lift itself there too
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.fill} behavior="padding">
       {!docked && <View style={styles.grabber} />}
       <View style={styles.head}>
         <JarvisOrb size={34} />

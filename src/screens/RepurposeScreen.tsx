@@ -272,7 +272,7 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
           userPersona={userPersona}
           userProfile={userProfile}
         />
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <ScrollView contentContainerStyle={[styles.scroll, pageWidth]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <Animated.View entering={FadeInUp.duration(500)} style={styles.headline}>
               <FitLines

@@ -60,7 +60,8 @@ export function GlassSheet({ visible, onClose, title, subtitle, badge, children,
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.root, dialog && dialogStyles.root]}>
+      {/* Android draws behind the keyboard (edge-to-edge), so the sheet must lift itself there too */}
+      <KeyboardAvoidingView behavior="padding" style={[styles.root, dialog && dialogStyles.root]}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrim]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
         </Animated.View>

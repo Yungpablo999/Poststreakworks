@@ -274,7 +274,7 @@ export const ResetPasswordScreen: React.FC<ResetPasswordScreenProps> = ({
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor="#FAF8F5" />
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         style={styles.container}
       >
         <ScrollView
