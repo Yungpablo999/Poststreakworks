@@ -282,6 +282,9 @@ const FloatingTabBarInner: React.FC<FloatingTabBarProps> = ({ activeTab, onTabPr
 const styles = StyleSheet.create({
   railWrapper: {
     position: 'absolute',
+    // Android stacks by elevation, not zIndex: lift the menu above the cards (3)
+    // but keep it under the Jarvis panel (8 and up)
+    elevation: 6,
     top: 0,
     bottom: 0,
     width: RAIL_WIDTH,
@@ -305,6 +308,9 @@ const styles = StyleSheet.create({
   railPill: { position: 'absolute', top: 6, left: 6, right: 6, height: RAIL_SLOT, zIndex: 1 },
   floatingWrapper: {
     position: 'absolute',
+    // Android stacks by elevation, not zIndex: lift the menu above the cards (3)
+    // but keep it under the Jarvis panel (8 and up)
+    elevation: 6,
     bottom: Platform.OS === 'ios' ? 24 : 16,
     left: 16,
     right: 16,
