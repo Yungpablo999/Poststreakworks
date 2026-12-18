@@ -24,6 +24,7 @@ import { GlassCard } from './glass/GlassCard';
 import { PlatformRow } from './onboarding/PlatformRow';
 import { PlatformLogo, type PlatformLogoType } from './onboarding/PlatformLogo';
 import { ds, goldTokens } from '../theme/colors';
+import { LOOKS, LOOK_NAMES, getLook, setLook } from '../theme/appearance';
 import { setAIConsent, useConsent as useAIConsent } from '../config/consent';
 import { isDeleteConfirmed } from '../api/account';
 import { openLegalPage } from '../compliance/legal';
@@ -381,6 +382,46 @@ function CheckInReminderRow() {
         </View>
       ) : null}
       <View style={styles.setLine} />
+    </>
+  );
+}
+
+// Appearance: Classic (PostStreak's own look, the default) or Studio (calmer,
+// monochrome). Saved on this device; the app redraws in the new look straight away.
+function AppearanceRow() {
+  const current = getLook();
+  return (
+    <>
+      <View style={styles.setRow}>
+        <View style={styles.flex}>
+          <Text style={styles.setTitle}>Look</Text>
+          <Text style={styles.setBody}>
+            {current === 'studio' ? 'Studio: calm and monochrome, with black buttons' : 'Classic: PostStreak’s own look'}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.remTimes} accessibilityRole="radiogroup">
+        {LOOKS.map((l) => {
+          const on = l === current;
+          return (
+            <Pressable
+              key={l}
+              testID={`appearance-${l}`}
+              onPress={() => {
+                if (on) return;
+                tick();
+                setLook(l);
+              }}
+              style={[styles.remChip, on && styles.remChipOn, pointer]}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={`${LOOK_NAMES[l]} look`}
+            >
+              <Text style={[styles.remChipText, on && styles.remChipTextOn]}>{LOOK_NAMES[l]}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </>
   );
 }
@@ -850,6 +891,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
       <GlassCard strong radius={22} padding={0}>
         <CheckInReminderRow />
         {productEmails !== null ? <SettingRow title="Product emails" body="Tips and updates from PostStreak. Account and payment emails always come through" value={productEmails} onChange={changeProductEmails} /> : null}
+      </GlassCard>
+
+      <Text style={styles.section}>Appearance</Text>
+      <GlassCard strong radius={22} padding={0}>
+        <AppearanceRow />
       </GlassCard>
 
       {Platform.OS !== 'web' ? (
