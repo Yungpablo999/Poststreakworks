@@ -1,5 +1,5 @@
 import { Appearance, Platform, StatusBar, StyleSheet } from 'react-native';
-import { DESIGN_MODE } from '../config/designMode';
+import { THEME_SWITCH } from '../config/designMode';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Circle, Ellipse, G, Line, Path, Polygon, Polyline, Rect, Svg, Text as SvgText } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -39,11 +39,11 @@ const listeners = new Set<(m: Mode) => void>();
 const systemMode = (): Mode => (Appearance.getColorScheme() === 'dark' ? 'dark' : 'light');
 
 /**
- * Design mode only: the preview switch can pin light or dark (saved on web).
- * Real users always follow their phone's setting.
+ * With the look button on (design mode or EXPO_PUBLIC_THEME_SWITCH), it can pin
+ * light or dark (saved on web). Otherwise people follow their phone's setting.
  */
 function readOverride(): Mode | null {
-  if (!DESIGN_MODE || Platform.OS !== 'web' || typeof window === 'undefined') return null;
+  if (!THEME_SWITCH || Platform.OS !== 'web' || typeof window === 'undefined') return null;
   try {
     const v = window.localStorage.getItem(STORAGE_KEY);
     return v === 'dark' || v === 'light' ? v : null;
@@ -155,6 +155,26 @@ function setModeInternal(next: Mode) {
   mode = next;
   applyWebPage();
   listeners.forEach((l) => l(next));
+}
+
+/** The three looks the round button steps through, in order */
+export type Appearance3 = 'light' | 'dark' | 'studio';
+export const currentAppearance = (l: Look = look, m: Mode = mode): Appearance3 =>
+  l === 'studio' ? 'studio' : m;
+export const nextAppearance = (a: Appearance3): Appearance3 =>
+  a === 'light' ? 'dark' : a === 'dark' ? 'studio' : 'light';
+
+/** The round look button: Light (Classic) → Dark (Classic) → Studio (light) → Light */
+export function cycleAppearance(): Appearance3 {
+  const next = nextAppearance(currentAppearance());
+  if (next === 'studio') {
+    setMode('light');
+    setLook('studio');
+  } else {
+    if (look !== 'classic') setLook('classic');
+    setMode(next);
+  }
+  return next;
 }
 
 /** Design preview switch: pin light or dark (real users follow the phone) */
