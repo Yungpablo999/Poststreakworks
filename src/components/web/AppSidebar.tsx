@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { TourTarget } from '../tour/GhostTour';
 import { LiveMascot } from '../mascot/LiveMascot';
-import { Bloub } from '../Bloub';
+import { JarvisOrb } from '../JarvisOrb';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
@@ -207,7 +207,7 @@ export function AppSidebar({
         {PAYMENTS_ENABLED && !isPro && onOpenPro ? (
           <Pressable onPress={onOpenPro} accessibilityRole="button" style={({ pressed }) => [styles.proCard, pointer, pressed && { transform: [{ scale: 0.98 }] }]}>
             <View style={styles.proCardHead}>
-              <Bloub size={22} expression="heureux" />
+              <JarvisOrb size={30} mood="happy" />
               <Text style={styles.proCardTitle}>Jarvis Pro</Text>
             </View>
             <Text style={styles.proCardBody}>Unlimited ideas, Repurpose and Voice Studio.</Text>
@@ -222,7 +222,7 @@ export function AppSidebar({
           app (free/Pro, new/returning) are sample data: only shown while that is on. */}
       <View style={styles.buddyRow}>
         <TourTarget id="ghost" style={styles.buddy}>
-          <LiveMascot size={64} bubble="top" bubbleWidth={220} face="bloub" />
+          <LiveMascot size={88} bubble="top" bubbleWidth={220} face="bloub" />
         </TourTarget>
         {DEMO_SCREENS_ENABLED && onToggleTier && onTogglePersona ? (
           <View style={[styles.preview, styles.flex]}>

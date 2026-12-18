@@ -20,6 +20,7 @@ import * as Haptics from 'expo-haptics';
 import Svg, { Path } from 'react-native-svg';
 import { Text, TextInput } from '../ui/AppText';
 import { JarvisOrb } from '../JarvisOrb';
+import { JarvisMascot, type JarvisMood } from './JarvisMascot';
 import { MASCOT_IMAGES } from '../mascot/LiveMascot';
 import { ds } from '../../theme/colors';
 import { ReportAIButton } from '../ai/ReportAIButton';
@@ -55,7 +56,7 @@ export function JarvisLauncher({ bottom = 20, compact }: { bottom?: number; comp
         accessibilityLabel="Ask Jarvis"
         style={({ pressed }) => [styles.launcher, compact && styles.launcherCompact, pointer, hover && styles.launcherHover, pressed && { transform: [{ scale: 0.96 }] }]}
       >
-        <JarvisOrb size={compact ? 30 : 26} />
+        <JarvisMascot size={compact ? 46 : 40} mood={hover ? 'happy' : 'idle'} halo={false} testID="jarvis-launcher-mascot" />
         {!compact && <Text style={styles.launcherText}>Ask Jarvis</Text>}
       </Pressable>
       </TourTarget>
@@ -119,6 +120,7 @@ export function JarvisChatPanel() {
 function Chat({ docked }: { docked: boolean }) {
   const { messages, thinking } = useJarvisChat();
   const insets = useSafeAreaInsets();
+  const mood = useHeadMood(thinking);
   const [text, setText] = useState('');
   const scroll = useRef<ScrollView>(null);
 
@@ -137,10 +139,10 @@ function Chat({ docked }: { docked: boolean }) {
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {!docked && <View style={styles.grabber} />}
       <View style={styles.head}>
-        <JarvisOrb size={34} />
+        <JarvisMascot size={64} mood={mood} testID="jarvis-head-mascot" />
         <View style={styles.fill}>
           <Text style={styles.headTitle}>Jarvis</Text>
-          <Text style={styles.headSub}>Ask anything. Ghost does the jobs.</Text>
+          <Text style={styles.headSub}>{thinking ? 'On it, writing your answer…' : mood === 'happy' ? 'Done! What next?' : 'Ask anything. Ghost does the jobs.'}</Text>
         </View>
         {messages.length > 1 && (
           <Pressable onPress={resetJarvis} accessibilityRole="button" accessibilityLabel="Start a new chat" hitSlop={6} style={({ pressed }) => [styles.headBtn, pointer, pressed && { opacity: 0.7 }]}>
@@ -204,7 +206,7 @@ function Message({ m, last, onAsk, closeAfter }: { m: ChatMessage; last: boolean
   return (
     <Animated.View entering={FadeInDown.duration(260).easing(ease)} style={styles.jRow}>
       <View style={styles.jAvatar}>
-        <JarvisOrb size={22} />
+        <JarvisOrb size={26} animated={last} />
       </View>
       <View style={styles.jBody}>
         <View style={styles.jBubble}>
@@ -317,20 +319,41 @@ function TaskButton({ task, closeAfter }: { task: GhostTask; closeAfter: boolean
   );
 }
 
+// While a reply is being written, Jarvis shows up big and busy: the agent at work
 function Typing() {
   return (
-    <Animated.View entering={FadeIn.duration(200)} style={styles.jRow} accessibilityLabel="Jarvis is typing">
-      <View style={styles.jAvatar}>
-        <JarvisOrb size={22} />
-      </View>
-      <View style={[styles.jBubble, styles.typing]}>
-        {[0, 1, 2].map((i) => (
-          <Dot key={i} i={i} />
-        ))}
+    <Animated.View entering={FadeIn.duration(200)} style={styles.working} accessibilityLabel="Jarvis is writing" accessibilityLiveRegion="polite">
+      <JarvisMascot size={104} mood="working" testID="jarvis-working-mascot" />
+      <View style={styles.workingText}>
+        <Text style={styles.workingTitle}>Jarvis is on it</Text>
+        <View style={styles.typing}>
+          <Text style={styles.workingSub}>Writing your answer</Text>
+          {[0, 1, 2].map((i) => (
+            <Dot key={i} i={i} />
+          ))}
+        </View>
       </View>
     </Animated.View>
   );
 }
+
+/** Header face: busy while replying, a happy hop for a moment once the answer lands */
+export function useHeadMood(thinking: boolean): JarvisMood {
+  const [happy, setHappy] = useState(false);
+  const was = useRef(thinking);
+  useEffect(() => {
+    if (was.current && !thinking) {
+      setHappy(true);
+      const id = setTimeout(() => setHappy(false), HAPPY_MS);
+      was.current = thinking;
+      return () => clearTimeout(id);
+    }
+    was.current = thinking;
+    if (thinking) setHappy(false);
+  }, [thinking]);
+  return thinking ? 'working' : happy ? 'happy' : 'idle';
+}
+export const HAPPY_MS = 2600;
 function Dot({ i }: { i: number }) {
   const t = useSharedValue(0);
   useEffect(() => {
@@ -347,10 +370,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    height: 52,
-    paddingLeft: 12,
+    height: 60,
+    paddingLeft: 10,
     paddingRight: 18,
-    borderRadius: 26,
+    borderRadius: 30,
     backgroundColor: 'rgba(255, 255, 255, 0.92)',
     borderWidth: 1.5,
     borderColor: 'rgba(91, 62, 232, 0.22)',
@@ -360,9 +383,9 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
     elevation: 8,
   },
-  launcherCompact: { width: 56, height: 56, paddingLeft: 0, paddingRight: 0, justifyContent: 'center', borderRadius: 28 },
+  launcherCompact: { width: 68, height: 68, paddingLeft: 0, paddingRight: 0, justifyContent: 'center', borderRadius: 34 },
   launcherHover: { borderColor: 'rgba(91, 62, 232, 0.45)', transform: [{ translateY: -2 }] },
-  launcherText: { fontSize: 15, fontWeight: '800', color: ds.purple },
+  launcherText: { fontSize: 16, fontWeight: '800', color: ds.purple },
 
   scrim: { backgroundColor: 'rgba(23, 20, 32, 0.32)' },
   sheet: {
@@ -394,8 +417,8 @@ const styles = StyleSheet.create({
     zIndex: 70,
   },
   grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(23, 20, 32, 0.15)', marginTop: 8 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: ds.line },
-  headTitle: { fontSize: 18, fontWeight: '800', color: ds.ink, letterSpacing: -0.3 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: ds.line },
+  headTitle: { fontSize: 20, fontWeight: '800', color: ds.ink, letterSpacing: -0.3 },
   headSub: { fontSize: 13, color: ds.text2, fontWeight: '600' },
   headBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255, 255, 255, 0.9)', borderWidth: 1, borderColor: ds.line },
 
@@ -405,7 +428,7 @@ const styles = StyleSheet.create({
   meText: { color: '#FFFFFF', fontSize: 15, lineHeight: 21, fontWeight: '600' },
 
   jRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
-  jAvatar: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: ds.lavenderSoft, marginTop: 2 },
+  jAvatar: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: ds.lavenderSoft, marginTop: 2 },
   jBody: { flex: 1, minWidth: 0, gap: 8 },
   jBubble: { backgroundColor: '#FFFFFF', borderRadius: 18, borderTopLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 11, borderWidth: 1, borderColor: ds.line, alignSelf: 'flex-start', maxWidth: '100%' },
   jText: { color: ds.ink, fontSize: 15, lineHeight: 21, fontWeight: '500' },
@@ -444,7 +467,11 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: 'rgba(91, 62, 232, 0.2)', minHeight: 36, justifyContent: 'center' },
   chipText: { fontSize: 13.5, fontWeight: '700', color: ds.purple },
 
-  typing: { flexDirection: 'row', gap: 5, paddingVertical: 14 },
+  typing: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  working: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 6, paddingHorizontal: 4 },
+  workingText: { flex: 1, minWidth: 0, gap: 4 },
+  workingTitle: { fontSize: 17, fontWeight: '800', color: ds.purple, letterSpacing: -0.2 },
+  workingSub: { fontSize: 14, fontWeight: '600', color: ds.text2, marginRight: 2 },
   typingDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: ds.text3 },
 
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: ds.line, backgroundColor: 'rgba(255, 255, 255, 0.7)' },

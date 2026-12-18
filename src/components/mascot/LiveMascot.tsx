@@ -19,8 +19,10 @@ import { Text } from '../ui/AppText';
 import { ds } from '../../theme/colors';
 import { react, useMascot, type Emotion } from '../../mascot/mascot';
 import { Bloub, type BloubExpression, type BloubState } from '../Bloub';
+import { DEFAULT_JARVIS_SHAPE, shapeRadii } from '../jarvis/JarvisMascot';
 
-// The app's moods, as Bloub states and faces (face="bloub")
+// The app's moods, as Bloub states and faces (face="bloub"). Same picks as
+// JarvisMascot: no state that shrinks the body into dots.
 const BLOUB_FOR: Record<Emotion, { state: BloubState; expression: BloubExpression }> = {
   wave: { state: 'wink', expression: 'heureux' },
   happy: { state: 'idle', expression: 'heureux' },
@@ -28,11 +30,11 @@ const BLOUB_FOR: Record<Emotion, { state: BloubState; expression: BloubExpressio
   party: { state: 'wide', expression: 'hilare' },
   love: { state: 'idle', expression: 'heureux' },
   cool: { state: 'wink', expression: 'fier' },
-  thinking: { state: 'thinking', expression: 'curieux' },
+  thinking: { state: 'idle', expression: 'curieux' },
   idea: { state: 'exclaim', expression: 'excite' },
-  working: { state: 'orbit', expression: 'attentif' },
+  working: { state: 'wide', expression: 'excite' },
   determined: { state: 'idle', expression: 'fier' },
-  sleepy: { state: 'sleep', expression: 'somnolent' },
+  sleepy: { state: 'idle', expression: 'blase' },
   calm: { state: 'idle', expression: 'attentif' },
 };
 
@@ -139,7 +141,7 @@ export function LiveMascot({
 
   // Idle: float and breathe, and every few seconds lean as if looking around
   useEffect(() => {
-    if (reduce || face === 'bloub') return;
+    if (reduce) return;
     float.value = withRepeat(withTiming(1, { duration: 2600, easing: glide }), -1, true);
     let alive = true;
     const fidget = () => {
@@ -225,7 +227,7 @@ export function LiveMascot({
       <Animated.View style={[StyleSheet.absoluteFill, body]}>
         {face === 'bloub' ? (
           // Bloub morphs between moods itself, so no cross-fade
-          <Bloub size={size} framed={128} state={BLOUB_FOR[emotion].state} expression={BLOUB_FOR[emotion].expression} />
+          <Bloub size={size} framed={128} radii={shapeRadii(DEFAULT_JARVIS_SHAPE)} state={BLOUB_FOR[emotion].state} expression={BLOUB_FOR[emotion].expression} />
         ) : (
           <Animated.View key={emotion} entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={StyleSheet.absoluteFill}>
             <Image source={MASCOT_IMAGES[emotion]} style={styles.img} resizeMode="contain" accessibilityIgnoresInvertColors />

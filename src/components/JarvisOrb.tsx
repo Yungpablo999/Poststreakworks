@@ -1,19 +1,20 @@
 import React from 'react';
-import { Bloub, type BloubExpression, type BloubState } from './Bloub';
+import { JarvisMascot, type JarvisMood, type JarvisShape } from './jarvis/JarvisMascot';
 
-// Jarvis, the AI assistant, is Bloub: the violet squircle with cut-out eyes
-// (github.com/jeremy-prt/bloub). It replaced the glowing flame orb. The ghost
-// is still the PostStreak brand mascot; don't use it to represent Jarvis.
+// Jarvis, the AI assistant: a soft blob with eyes (see jarvis/JarvisMascot).
+// It replaced the glowing flame orb, then the violet square. The ghost is
+// still the PostStreak brand mascot; don't use it to represent Jarvis.
 //
-// Kept under its old name so every place that showed the flame now shows
-// Bloub. It's alive on its own: it breathes, blinks and looks around.
+// Kept under its old name so every place that showed Jarvis gets the blob.
+// It's alive on its own: it bobs, breathes, blinks and looks around.
 
 interface JarvisOrbProps {
   size?: number;
-  state?: BloubState;
-  expression?: BloubExpression;
+  mood?: JarvisMood;
+  shape?: JarvisShape;
+  animated?: boolean;
 }
 
-export function JarvisOrb({ size = 32, state, expression }: JarvisOrbProps) {
-  return <Bloub size={size} state={state} expression={expression} />;
+export function JarvisOrb({ size = 32, mood, shape, animated }: JarvisOrbProps) {
+  return <JarvisMascot size={size} mood={mood} shape={shape} animated={animated} />;
 }
