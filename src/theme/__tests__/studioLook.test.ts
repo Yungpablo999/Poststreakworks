@@ -188,3 +188,27 @@ describe('Classic is unchanged', () => {
     expect(src).toMatch(/setLook\(l\)/);
   });
 });
+
+describe('the round look button: Light → Dark → Studio', () => {
+  it('steps through the three looks in order and back to Light', () => {
+    const a = freshAppearance();
+    a.setLook('classic');
+    a.setMode('light');
+    expect(a.currentAppearance()).toBe('light');
+    expect(a.cycleAppearance()).toBe('dark');
+    expect([a.getLook(), a.getMode()]).toEqual(['classic', 'dark']);
+    expect(a.cycleAppearance()).toBe('studio');
+    expect([a.getLook(), a.getMode()]).toEqual(['studio', 'light']);
+    expect(a.cycleAppearance()).toBe('light');
+    expect([a.getLook(), a.getMode()]).toEqual(['classic', 'light']);
+  });
+
+  it('from Studio in dark mode the next step is Light Classic', () => {
+    const a = freshAppearance();
+    a.setLook('studio');
+    a.setMode('dark');
+    expect(a.currentAppearance()).toBe('studio');
+    expect(a.cycleAppearance()).toBe('light');
+    expect([a.getLook(), a.getMode()]).toEqual(['classic', 'light']);
+  });
+});
