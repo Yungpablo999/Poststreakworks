@@ -38,9 +38,9 @@ export function AIConsentHost() {
             </View>
             <Text style={styles.title}>Before Jarvis starts</Text>
             <Text style={styles.body}>
-              To write your ideas, hooks, captions and voice-overs, PostStreak sends the text, video or voice{' '}
-              <Text style={styles.bold}>you choose</Text> to trusted AI partners (like Anthropic, OpenAI, Google and
-              ElevenLabs).
+              To write your ideas, hooks, scripts and captions, PostStreak sends the text or media{' '}
+              <Text style={styles.bold}>you choose</Text> to trusted AI partners (like Groq, Anthropic, OpenAI and
+              Google).
             </Text>
             <Text style={styles.body}>We only send what's needed for the result you asked for, and we never sell your data.</Text>
             <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} accessibilityRole="link" hitSlop={6}>
