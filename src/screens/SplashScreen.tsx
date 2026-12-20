@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Text } from '../components/ui/AppText';
 import * as Haptics from 'expo-haptics';
+import * as NativeSplash from 'expo-splash-screen';
 import { colors } from '../theme/colors';
 
 interface SplashScreenProps {
@@ -56,11 +57,21 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish = () => {} 
   const ghostMorphScale = useRef(new Animated.Value(1)).current;
   const splashBgOpacity = useRef(new Animated.Value(1)).current;
 
+  // The parent passes a new onFinish on every render (many while the app
+  // starts). Keep the latest in a ref so the animation runs once, from the
+  // start, instead of restarting (a restart used to end the opening at once).
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
+  const finished = useRef(false);
+  const finish = () => {
+    if (finished.current) return;
+    finished.current = true;
+    onFinishRef.current();
+  };
+
   useEffect(() => {
     // Safety auto-dismiss fallback (generous so it never cuts animation prematurely)
-    const fallbackTimer = setTimeout(() => {
-      onFinish();
-    }, 5500);
+    const fallbackTimer = setTimeout(finish, 5500);
 
     // Grand Duolingo + PowerPoint Cinematic Opening Sequence
     const playOpeningSequence = () => {
@@ -249,8 +260,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish = () => {} 
             useNativeDriver: true,
           }),
         ]),
-      ]).start(() => {
-        onFinish();
+      ]).start(({ finished: done }) => {
+        if (done) finish();
       });
 
       // Trigger Success Haptics on Ghost Landing
@@ -291,10 +302,16 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish = () => {} 
       ])
     );
 
-    playOpeningSequence();
-    hoverLoop.start();
+    // Swap the still launch logo for this screen (same cream background),
+    // then start the animation on the next frame so it is seen from the start
+    NativeSplash.hide();
+    const startFrame = requestAnimationFrame(() => {
+      playOpeningSequence();
+      hoverLoop.start();
+    });
 
     return () => {
+      cancelAnimationFrame(startFrame);
       clearTimeout(fallbackTimer);
       hoverLoop.stop();
     };
@@ -321,7 +338,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish = () => {} 
     hoverY,
     hoverTilt,
     isCompact,
-    onFinish,
   ]);
 
   const rotation = ghostRotate.interpolate({
