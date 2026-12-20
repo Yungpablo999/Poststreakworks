@@ -10,6 +10,7 @@ import { PlatformLogo } from '../onboarding/PlatformLogo';
 import { ds } from '../../theme/colors';
 import { FILM_STYLES, type FilmPlan, type FilmStyle, type SoundIdea, type TrendStage } from '../../data';
 import { HANDOFF_NAMES, type HandoffPlatform } from '../../utils/handoff';
+import { VideoPreview } from './VideoPreview';
 
 // Short video only: film inside TikTok / Reels / Shorts (for trending sounds
 // and filters) or upload a finished video. The "film it" path keeps PostStreak
@@ -178,7 +179,7 @@ export function FilmPlanCard({
   mode: 'native' | 'camera';
   overlayText: string;
   onOverlayChange: (t: string) => void;
-  recording: { duration?: number } | null;
+  recording: { duration?: number; uri?: string } | null;
   onRecord: () => void;
   onRemoveRecording: () => void;
 }) {
@@ -300,7 +301,9 @@ export function FilmPlanCard({
                   <Text style={[styles.recordedActionText, { color: ds.text2 }]}>Remove</Text>
                 </Pressable>
               </Animated.View>
-            ) : (
+            ) : null}
+            {recording?.uri ? <VideoPreview uri={recording.uri} duration={recording.duration} /> : null}
+            {recording ? null : (
               <AppButton
                 title="Open camera"
                 onPress={onRecord}
@@ -315,7 +318,7 @@ export function FilmPlanCard({
           </View>
         ) : (
           <>
-        {platforms.length > 0 && <Text style={styles.copyNote}>Opening an app copies your caption and tags, ready to paste.</Text>}
+        {platforms.length > 0 && <Text style={styles.copyNote}>Opening an app copies your caption, ready to paste.</Text>}
   
           {platforms.length > 0 ? (
             <View style={styles.openList}>

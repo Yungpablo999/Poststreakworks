@@ -82,7 +82,8 @@ describe('No connected platforms', () => {
       caption.props.onChangeText('Writing my first post without any account connected.');
     });
     await act(async () => {
-      button(r, 'Save as draft').props.onPress();
+      // With no account connected the composer starts on "Save draft"
+      (button(r, 'Save draft') ?? button(r, 'Save as draft')).props.onPress();
     });
     await settle();
     expect(mockCreateDraft).toHaveBeenCalledWith(expect.objectContaining({ content: 'Writing my first post without any account connected.' }));

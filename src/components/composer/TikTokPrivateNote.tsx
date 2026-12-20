@@ -6,7 +6,8 @@ import { ds } from '../../theme/colors';
 import { TIKTOK_PUBLIC_POSTING } from '../../config/features';
 
 /**
- * TikTok keeps every post from an app it hasn't approved yet private. Shown
+ * TikTok keeps every post from an app it hasn't approved yet private, whatever
+ * privacy level the creator picks in the TikTok settings card. Shown
  * when PostStreak will post to TikTok for the creator (not when they finish
  * the post in TikTok themselves), until our audit is approved.
  */
@@ -18,7 +19,7 @@ export function TikTokPrivateNote({ platforms, postsForYou = true }: { platforms
         <Path d="M6 11V8a6 6 0 0112 0v3M5 11h14v10H5z" stroke={ds.purple} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
       </Svg>
       <Text style={styles.text}>
-        TikTok posts go out as private (only you can see them) until TikTok approves PostStreak. We'll let you know as soon as they do.
+        Until TikTok approves PostStreak, TikTok keeps posts we send private (only you can see them), whoever you choose to share with. Once they approve, your choice applies. We'll let you know as soon as they do.
       </Text>
     </View>
   );
