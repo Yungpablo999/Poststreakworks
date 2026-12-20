@@ -163,7 +163,8 @@ export const CONTENT_FORMATS: ContentFormatOption[] = [
     mediaLabel: 'Add your short-form video',
     mediaSub: '9:16 vertical • Recommended 15–60s',
     primaryMediaActionText: 'Add Video',
-    supportedPlatformIds: ['tiktok', 'instagram', 'youtube', 'facebook'],
+    // Facebook posts carry a photo or text only, so it gets the caption (see the note below the formats)
+    supportedPlatformIds: ['tiktok', 'instagram', 'youtube'],
   },
   {
     id: 'carousel',
@@ -176,7 +177,8 @@ export const CONTENT_FORMATS: ContentFormatOption[] = [
     mediaLabel: 'Add carousel slides',
     mediaSub: 'Up to 30 slides • 4:5 or 1:1 recommended',
     primaryMediaActionText: 'Add Slides (0/30)',
-    supportedPlatformIds: ['instagram', 'tiktok', 'pinterest', 'facebook'],
+    // No platform posts carousels yet (each adapter takes one photo or one video), so this format is never offered
+    supportedPlatformIds: [],
   },
   {
     id: 'image',
@@ -215,7 +217,7 @@ export const CONTENT_FORMATS: ContentFormatOption[] = [
     mediaLabel: 'Add your long-form video',
     mediaSub: '16:9 landscape • HD/4K recommended',
     primaryMediaActionText: 'Add Video',
-    supportedPlatformIds: ['youtube', 'facebook'],
+    supportedPlatformIds: ['youtube'],
   },
 ];
 
@@ -1307,8 +1309,9 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           <TikTokPrivateNote platforms={selectedPlatforms} postsForYou={!isNativeFilm} />
           {incompatiblePlatforms.length > 0 && (
             <Text style={styles.note}>
-              {incompatiblePlatforms.map((p) => ALL_AVAILABLE_PLATFORMS.find((x) => x.id === p)?.name).join(' & ')} will adapt your{' '}
-              {currentFormatConfig.title.toLowerCase()} to fit its feed.
+              {incompatiblePlatforms.map((p) => ALL_AVAILABLE_PLATFORMS.find((x) => x.id === p)?.name).join(' & ')}{' '}
+              {incompatiblePlatforms.length > 1 ? 'get' : 'gets'} the caption only, without the{' '}
+              {currentFormatConfig.title.toLowerCase()}.
             </Text>
           )}
 
