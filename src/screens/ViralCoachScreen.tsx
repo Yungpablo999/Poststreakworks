@@ -113,6 +113,8 @@ function Sweep() {
 
 const formatLength = (s?: number) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : undefined);
 
+const VIDEO_OPEN_FAILED = "That video couldn't be opened. If it's stored in iCloud, check your connection and try again, or choose another video.";
+
 export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwitchToFree, userProfile, onSaveProfile, onLogout }: ViralCoachScreenProps) {
   const [video, setVideo] = useState<PickedMedia | null>(null);
   const [caption, setCaption] = useState('');
@@ -121,16 +123,26 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
   const [error, setError] = useState<string | null>(null);
   const [showProfile, setShowProfile] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
-  const busy = phase === 'uploading' || phase === 'watching';
+  // The picker has closed but the video is still coming (from iCloud, or a big file)
+  const [fetching, setFetching] = useState(false);
+  const checking = phase === 'uploading' || phase === 'watching';
+  const busy = checking || fetching;
 
   const choose = async (from: 'library' | 'camera') => {
     tap();
     setError(null);
-    const picked = from === 'library' ? await pickFromLibrary('video') : await captureWithCamera('video');
-    if (picked) {
-      setVideo(picked);
-      setResult(null);
-      setPhase('pick');
+    setFetching(true);
+    try {
+      const picked = from === 'library' ? await pickFromLibrary('video') : await captureWithCamera('video');
+      if (picked) {
+        setVideo(picked);
+        setResult(null);
+        setPhase('pick');
+      }
+    } catch {
+      setError(VIDEO_OPEN_FAILED);
+    } finally {
+      setFetching(false);
     }
   };
 
@@ -253,7 +265,7 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
                   <View style={styles.picked}>
                     <Text style={styles.pickedTitle}>Video ready</Text>
                     <Text style={styles.pickedMeta}>
-                      {[formatLength(video.duration), video.sizeBytes ? `${Math.round(video.sizeBytes / (1024 * 1024))} MB` : undefined].filter(Boolean).join(' · ') || 'Selected'}
+                      {[formatLength(video.duration), video.sizeBytes ? (video.sizeBytes < 1024 * 1024 ? 'under 1 MB' : `${Math.round(video.sizeBytes / (1024 * 1024))} MB`) : undefined].filter(Boolean).join(' · ') || 'Selected'}
                     </Text>
                   </View>
                 ) : (
@@ -269,6 +281,8 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
                   </View>
                 </View>
 
+                {fetching && <Text style={styles.busyHint}>Getting your video ready…</Text>}
+
                 <Text style={styles.label}>Caption (optional)</Text>
                 <TextInput
                   value={caption}
@@ -283,7 +297,7 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
                 />
               </GlassCard>
 
-              {busy && (
+              {checking && (
                 <Reanimated.View entering={FadeIn.duration(300)} style={styles.section}>
                   <GlassCard radius={20} padding={16}>
                     <Text style={styles.busyText}>{phase === 'uploading' ? 'Sending your video securely…' : 'Jarvis is watching your video…'}</Text>
@@ -300,7 +314,7 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
               )}
 
               <View style={styles.section}>
-                <AppButton title={busy ? 'Checking…' : 'Check my video'} onPress={run} disabled={!video || busy} />
+                <AppButton title={checking ? 'Checking…' : 'Check my video'} onPress={run} disabled={!video || busy} />
               </View>
               <Text style={styles.footnote}>Viral Coach compares your video with what tends to work. It never promises views.</Text>
             </Reanimated.View>
