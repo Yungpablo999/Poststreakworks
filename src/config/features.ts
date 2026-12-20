@@ -60,13 +60,12 @@ export const DEMO_SCREENS = [
   'post-performance',
   'voice-studio',
   'idea-detail',
-  // Video Lab and Viral Coach: designed, but nothing behind them is real yet
+  // Video Lab: designed, but nothing behind it is real yet (Viral Coach is real from v1)
   'video-lab',
   'clip-maker',
   'video-editor',
   'studio-sound',
   'video-packs',
-  'viral-coach',
 ] as const;
 
 /** Screens that only sell Pro. Hidden while payments are off (v1 is free-only). */

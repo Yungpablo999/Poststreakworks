@@ -63,6 +63,7 @@ import { GrowthScreen } from './src/screens/GrowthScreen';
 import { IdeaDetailScreen } from './src/screens/IdeaDetailScreen';
 import { PostComposerScreen } from './src/screens/PostComposerScreen';
 import { ContentAngleScreen } from './src/screens/ContentAngleScreen';
+import { ViralCoachScreen } from './src/screens/ViralCoachScreen';
 import { ScriptScreen } from './src/screens/ScriptScreen';
 import { CaptionScreen } from './src/screens/CaptionScreen';
 import { AudienceBreakdownScreen } from './src/screens/AudienceBreakdownScreen';
@@ -811,7 +812,7 @@ export default function App() {
       case 'studio-sound':
         return 'video-editor';
       case 'viral-coach':
-        return 'growth';
+        return 'create';
       case 'autopilot':
         return 'create';
       case 'schedule':
@@ -1137,6 +1138,7 @@ export default function App() {
               }}
               onOpenHookStudio={() => navigateTo('hook-studio')}
               onOpenAutopilot={() => navigateTo('autopilot')}
+              onOpenViralCoach={() => navigateTo('viral-coach')}
               onLogout={handleLogout}
               onOpenSchedule={() => navigateTo('schedule')}
               onOpenJarvisPro={() => navigateTo('jarvis-pro')}
@@ -1357,6 +1359,18 @@ export default function App() {
               onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
             />
           )
+        )}
+
+        {currentScreen === 'viral-coach' && (
+          <ViralCoachScreen
+            onBack={() => navigateTo(previousScreen ? previousScreen : 'create')}
+            onLogout={handleLogout}
+            onNavigateTab={handleTabNavigation}
+            onOpenJarvisPro={() => navigateTo('jarvis-pro')}
+            onSwitchToFree={() => requestTier('free')}
+            userProfile={userProfile}
+            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
+          />
         )}
 
         {currentScreen === 'script' && (
