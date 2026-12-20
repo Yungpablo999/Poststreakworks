@@ -7,6 +7,8 @@ import {
   cleanTopic,
   describeAutopilotError,
   normalizeConfig,
+  NO_ACCOUNT_FOR_AUTO,
+  autoModeProblem,
   setupProblem,
   toggleItem,
 } from '../autopilot';
@@ -67,5 +69,20 @@ describe('setupProblem', () => {
     expect(setupProblem({ topics: [], platforms: ['linkedin'] })).toMatch(/topic/);
     expect(setupProblem({ topics: ['a'], platforms: [] })).toMatch(/platform/);
     expect(setupProblem({ topics: ['a'], platforms: ['linkedin'] })).toBeNull();
+  });
+});
+
+describe('Schedule after I approve needs a connected account', () => {
+  it('blocks auto mode when none of the chosen platforms is connected', () => {
+    expect(setupProblem({ topics: ['a'], platforms: ['linkedin'], mode: 'auto' }, [])).toBe(NO_ACCOUNT_FOR_AUTO);
+    expect(setupProblem({ topics: ['a'], platforms: ['linkedin'], mode: 'auto' }, ['threads'])).toBe(NO_ACCOUNT_FOR_AUTO);
+    expect(setupProblem({ topics: ['a'], platforms: ['linkedin', 'threads'], mode: 'auto' }, ['threads'])).toBeNull();
+    expect(NO_ACCOUNT_FOR_AUTO).toMatch(/Connect/);
+    expect(NO_ACCOUNT_FOR_AUTO).toMatch(/Review first/);
+  });
+  it('never needs an account for Review first', () => {
+    expect(setupProblem({ topics: ['a'], platforms: ['linkedin'], mode: 'suggest' }, [])).toBeNull();
+    expect(autoModeProblem({ platforms: ['linkedin'], mode: 'suggest' }, [])).toBeNull();
+    expect(autoModeProblem({ platforms: ['linkedin'], mode: 'auto' }, [])).toBe(NO_ACCOUNT_FOR_AUTO);
   });
 });

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useQueue } from '../hooks/useQueue';
+import { AwaitingApprovalSection } from '../components/schedule/AwaitingApprovalSection';
 import { useHomeSummary } from '../hooks/useHomeSummary';
 import { withRealScheduledDays } from '../api/queueMapping';
 import { TourTarget, useTourScroll } from '../components/tour/GhostTour';
@@ -1042,6 +1043,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           showsVerticalScrollIndicator={false}
           bounces={true}
         >
+          {/* Autopilot posts that wait for the creator's OK (never shown as scheduled) */}
+          <AwaitingApprovalSection onToast={showToast} />
+
           {/* The real Home: day 0 (no stats, one clear next step) until the creator has posted,
               scheduled or drafted, then only their real counts. */}
           {!showSampleReturning ? (

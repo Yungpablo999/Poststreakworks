@@ -11,7 +11,7 @@ jest.mock('../authFetch', () => ({
   api: { post: (...args: unknown[]) => mockPost(...args) },
 }));
 
-import { cancelQueuePost, getQueueState, refreshQueue, resetQueue, type QueueRow } from '../queue';
+import { approveAwaitingPost, cancelQueuePost, discardAwaitingPost, getQueueState, refreshQueue, resetQueue, type QueueRow } from '../queue';
 
 const NOW = Date.now();
 const iso = (offsetH: number) => new Date(NOW + offsetH * 3600000).toISOString();
@@ -112,5 +112,79 @@ describe('cancelQueuePost', () => {
     expect((await cancelQueuePost('bad')).ok).toBe(false);
     expect(mockPost).not.toHaveBeenCalled();
     expect(getQueueState().posts).toHaveLength(3);
+  });
+});
+
+describe('posts waiting for approval', () => {
+  const { ApiError } = jest.requireActual('../createAuthFetch');
+  beforeEach(async () => {
+    mockRows([
+      row({ id: 'sched' }),
+      row({ id: 'wait1', status: 'awaiting_approval', content: 'First line\nSecond line of the full text', platform: 'threads', scheduled_at: iso(2), created_at: iso(-2) }),
+      row({ id: 'wait2', status: 'awaiting_approval', content: 'Another', platform: 'facebook', scheduled_at: null, created_at: iso(-1) }),
+    ]);
+    await refreshQueue();
+  });
+
+  it('also reads awaiting rows whatever their date', () => {
+    expect(mockOr.mock.calls[0][0]).toContain('status.eq.awaiting_approval');
+  });
+
+  it('keeps them out of the scheduled posts, in their own list with the full text', () => {
+    const s = getQueueState();
+    expect(s.posts.map((p) => p.id)).toEqual(['sched']);
+    expect(s.awaiting.map((p) => p.id)).toEqual(['wait1', 'wait2']);
+    expect(s.awaiting[0]).toMatchObject({ content: 'First line\nSecond line of the full text', platform: 'threads' });
+    expect(s.awaiting[1].at).toBeNull();
+  });
+
+  it('approve: leaves the list at once, then joins the queue as scheduled at the server time', async () => {
+    let resolve!: (v: unknown) => void;
+    mockPost.mockReturnValue(new Promise((r) => (resolve = r)));
+    const pending = approveAwaitingPost('wait1');
+    expect(getQueueState().awaiting.map((p) => p.id)).toEqual(['wait2']);
+    expect(getQueueState().posts.map((p) => p.id)).toEqual(['sched']);
+    resolve({ post: { id: 'wait1', status: 'scheduled', scheduled_for: iso(10) } });
+    await expect(pending).resolves.toEqual({ ok: true });
+    expect(mockPost).toHaveBeenCalledWith('/api/autopilot/approve', { postId: 'wait1' });
+    const approved = getQueueState().posts.find((p) => p.id === 'wait1');
+    expect(approved).toMatchObject({ status: 'scheduled', platform: 'threads', title: 'First line', cancellable: true });
+  });
+
+  it('approve: puts the post back where it was and returns the error on failure', async () => {
+    mockPost.mockRejectedValue(new ApiError(401, {}));
+    const res = await approveAwaitingPost('wait1');
+    expect(res).toEqual({ ok: false, error: 'Your session has expired. Sign in again.' });
+    expect(getQueueState().awaiting.map((p) => p.id)).toEqual(['wait1', 'wait2']);
+    expect(getQueueState().posts.map((p) => p.id)).toEqual(['sched']);
+  });
+
+  it('approve: a 409 rolls back and reloads the queue', async () => {
+    mockPost.mockRejectedValue(new ApiError(409, {}));
+    const callsBefore = mockFrom.mock.calls.length;
+    const res = await approveAwaitingPost('wait2');
+    expect(res.ok).toBe(false);
+    expect(mockFrom.mock.calls.length).toBe(callsBefore + 1);
+  });
+
+  it('discard: removes it for good on success', async () => {
+    mockPost.mockResolvedValue({ ok: true });
+    await expect(discardAwaitingPost('wait2')).resolves.toEqual({ ok: true });
+    expect(mockPost).toHaveBeenCalledWith('/api/autopilot/reject', { postId: 'wait2' });
+    expect(getQueueState().awaiting.map((p) => p.id)).toEqual(['wait1']);
+    expect(getQueueState().posts.map((p) => p.id)).toEqual(['sched']);
+  });
+
+  it('discard: rolls back on a network error', async () => {
+    mockPost.mockRejectedValue(new TypeError('Failed to fetch'));
+    const res = await discardAwaitingPost('wait1');
+    expect(res.ok).toBe(false);
+    expect(getQueueState().awaiting.map((p) => p.id)).toEqual(['wait1', 'wait2']);
+  });
+
+  it('refuses an id that is not waiting, without calling the server', async () => {
+    expect((await approveAwaitingPost('sched')).ok).toBe(false);
+    expect((await discardAwaitingPost('nope')).ok).toBe(false);
+    expect(mockPost).not.toHaveBeenCalled();
   });
 });
