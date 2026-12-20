@@ -68,6 +68,19 @@ describe('JarvisMascot', () => {
     act(() => home.unmount());
   });
 
+  it('the splash screen blob comes out, glances around, then smiles', async () => {
+    const { SplashScreen, SPLASH_GLANCE_MS, SPLASH_SMILE_MS } = require('../screens/SplashScreen');
+    const r = await mount(React.createElement(SplashScreen, { onFinish: () => {} }));
+    const now = () => face(r, 'splash-mascot');
+    expect(now().radii).toBe(SHAPE_BY_ID.get('galet').radii);
+    expect(now().expression).toBe(moodFace('idle').expression);
+    await act(async () => jest.advanceTimersByTime(SPLASH_GLANCE_MS + 10));
+    expect(now().expression).toBe(moodFace('thinking').expression);
+    await act(async () => jest.advanceTimersByTime(SPLASH_SMILE_MS - SPLASH_GLANCE_MS));
+    expect(now().expression).toBe(moodFace('happy').expression);
+    act(() => r.unmount());
+  });
+
   it('the companion mascot is Jarvis on phones too, the same as the desktop sidebar', () => {
     const read = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     for (const f of ['components/FreeAppHeader.tsx', 'components/web/MobileWebBar.tsx', 'components/web/AppSidebar.tsx']) {
