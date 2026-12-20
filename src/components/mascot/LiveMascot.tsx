@@ -19,7 +19,7 @@ import { Text } from '../ui/AppText';
 import { ds } from '../../theme/colors';
 import { react, useMascot, type Emotion } from '../../mascot/mascot';
 import { Bloub, type BloubExpression, type BloubState } from '../Bloub';
-import { DEFAULT_JARVIS_SHAPE, shapeRadii } from '../jarvis/JarvisMascot';
+import { DEFAULT_JARVIS_SHAPE, shapeRadii, type JarvisShape } from '../jarvis/JarvisMascot';
 
 // The app's moods, as Bloub states and faces (face="bloub"). Same picks as
 // JarvisMascot: no state that shrinks the body into dots.
@@ -116,6 +116,7 @@ export function LiveMascot({
   interactive = true,
   confetti = true,
   face = 'ghost',
+  shape = DEFAULT_JARVIS_SHAPE,
 }: {
   size?: number;
   /** Show this emotion instead of following the app's mood */
@@ -127,6 +128,8 @@ export function LiveMascot({
   confetti?: boolean;
   /** 'bloub': Jarvis's face (it breathes and blinks on its own) instead of the ghost */
   face?: 'ghost' | 'bloub';
+  /** Body shape when face="bloub": the square by default, 'blob' for the cloudy logo look */
+  shape?: JarvisShape;
 }) {
   const reduce = useReducedMotion();
   const mood = useMascot();
@@ -227,7 +230,7 @@ export function LiveMascot({
       <Animated.View style={[StyleSheet.absoluteFill, body]}>
         {face === 'bloub' ? (
           // Bloub morphs between moods itself, so no cross-fade
-          <Bloub size={size} framed={128} radii={shapeRadii(DEFAULT_JARVIS_SHAPE)} state={BLOUB_FOR[emotion].state} expression={BLOUB_FOR[emotion].expression} />
+          <Bloub size={size} framed={128} radii={shapeRadii(shape)} state={BLOUB_FOR[emotion].state} expression={BLOUB_FOR[emotion].expression} />
         ) : (
           <Animated.View key={emotion} entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={StyleSheet.absoluteFill}>
             <Image source={MASCOT_IMAGES[emotion]} style={styles.img} resizeMode="contain" accessibilityIgnoresInvertColors />

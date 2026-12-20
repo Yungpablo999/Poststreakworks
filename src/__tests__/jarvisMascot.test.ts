@@ -1,8 +1,10 @@
-// Jarvis is a soft blob with eyes, not a square: it renders in every mood and shape, works and
+// Jarvis is a rounded square with eyes (the cloudy blob in the logo): it renders in every mood and shape, works and
 // grows while a reply is being written, hops happy when it lands, and stands still with Reduce Motion.
 import React from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { act } from 'react-test-renderer';
+import fs from 'fs';
+import path from 'path';
 import { mount } from './helpers/renderText';
 
 jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
@@ -26,10 +28,13 @@ const {
   JARVIS_MOODS,
   JARVIS_SHAPES,
   DEFAULT_JARVIS_SHAPE,
+  LOGO_JARVIS_SHAPE,
   moodFace,
   shapeRadii,
 } = require('../components/jarvis/JarvisMascot');
 const { JarvisOrb } = require('../components/JarvisOrb');
+const { BrandLogo } = require('../components/BrandLogo');
+const { FloatingGhost } = require('../components/home/HomeDayZero');
 const { JarvisChatPanel, JarvisLauncher, HAPPY_MS } = require('../components/jarvis/JarvisChat');
 const chat = require('../jarvis/chat');
 const { askJarvis } = require('../api/ai');
@@ -43,13 +48,46 @@ const byId = (r: R, id: string) => r.root.findAll((n) => n.props.testID === id &
 const face = (r: R, id: string) => byId(r, id)[0].findAll((n) => n.type === Bloub)[0].props;
 
 describe('JarvisMascot', () => {
-  it('is a blob by default, never the old square', async () => {
-    expect(DEFAULT_JARVIS_SHAPE).toBe('blob');
+  it('is the square by default, everywhere Jarvis shows', async () => {
+    expect(DEFAULT_JARVIS_SHAPE).toBe('square');
     const r = await mount(React.createElement(JarvisOrb, { size: 32 }));
     const [b] = bloubs(r);
-    expect(b.props.radii).toBe(SHAPE_BY_ID.get('galet').radii);
-    expect(b.props.radii).not.toBe(SHAPE_BY_ID.get('squircle').radii);
+    expect(b.props.radii).toBe(SHAPE_BY_ID.get('squircle').radii);
     act(() => r.unmount());
+  });
+
+  it('the logo and the Home welcome card use the cloudy blob', async () => {
+    expect(LOGO_JARVIS_SHAPE).toBe('blob');
+    const logo = await mount(React.createElement(BrandLogo, { size: 'md' }));
+    expect(face(logo, 'brand-logo-mascot').radii).toBe(SHAPE_BY_ID.get('galet').radii);
+    act(() => logo.unmount());
+
+    const home = await mount(React.createElement(FloatingGhost));
+    const [b] = bloubs(home);
+    expect(b.props.radii).toBe(SHAPE_BY_ID.get('galet').radii);
+    act(() => home.unmount());
+  });
+
+  it('the splash screen blob comes out, glances around, then smiles', async () => {
+    const { SplashScreen, SPLASH_GLANCE_MS, SPLASH_SMILE_MS } = require('../screens/SplashScreen');
+    const r = await mount(React.createElement(SplashScreen, { onFinish: () => {} }));
+    const now = () => face(r, 'splash-mascot');
+    expect(now().radii).toBe(SHAPE_BY_ID.get('galet').radii);
+    expect(now().expression).toBe(moodFace('idle').expression);
+    await act(async () => jest.advanceTimersByTime(SPLASH_GLANCE_MS + 10));
+    expect(now().expression).toBe(moodFace('thinking').expression);
+    await act(async () => jest.advanceTimersByTime(SPLASH_SMILE_MS - SPLASH_GLANCE_MS));
+    expect(now().expression).toBe(moodFace('happy').expression);
+    act(() => r.unmount());
+  });
+
+  it('the companion mascot is Jarvis on phones too, the same as the desktop sidebar', () => {
+    const read = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    for (const f of ['components/FreeAppHeader.tsx', 'components/web/MobileWebBar.tsx', 'components/web/AppSidebar.tsx']) {
+      const companions = read(f).match(/<LiveMascot[^>]*\/>/g) ?? [];
+      expect(companions.length).toBeGreaterThan(0);
+      for (const tag of companions) expect(tag).toContain('face="bloub"');
+    }
   });
 
   it('renders every mood in every shape', async () => {
@@ -130,11 +168,11 @@ describe('Jarvis in the chat', () => {
     act(() => chat.closeJarvis());
   });
 
-  it('the Ask Jarvis button shows a big mascot, not a square', async () => {
+  it('the Ask Jarvis button shows a big Jarvis', async () => {
     const r = await mount(React.createElement(JarvisLauncher, {}));
     const b = face(r, 'jarvis-launcher-mascot');
     expect(b.size).toBeGreaterThanOrEqual(40);
-    expect(b.radii).toBe(shapeRadii('blob'));
+    expect(b.radii).toBe(shapeRadii('square'));
     act(() => r.unmount());
   });
 

@@ -23,11 +23,18 @@ import { unionOfCirclesProfile } from '../../bloub/shape';
 // With Reduce Motion on, everything stands still and only the face changes.
 
 export type JarvisMood = 'idle' | 'thinking' | 'working' | 'happy' | 'sleepy';
-export type JarvisShape = 'blob' | 'round' | 'droplet' | 'bean';
+/**
+ * 'square' (the rounded square) is Jarvis's main look, used everywhere by default.
+ * 'blob' (the cloudy pebble) is the logo look: the PostStreak logo badge and the big
+ * mascot on the Home welcome card. The others are there for later.
+ */
+export type JarvisShape = 'square' | 'blob' | 'round' | 'droplet' | 'bean';
 
 export const JARVIS_MOODS: JarvisMood[] = ['idle', 'thinking', 'working', 'happy', 'sleepy'];
-export const JARVIS_SHAPES: JarvisShape[] = ['blob', 'round', 'droplet', 'bean'];
-export const DEFAULT_JARVIS_SHAPE: JarvisShape = 'blob';
+export const JARVIS_SHAPES: JarvisShape[] = ['square', 'blob', 'round', 'droplet', 'bean'];
+export const DEFAULT_JARVIS_SHAPE: JarvisShape = 'square';
+/** The cloudy blob used for the logo and the Home welcome card */
+export const LOGO_JARVIS_SHAPE: JarvisShape = 'blob';
 
 /** Below this, the mascot is an icon: no halo, tighter crop */
 export const BIG_MASCOT = 48;
@@ -48,7 +55,7 @@ function normalize(radii: number[], max: number): number[] {
 
 export function shapeRadii(shape: JarvisShape): number[] {
   if (shape === 'bean') return BEAN;
-  const id = shape === 'round' ? 'cercle' : shape === 'droplet' ? 'goutte' : 'galet';
+  const id = shape === 'square' ? 'squircle' : shape === 'round' ? 'cercle' : shape === 'droplet' ? 'goutte' : 'galet';
   return SHAPE_BY_ID.get(id)!.radii;
 }
 
