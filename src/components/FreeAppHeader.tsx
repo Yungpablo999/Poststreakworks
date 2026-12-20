@@ -157,9 +157,9 @@ export const FreeAppHeader: React.FC<FreeAppHeaderProps> = ({
 
       {/* Right: Notification & Person Profile Photo */}
       <View style={styles.headerRightGroup}>
-        {/* The live mascot rides along on every page */}
+        {/* The live mascot rides along on every page: Jarvis, the same as the desktop sidebar */}
         <TourTarget id="ghost" style={{ zIndex: 50 }}>
-          <LiveMascot size={42} bubble="under" bubbleWidth={220} />
+          <LiveMascot size={42} bubble="under" bubbleWidth={220} face="bloub" />
         </TourTarget>
         {/* Notification bell: swings on tap, unread dot breathes */}
         <TourTarget id="bell">

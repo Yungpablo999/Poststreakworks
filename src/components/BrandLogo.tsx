@@ -1,10 +1,12 @@
 import React from 'react';
-import { View, Image, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { Text } from './ui/AppText';
 import { colors } from '../theme/colors';
+import { JarvisMascot, LOGO_JARVIS_SHAPE } from './jarvis/JarvisMascot';
 
-// The PostStreak logo is always the ghost mascot + wordmark together — never the
-// ghost on its own. Use this component anywhere the brand mark appears.
+// The PostStreak logo is always the badge + wordmark together. The badge is
+// Jarvis as the cloudy blob (it blinks and looks around), the same on web and
+// in the app. Use this component anywhere the brand mark appears.
 
 type BrandLogoSize = 'sm' | 'md' | 'lg';
 
@@ -38,11 +40,7 @@ export function BrandLogo({ size = 'md', isDark = false, wordmarkOnly = false }:
           { width: s.badge, height: s.badge, borderRadius: s.badge / 2 },
         ]}
       >
-        <Image
-          source={require('../../assets/images/jarvis-ghost-clean.png')}
-          style={{ width: s.ghost, height: s.ghost }}
-          resizeMode="contain"
-        />
+        <JarvisMascot size={s.ghost} shape={LOGO_JARVIS_SHAPE} halo={false} testID="brand-logo-mascot" />
       </View>
       )}
       <Text
