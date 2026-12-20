@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, StatusBar, StyleSheet, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StatusBar, StyleSheet, TextInput, View } from 'react-native';
 import Reanimated, { Easing, FadeIn, FadeInUp, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
@@ -15,13 +15,15 @@ import { FloatingTabBar, type TabType } from '../components/FloatingTabBar';
 import { UserProfileModal, type UserProfileData } from '../components/UserProfileModal';
 import { captureWithCamera, pickFromLibrary, type PickedMedia } from '../utils/media';
 import { blobFromUri } from '../api/media';
-import { AREA_LABELS, checkVideo, describeViralCoachError, type ViralCoachResult } from '../api/aiViralCoach';
+import { AREA_LABELS, VIRAL_COACH_MAX_REFERENCES, checkVideo, describeViralCoachError, isYouTubeLink, type ViralCoachReference, type ViralCoachResult } from '../api/aiViralCoach';
 import { ds } from '../theme/colors';
 
-// Viral Coach (v1): pick or film a short video, add the caption if there is
-// one, and Gemini watches it and scores it before posting. Calm and honest:
-// one score, a few clear areas, the three fixes that matter most. It compares
-// with what tends to work and never promises views.
+// Viral Coach: pick or film a short video, add the caption if there is one.
+// Jarvis works out what kind of video it is (trend, aesthetic, tutorial…),
+// its niche and sound, looks at viral videos in the same style, and scores it
+// against what works for that format. Optionally the creator adds up to 3
+// viral videos they want to match (saved from TikTok / Instagram, or YouTube
+// links). Calm and honest: it never promises views.
 
 interface ViralCoachScreenProps {
   onBack: () => void;
@@ -111,6 +113,11 @@ function Sweep() {
   );
 }
 
+type Example = { kind: 'video'; picked: PickedMedia } | { kind: 'youtube'; url: string };
+
+const compactViews = (n: number) =>
+  n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '')}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n);
+
 const formatLength = (s?: number) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : undefined);
 
 const VIDEO_OPEN_FAILED = "That video couldn't be opened. If it's stored in iCloud, check your connection and try again, or choose another video.";
@@ -125,6 +132,8 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
   const scrollRef = useRef<ScrollView>(null);
   // The picker has closed but the video is still coming (from iCloud, or a big file)
   const [fetching, setFetching] = useState(false);
+  const [examples, setExamples] = useState<Example[]>([]);
+  const [link, setLink] = useState('');
   const checking = phase === 'uploading' || phase === 'watching';
   const busy = checking || fetching;
 
@@ -146,6 +155,39 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
     }
   };
 
+  const addExampleVideo = async () => {
+    if (examples.length >= VIRAL_COACH_MAX_REFERENCES) return;
+    tap();
+    setError(null);
+    setFetching(true);
+    try {
+      const picked = await pickFromLibrary('video');
+      if (picked) setExamples((xs) => [...xs, { kind: 'video' as const, picked }].slice(0, VIRAL_COACH_MAX_REFERENCES));
+    } catch {
+      setError(VIDEO_OPEN_FAILED);
+    } finally {
+      setFetching(false);
+    }
+  };
+
+  const addLink = () => {
+    const url = link.trim();
+    if (!url || examples.length >= VIRAL_COACH_MAX_REFERENCES) return;
+    if (!isYouTubeLink(url)) {
+      setError('Paste a YouTube video link (TikTok and Instagram videos: save them to your phone, then tap Add a video).');
+      return;
+    }
+    tap();
+    setError(null);
+    setExamples((xs) => [...xs, { kind: 'youtube' as const, url }].slice(0, VIRAL_COACH_MAX_REFERENCES));
+    setLink('');
+  };
+
+  const removeExample = (i: number) => {
+    tap();
+    setExamples((xs) => xs.filter((_, j) => j !== i));
+  };
+
   const run = async () => {
     if (!video || busy) return;
     tap();
@@ -157,7 +199,15 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
       const typed = blob.type ? blob : new Blob([blob], { type: video.mimeType ?? 'video/mp4' });
       // The upload is the slow part on a phone; the watching starts once it is in
       const watch = setTimeout(() => setPhase((p) => (p === 'uploading' ? 'watching' : p)), 4000);
-      const r = await checkVideo({ video: typed, caption });
+      const references: ViralCoachReference[] = [];
+      for (const e of examples) {
+        if (e.kind === 'youtube') references.push({ youtubeUrl: e.url });
+        else {
+          const b = await blobFromUri(e.picked.uri);
+          references.push({ video: b.type ? b : new Blob([b], { type: e.picked.mimeType ?? 'video/mp4' }) });
+        }
+      }
+      const r = await checkVideo({ video: typed, caption, references });
       clearTimeout(watch);
       setResult(r);
       setPhase('done');
@@ -173,6 +223,8 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
     tap();
     setVideo(null);
     setCaption('');
+    setExamples([]);
+    setLink('');
     setResult(null);
     setError(null);
     setPhase('pick');
@@ -216,6 +268,21 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
                   </View>
                 </View>
 
+                {(result.formatLabel || result.niche || result.sound) && (
+                  <View style={styles.tags}>
+                    {result.formatLabel ? <View style={styles.tag}><Text style={styles.tagText}>{result.formatLabel}</Text></View> : null}
+                    {result.niche ? <View style={styles.tag}><Text style={styles.tagText}>{result.niche.charAt(0).toUpperCase() + result.niche.slice(1)}</Text></View> : null}
+                    {result.sound ? (
+                      <View style={styles.tag}>
+                        <Text style={styles.tagText} numberOfLines={1}>
+                          ♪ {result.sound.title}
+                          {result.sound.artist ? ` · ${result.sound.artist}` : ''}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                )}
+
                 {result.checks.length > 0 && (
                   <View style={styles.checks}>
                     {result.checks.map((c, i) => (
@@ -231,6 +298,55 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
                   </View>
                 )}
               </GlassCard>
+
+              {result.comparisons.length > 0 && (
+                <View style={styles.section}>
+                  <GlassCard radius={24} padding={18}>
+                    <View style={styles.eyebrowRow}>
+                      <JarvisOrb size={22} />
+                      <Text style={styles.eyebrow}>NEXT TO VIRAL VIDEOS LIKE IT</Text>
+                    </View>
+                    {result.comparisons.map((c, i) => (
+                      <View key={i} style={[styles.compare, i > 0 && styles.compareDivider]}>
+                        <Pressable
+                          disabled={!c.url}
+                          onPress={() => c.url && Linking.openURL(c.url)}
+                          accessibilityRole={c.url ? 'link' : undefined}
+                        >
+                          <Text style={styles.compareTitle} numberOfLines={2}>
+                            {c.title}
+                          </Text>
+                          <Text style={styles.compareMeta}>
+                            {c.source === 'youtube' ? `${c.views ? `${compactViews(c.views)} views · ` : ''}YouTube Shorts` : 'Your example'}
+                            {c.url ? '  ›' : ''}
+                          </Text>
+                        </Pressable>
+                        <Text style={styles.compareLabel}>What works</Text>
+                        <Text style={styles.compareText}>{c.whatTheyDo}</Text>
+                        <Text style={styles.compareLabel}>Yours</Text>
+                        <Text style={styles.compareText}>{c.yourGap}</Text>
+                      </View>
+                    ))}
+                  </GlassCard>
+                </View>
+              )}
+
+              {result.trendNotes.length > 0 && (
+                <View style={styles.section}>
+                  <GlassCard radius={24} padding={18}>
+                    <View style={styles.eyebrowRow}>
+                      <JarvisOrb size={22} />
+                      <Text style={styles.eyebrow}>WORKING RIGHT NOW</Text>
+                    </View>
+                    {result.trendNotes.map((n, i) => (
+                      <View key={i} style={styles.noteRow}>
+                        <View style={styles.noteDot} />
+                        <Text style={styles.noteText}>{n}</Text>
+                      </View>
+                    ))}
+                  </GlassCard>
+                </View>
+              )}
 
               <View style={styles.section}>
                 <GlassCard radius={24} padding={18}>
@@ -269,7 +385,7 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
                     </Text>
                   </View>
                 ) : (
-                  <Text style={styles.intro}>Jarvis watches your video and scores the hook, pacing, visuals, sound and caption, then gives you the three fixes that matter most.</Text>
+                  <Text style={styles.intro}>Jarvis works out what kind of video it is, watches it next to viral videos in the same style and sound, and gives you the three fixes that matter most.</Text>
                 )}
 
                 <View style={styles.pickRow}>
@@ -297,12 +413,64 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
                 />
               </GlassCard>
 
+              <View style={styles.section}>
+                <GlassCard radius={24} padding={18}>
+                  <View style={styles.eyebrowRow}>
+                    <JarvisOrb size={22} />
+                    <Text style={styles.eyebrow}>VIDEOS TO MATCH · OPTIONAL</Text>
+                  </View>
+                  <Text style={styles.intro2}>
+                    Jarvis already looks at viral videos in the same style. To compare with ones you have in mind, add up to {VIRAL_COACH_MAX_REFERENCES}: save them from TikTok or Instagram, or paste a YouTube link.
+                  </Text>
+
+                  {examples.map((e, i) => (
+                    <View key={i} style={styles.exampleRow}>
+                      <Text style={styles.exampleText} numberOfLines={1}>
+                        {e.kind === 'youtube' ? e.url.replace(/^https?:\/\/(www\.)?/, '') : `Video ${i + 1}${e.picked.duration ? ` · ${formatLength(e.picked.duration)}` : ''}`}
+                      </Text>
+                      <Pressable onPress={() => removeExample(i)} disabled={busy} hitSlop={10} accessibilityRole="button" accessibilityLabel="Remove this example">
+                        <Text style={styles.exampleRemove}>Remove</Text>
+                      </Pressable>
+                    </View>
+                  ))}
+
+                  {examples.length < VIRAL_COACH_MAX_REFERENCES && (
+                    <>
+                      <View style={styles.pickRow}>
+                        <View style={styles.flex}>
+                          <AppButton title="Add a video" variant="glass" onPress={addExampleVideo} disabled={busy} />
+                        </View>
+                      </View>
+                      <View style={styles.linkRow}>
+                        <TextInput
+                          value={link}
+                          onChangeText={setLink}
+                          placeholder="Or paste a YouTube link"
+                          placeholderTextColor={ds.text3}
+                          style={[styles.input, styles.linkInput]}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          keyboardType="url"
+                          returnKeyType="done"
+                          onSubmitEditing={addLink}
+                          editable={!busy}
+                          accessibilityLabel="YouTube link to match"
+                        />
+                        <View style={styles.linkBtn}>
+                          <AppButton title="Add" variant="glass" onPress={addLink} disabled={busy || !link.trim()} />
+                        </View>
+                      </View>
+                    </>
+                  )}
+                </GlassCard>
+              </View>
+
               {checking && (
                 <Reanimated.View entering={FadeIn.duration(300)} style={styles.section}>
                   <GlassCard radius={20} padding={16}>
-                    <Text style={styles.busyText}>{phase === 'uploading' ? 'Sending your video securely…' : 'Jarvis is watching your video…'}</Text>
+                    <Text style={styles.busyText}>{phase === 'uploading' ? 'Sending your video securely…' : 'Jarvis is watching your video and viral ones like it…'}</Text>
                     <Sweep />
-                    <Text style={styles.busyHint}>This usually takes under a minute.</Text>
+                    <Text style={styles.busyHint}>This can take up to a minute.</Text>
                   </GlassCard>
                 </Reanimated.View>
               )}
@@ -316,7 +484,7 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
               <View style={styles.section}>
                 <AppButton title={checking ? 'Checking…' : 'Check my video'} onPress={run} disabled={!video || busy} />
               </View>
-              <Text style={styles.footnote}>Viral Coach compares your video with what tends to work. It never promises views.</Text>
+              <Text style={styles.footnote}>Viral Coach compares your video with what is working for its style right now. It never promises views.</Text>
             </Reanimated.View>
           )}
         </ScrollView>
@@ -385,6 +553,25 @@ const styles = StyleSheet.create({
   checkNote: { fontSize: 13, lineHeight: 18, color: ds.text2 },
   barTrack: { height: 4, borderRadius: 4, backgroundColor: 'rgba(23, 20, 32, 0.07)', overflow: 'hidden' },
   barFill: { height: 4, borderRadius: 4, backgroundColor: ds.purple },
+  intro2: { fontSize: 13.5, lineHeight: 19, color: ds.text2 },
+  exampleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: ds.lavender },
+  exampleText: { flex: 1, fontSize: 14, fontWeight: '600', color: ds.ink },
+  exampleRemove: { fontSize: 13, fontWeight: '700', color: ds.purple },
+  linkRow: { flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 10 },
+  linkInput: { flex: 1, minHeight: 48, paddingVertical: 10 },
+  linkBtn: { width: 92 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
+  tag: { paddingHorizontal: 11, height: 28, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: ds.line, maxWidth: '100%' },
+  tagText: { fontSize: 12.5, fontWeight: '700', color: ds.text2 },
+  compare: { gap: 4, paddingTop: 2 },
+  compareDivider: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: ds.line },
+  compareTitle: { fontSize: 15, fontWeight: '800', color: ds.ink },
+  compareMeta: { fontSize: 12.5, color: ds.purple, fontWeight: '700', marginTop: 2, marginBottom: 4 },
+  compareLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 0.6, color: ds.text3, marginTop: 6, textTransform: 'uppercase' },
+  compareText: { fontSize: 14, lineHeight: 20, color: ds.ink },
+  noteRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginTop: 8 },
+  noteDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: ds.purple, marginTop: 8 },
+  noteText: { flex: 1, fontSize: 14, lineHeight: 20, color: ds.ink },
   tipRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', marginTop: 10 },
   tipNum: { width: 26, height: 26, borderRadius: 13, backgroundColor: ds.purple, alignItems: 'center', justifyContent: 'center' },
   tipNumText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },

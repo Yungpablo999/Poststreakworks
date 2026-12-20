@@ -6,8 +6,15 @@ import { MediaUploadError, uploadMedia, type UploadedMedia } from './media';
 // Viral Coach: Gemini watches the creator's video and scores it before posting.
 //
 //   1. uploadMedia (POST /api/media/upload-url, then PUT to storage) -> mediaKey
-//   2. POST /api/ai/viral-coach { mediaKey, caption?, platform? }
-//        -> { score, verdict, summary, checks: [{ area, score, note }], tips: [3] }
+//   2. POST /api/ai/viral-coach { mediaKey, caption?, platform?, references? }
+//        -> { score, verdict, summary, checks: [{ area, score, note }], tips: [3],
+//             format, formatLabel, niche, sound, trendNotes, comparisons }
+//
+// The server first works out the video's format, niche and sound, looks at
+// what is working for that trend (live web search + viral YouTube Shorts in
+// the same style), then watches the video next to those viral examples.
+// references are optional: up to 3 viral videos the creator wants to match
+// (saved from TikTok / Instagram and picked here, or YouTube links).
 //
 // Both steps sit behind the AI consent check (aiAuthFetch), and the consent is
 // asked before the video is uploaded, so nothing leaves the phone without a yes.
@@ -30,6 +37,9 @@ export const VIRAL_COACH_MAX_BYTES = 200 * 1024 * 1024;
 export const VIRAL_COACH_MESSAGES = {
   tooBig: 'Videos for Viral Coach can be up to 200 MB. Try a shorter clip.',
   notVideo: 'Viral Coach checks videos (MP4 or MOV).',
+  exampleNotVideo: 'Videos to match need to be videos (MP4 or MOV).',
+  exampleTooBig: 'Videos to match can be up to 200 MB each.',
+  badLink: 'That doesn’t look like a YouTube video link.',
 } as const;
 
 export interface ViralCoachCheck {
@@ -38,19 +48,49 @@ export interface ViralCoachCheck {
   note: string;
 }
 
+export interface ViralCoachComparison {
+  source: 'youtube' | 'yours';
+  title: string;
+  url?: string;
+  views?: number;
+  whatTheyDo: string;
+  yourGap: string;
+}
+
 export interface ViralCoachResult {
   score: number;
   verdict: string;
   summary: string;
   checks: ViralCoachCheck[];
   tips: string[];
+  /** What kind of video the coach judged it as, e.g. "Trend / lip-sync" */
+  formatLabel?: string;
+  niche?: string;
+  sound?: { title: string; artist: string | null } | null;
+  /** What is working for this trend right now (live web search) */
+  trendNotes: string[];
+  /** The viral videos it was compared with */
+  comparisons: ViralCoachComparison[];
 }
+
+export const VIRAL_COACH_MAX_REFERENCES = 3;
+
+/** A viral video to match: one saved to the phone, or a YouTube link */
+export type ViralCoachReference = { video: Blob } | { youtubeUrl: string };
 
 export interface ViralCoachInput {
   /** The picked video's bytes (blobFromUri) */
   video: Blob;
   caption?: string;
   platform?: string;
+  /** Optional, up to 3: viral videos in the same style or sound */
+  references?: ViralCoachReference[];
+}
+
+/** True for a YouTube watch, Shorts or youtu.be link (the server checks it again) */
+export function isYouTubeLink(raw: string): boolean {
+  const s = raw.trim();
+  return /^https?:\/\/(?:(?:www|m)\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/)|youtu\.be\/)[\w-]{11}(?:[?&#/].*)?$/i.test(s);
 }
 
 export interface ViralCoachDeps extends AiDeps {
@@ -77,7 +117,31 @@ export function readViralCoach(raw: unknown): ViralCoachResult | null {
       checks.push({ area: r.area as ViralCoachArea, score: cs, note: line(r.note) });
     }
   }
-  return { score: s, verdict: line(d.verdict) || verdictFor(s), summary: line(d.summary), checks, tips };
+  const comparisons: ViralCoachComparison[] = [];
+  for (const c of Array.isArray(d.comparisons) ? d.comparisons : []) {
+    const r = (c ?? {}) as Record<string, unknown>;
+    const title = line(r.title);
+    const whatTheyDo = line(r.whatTheyDo);
+    const yourGap = line(r.yourGap);
+    if (!title || !whatTheyDo || !yourGap) continue;
+    const url = typeof r.url === 'string' && /^https:\/\//.test(r.url) ? r.url : undefined;
+    const views = typeof r.views === 'number' && Number.isFinite(r.views) && r.views > 0 ? Math.round(r.views) : undefined;
+    comparisons.push({ source: r.source === 'youtube' ? 'youtube' : 'yours', title, url, views, whatTheyDo, yourGap });
+  }
+  const snd = (d.sound ?? null) as Record<string, unknown> | null;
+  const soundTitle = snd && typeof snd === 'object' ? line(snd.title) : '';
+  return {
+    score: s,
+    verdict: line(d.verdict) || verdictFor(s),
+    summary: line(d.summary),
+    checks,
+    tips,
+    formatLabel: line(d.formatLabel) || undefined,
+    niche: line(d.niche) || undefined,
+    sound: soundTitle ? { title: soundTitle, artist: line(snd?.artist) || null } : null,
+    trendNotes: (Array.isArray(d.trendNotes) ? d.trendNotes : []).map(line).filter(Boolean).slice(0, 5),
+    comparisons: comparisons.slice(0, 5),
+  };
 }
 
 export function verdictFor(s: number): string {
@@ -109,16 +173,34 @@ const defaults = (): ViralCoachDeps => ({
 export async function checkVideo(input: ViralCoachInput, deps: ViralCoachDeps = defaults()): Promise<ViralCoachResult> {
   if (!input.video.type.startsWith('video/')) throw new MediaUploadError(VIRAL_COACH_MESSAGES.notVideo);
   if (input.video.size > VIRAL_COACH_MAX_BYTES) throw new MediaUploadError(VIRAL_COACH_MESSAGES.tooBig);
+  const refs = (input.references ?? []).slice(0, VIRAL_COACH_MAX_REFERENCES);
+  for (const r of refs) {
+    if ('video' in r) {
+      if (!r.video.type.startsWith('video/')) throw new MediaUploadError(VIRAL_COACH_MESSAGES.exampleNotVideo);
+      if (r.video.size > VIRAL_COACH_MAX_BYTES) throw new MediaUploadError(VIRAL_COACH_MESSAGES.exampleTooBig);
+    } else if (!isYouTubeLink(r.youtubeUrl)) {
+      throw new MediaUploadError(VIRAL_COACH_MESSAGES.badLink);
+    }
+  }
   if (!(await deps.ensureConsent())) {
     const { AiConsentDeclinedError } = require('./aiFetch') as typeof import('./aiFetch');
     throw new AiConsentDeclinedError();
   }
 
   const { mediaKey } = await deps.upload(input.video);
+  const references: ({ mediaKey: string } | { youtubeUrl: string })[] = [];
+  for (const r of refs) {
+    references.push('video' in r ? { mediaKey: (await deps.upload(r.video)).mediaKey } : { youtubeUrl: r.youtubeUrl.trim() });
+  }
   const caption = input.caption?.trim();
   const res = await deps.authFetch('/api/ai/viral-coach', {
     method: 'POST',
-    body: { mediaKey, ...(caption ? { caption } : {}), ...(input.platform ? { platform: input.platform } : {}) },
+    body: {
+      mediaKey,
+      ...(caption ? { caption } : {}),
+      ...(input.platform ? { platform: input.platform } : {}),
+      ...(references.length ? { references } : {}),
+    },
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, data);
