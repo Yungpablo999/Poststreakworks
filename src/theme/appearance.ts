@@ -281,7 +281,8 @@ function darkProps(type: any, props: any): any {
     set('colors', props.colors.map((c: string) => darkColor('backgroundColor', c)));
   }
   // Hand-drawn icons: dark ink strokes and fills turn light (brand colours stay)
-  if (SHAPES.has(type)) {
+  // keepColors: drawings whose colours are exact (masks, the Jarvis face) opt out
+  if (SHAPES.has(type) && !props.keepColors) {
     if (typeof props.stroke === 'string') set('stroke', inkToLight(props.stroke));
     if (typeof props.fill === 'string') set('fill', inkToLight(props.fill));
   }
@@ -376,3 +377,6 @@ export function tc(prop: 'color' | 'backgroundColor' | 'borderColor', value: str
 }
 
 export const DARK = { page: PAGE_DARK, card: out({ ...CARD_DARK, a: 1 }), surface: SURFACE_DARK, ink: INK_LIGHT };
+
+/** Spread on an SVG shape whose colours must stay exact in dark mode (masks, the Jarvis face) */
+export const KEEP_COLORS = { keepColors: true } as {};

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
-import { DARK, isDark } from '../theme/appearance';
+import { DARK, KEEP_COLORS, isDark } from '../theme/appearance';
 import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, Defs, G, LinearGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
 import { BotEngine, type BotFrame } from '../bloub/engine';
@@ -139,11 +139,11 @@ export function Bloub({
       <Svg width={size} height={size} viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`}>
         <Defs>
           <Mask id={maskId} maskUnits="userSpaceOnUse" x={-VB} y={-VB} width={VB * 2} height={VB * 2}>
-            <Path d={frame.bodyPath} fill="#fff" />
+            <Path d={frame.bodyPath} fill="#fff" {...KEEP_COLORS} />
             {frame.eyes.map((eye, i) => (
-              <Path key={i} d={eye.d} transform={eye.matrix} opacity={eye.alpha} fill="#000" />
+              <Path key={i} d={eye.d} transform={eye.matrix} opacity={eye.alpha} fill="#000" {...KEEP_COLORS} />
             ))}
-            {frame.notch ? <Circle cx={frame.notch.x} cy={frame.notch.y} r={frame.notch.r} fill="#000" /> : null}
+            {frame.notch ? <Circle cx={frame.notch.x} cy={frame.notch.y} r={frame.notch.r} fill="#000" {...KEEP_COLORS} /> : null}
           </Mask>
           {frame.arcs.map((arc) => (
             <LinearGradient key={arc.id} id={`${uid}-${arc.id}`} gradientUnits="userSpaceOnUse" x1={arc.grad.x1} y1={arc.grad.y1} x2={arc.grad.x2} y2={arc.grad.y2}>
@@ -170,17 +170,17 @@ export function Bloub({
             // square. So there the body is drawn as a shape and the eyes are
             // painted on top in the colour of the card behind them.
             <>
-              <Path d={frame.bodyPath} fill={ink} />
+              <Path d={frame.bodyPath} fill={ink} {...KEEP_COLORS} />
               {frame.eyes.map((eye, i) => (
-                <Path key={i} d={eye.d} transform={eye.matrix} opacity={eye.alpha} fill={eyeFill} />
+                <Path key={i} d={eye.d} transform={eye.matrix} opacity={eye.alpha} fill={eyeFill} {...KEEP_COLORS} />
               ))}
-              {frame.notch ? <Circle cx={frame.notch.x} cy={frame.notch.y} r={frame.notch.r} fill={eyeFill} /> : null}
+              {frame.notch ? <Circle cx={frame.notch.x} cy={frame.notch.y} r={frame.notch.r} fill={eyeFill} {...KEEP_COLORS} /> : null}
             </>
           ) : (
             <>
-              {paper || frame.arcs.length || frame.dotsBehind ? <Path d={frame.bodyPath} fill={bg} /> : null}
+              {paper || frame.arcs.length || frame.dotsBehind ? <Path d={frame.bodyPath} fill={bg} {...KEEP_COLORS} /> : null}
               <G mask={`url(#${maskId})`}>
-                <Rect x={-VB} y={-VB} width={VB * 2} height={VB * 2} fill={ink} />
+                <Rect x={-VB} y={-VB} width={VB * 2} height={VB * 2} fill={ink} {...KEEP_COLORS} />
               </G>
             </>
           )}
