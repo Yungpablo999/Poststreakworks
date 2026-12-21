@@ -3,10 +3,14 @@ import {
   buildCalendarMonth,
   buildScheduleSummary,
   buildWeekSchedule,
+  approveAwaitingPost,
   cancelQueuePost,
+  discardAwaitingPost,
   getQueueState,
   refreshQueue,
   subscribeToQueue,
+  type ApprovalResult,
+  type AwaitingPost,
   type CancelResult,
   type QueuePost,
 } from '../api/queue';
@@ -14,6 +18,8 @@ import { getCalendarMonth, getWeekSchedule, type CalendarMonth, type Persona, ty
 
 export interface UseQueue {
   posts: QueuePost[];
+  /** Autopilot posts waiting for the creator's OK (not scheduled, not in `posts`) */
+  awaiting: AwaitingPost[];
   loading: boolean;
   /** True once the first load has finished (success or error). */
   loaded: boolean;
@@ -23,6 +29,8 @@ export interface UseQueue {
   /** `month` is 0-based, like Date. */
   month: (year: number, month: number) => CalendarMonth;
   cancelPost: (id: string) => Promise<CancelResult>;
+  approve: (id: string) => Promise<ApprovalResult>;
+  discard: (id: string) => Promise<ApprovalResult>;
   refresh: () => Promise<void>;
 }
 
@@ -47,6 +55,7 @@ export function useQueue(persona: Persona = 'returning'): UseQueue {
 
   return {
     posts: s.posts,
+    awaiting: s.awaiting ?? [],
     loading: s.loading,
     loaded: s.loaded,
     error: s.error,
@@ -54,6 +63,8 @@ export function useQueue(persona: Persona = 'returning'): UseQueue {
     summary,
     month,
     cancelPost: cancelQueuePost,
+    approve: approveAwaitingPost,
+    discard: discardAwaitingPost,
     refresh: refreshQueue,
   };
 }

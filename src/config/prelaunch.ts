@@ -7,7 +7,8 @@ import { Platform } from 'react-native';
  * - Local development (localhost, LAN addresses) is never locked.
  * - The team can still open the live web app with ?team=1 once; the browser
  *   remembers it.
- * - On launch day set EXPO_PUBLIC_PRELAUNCH=off on Vercel and redeploy.
+ * - EXPO_PUBLIC_PRELAUNCH=off turns the lock off. The web deploy (scripts/deploy-web.sh,
+ *   docs/DEPLOY_WEB.md) requires it to be 'on' or 'off'; the live web app uses 'off'.
  */
 const WAITLIST_URL = 'https://poststreak.app/';
 const TEAM_KEY = 'ps-team-access';

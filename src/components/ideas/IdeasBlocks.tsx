@@ -15,6 +15,7 @@ import { AppButton } from '../ui/AppButton';
 import { GlassCard } from '../glass/GlassCard';
 import { PressableCard } from '../ui/PressableCard';
 import { JarvisOrb } from '../JarvisOrb';
+import { CopyButton } from '../ai/CopyButton';
 import { ds, goldTokens } from '../../theme/colors';
 import { TextInput } from '../ui/AppText';
 import type { FeedIdea } from '../../data';
@@ -169,6 +170,8 @@ export function TopPickCard({
                 <Text style={styles.metaText}>Best at {idea.bestTime}</Text>
               </View>
             )}
+            <View style={styles.flex} />
+            <CopyButton text={[idea.title, idea.hook].filter(Boolean).join('\n\n')} what="idea" />
           </View>
         </Animated.View>
       )}

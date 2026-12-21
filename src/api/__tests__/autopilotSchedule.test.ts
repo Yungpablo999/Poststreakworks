@@ -20,7 +20,7 @@ describe('describeAutopilotPlan', () => {
       'Once a day, Jarvis writes one post on one of your topics, saved as drafts for you to review.',
     );
     expect(describeAutopilotPlan({ enabled: true, frequency: 2, mode: 'auto', platforms: ['linkedin', 'threads'] })).toBe(
-      'Twice a day, Jarvis writes one post for each platform on one of your topics, scheduled to go out.',
+      'Twice a day, Jarvis writes one post for each platform on one of your topics, waiting for your OK before it is scheduled.',
     );
   });
 });

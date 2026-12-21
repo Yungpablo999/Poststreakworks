@@ -1,5 +1,6 @@
 import { ApiError, api } from './authFetch';
 import { parseTikTokPostOptions, type TikTokPostOptions } from './tiktok';
+import { isValidYouTubePostOptions, type YouTubePostOptions } from './youtube';
 import { MediaUploadError, blobFromUri, checkMedia, uploadMedia } from './media';
 
 // Real publishing for the composers (no UI in here).
@@ -15,6 +16,8 @@ import { MediaUploadError, blobFromUri, checkMedia, uploadMedia } from './media'
 //
 // TikTok takes `publishOptions: { tiktok }` (privacy level, comment/duet/stitch, disclosure; all
 // required, see src/api/tiktok.ts) from the composer's TikTok card. Only the TikTok call carries it.
+// YouTube takes `publishOptions: { youtube: { privacyStatus, title } }` (both required, no defaults,
+// see src/api/youtube.ts) from the composer's YouTube card. Only the YouTube call carries it.
 
 export interface PlatformRule {
   label: string;
@@ -47,6 +50,7 @@ export const POST_MESSAGES = {
   pastTime: 'Pick a time in the future.',
   notScheduled: "Couldn't be scheduled.",
   tiktokSettings: 'Choose your TikTok settings first.',
+  youtubeSettings: 'Add a YouTube title and choose Public, Unlisted or Private first.',
 } as const;
 
 export class PostInputError extends Error {
@@ -184,11 +188,29 @@ export interface PublishInput {
   media?: LocalMedia | null;
   /** TikTok settings from the composer card; required for a TikTok post (it has no defaults) */
   tiktok?: TikTokPostOptions | null;
+  /** YouTube title + visibility from the composer card; required for a YouTube post (no defaults) */
+  youtube?: YouTubePostOptions | null;
 }
 
-/** Body fields that belong to one platform's call: TikTok's publishOptions */
-function optionsFor(platform: string, tiktok: TikTokPostOptions | null): { publishOptions?: { tiktok: TikTokPostOptions } } {
-  return platform === 'tiktok' && tiktok ? { publishOptions: { tiktok } } : {};
+type PublishOptions = { tiktok: TikTokPostOptions } | { youtube: YouTubePostOptions };
+
+/** Body fields that belong to one platform's call: TikTok's or YouTube's publishOptions */
+function optionsFor(
+  platform: string,
+  tiktok: TikTokPostOptions | null,
+  youtube: YouTubePostOptions | null,
+): { publishOptions?: PublishOptions } {
+  if (platform === 'tiktok' && tiktok) return { publishOptions: { tiktok } };
+  if (platform === 'youtube' && youtube) {
+    return { publishOptions: { youtube: { privacyStatus: youtube.privacyStatus, title: youtube.title.trim() } } };
+  }
+  return {};
+}
+
+/** Why YouTube can't be sent yet (title or visibility missing or invalid), or null */
+function checkYouTube(platform: string, youtube: YouTubePostOptions | null): string | null {
+  if (platform !== 'youtube') return null;
+  return isValidYouTubePostOptions(youtube) ? null : POST_MESSAGES.youtubeSettings;
 }
 
 /** Why TikTok can't be sent yet (settings missing or invalid), or null; same check the backend runs */
@@ -203,12 +225,13 @@ function validateInput(input: PublishInput): {
   platforms: string[];
   media: LocalMedia | null;
   tiktok: TikTokPostOptions | null;
+  youtube: YouTubePostOptions | null;
 } {
   const content = input.content.trim();
   const platforms = Array.from(new Set(input.platforms));
   if (!platforms.length) throw new PostInputError(POST_MESSAGES.noPlatform);
   if (!content) throw new PostInputError(POST_MESSAGES.noContent);
-  return { content, platforms, media: input.media ?? null, tiktok: input.tiktok ?? null };
+  return { content, platforms, media: input.media ?? null, tiktok: input.tiktok ?? null, youtube: input.youtube ?? null };
 }
 
 /** Reads the file once and checks it against the upload rules; returns the type to upload as */
@@ -236,7 +259,7 @@ async function uploadFor(
  * (no platform, no caption, or the file itself is unusable).
  */
 export async function publishNow(input: PublishInput, deps: PostDeps = defaultDeps): Promise<PostSummary> {
-  const { content, platforms, media, tiktok } = validateInput(input);
+  const { content, platforms, media, tiktok, youtube } = validateInput(input);
   let loaded: { blob: Blob; contentType: string } | null = null;
   if (media && platforms.some((p) => takesMedia(p, media))) loaded = await loadMedia(media, deps);
 
@@ -247,7 +270,7 @@ export async function publishNow(input: PublishInput, deps: PostDeps = defaultDe
       outcomes.push({ platform, ok: false, message: POST_MESSAGES.signedOut });
       continue;
     }
-    const problem = checkPlatformPost(platform, content, media) ?? checkTikTok(platform, tiktok);
+    const problem = checkPlatformPost(platform, content, media) ?? checkTikTok(platform, tiktok) ?? checkYouTube(platform, youtube);
     if (problem) {
       outcomes.push({ platform, ok: false, message: problem });
       continue;
@@ -258,7 +281,7 @@ export async function publishNow(input: PublishInput, deps: PostDeps = defaultDe
         content,
         platform,
         ...(mediaKey ? { mediaKey } : {}),
-        ...optionsFor(platform, tiktok),
+        ...optionsFor(platform, tiktok, youtube),
       });
       outcomes.push({ platform, ok: true, postId: res?.postId });
     } catch (e) {
@@ -281,7 +304,7 @@ const MIN_LEAD_MS = 30_000;
  * with media (or one platform) each platform is scheduled by itself.
  */
 export async function schedulePost(input: ScheduleInput, deps: PostDeps = defaultDeps): Promise<PostSummary> {
-  const { content, platforms, media, tiktok } = validateInput(input);
+  const { content, platforms, media, tiktok, youtube } = validateInput(input);
   const when = input.scheduledAt;
   if (!(when instanceof Date) || Number.isNaN(when.getTime()) || when.getTime() < deps.now().getTime() + MIN_LEAD_MS) {
     throw new PostInputError(POST_MESSAGES.pastTime);
@@ -291,7 +314,7 @@ export async function schedulePost(input: ScheduleInput, deps: PostDeps = defaul
   const outcomes: PostOutcome[] = [];
   const sendable: string[] = [];
   for (const platform of platforms) {
-    const problem = checkPlatformPost(platform, content, media) ?? checkTikTok(platform, tiktok);
+    const problem = checkPlatformPost(platform, content, media) ?? checkTikTok(platform, tiktok) ?? checkYouTube(platform, youtube);
     if (problem) outcomes.push({ platform, ok: false, message: problem });
     else sendable.push(platform);
   }
@@ -347,7 +370,7 @@ export async function schedulePost(input: ScheduleInput, deps: PostDeps = defaul
         platform,
         scheduledAt,
         ...(mediaKey ? { mediaKey } : {}),
-        ...optionsFor(platform, tiktok),
+        ...optionsFor(platform, tiktok, youtube),
       });
       outcomes.push({ platform, ok: true, postId: res?.postId });
     } catch (e) {

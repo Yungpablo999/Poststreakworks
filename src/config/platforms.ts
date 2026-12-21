@@ -36,7 +36,8 @@ export const POST_PLATFORMS: PostPlatform[] = [
 ];
 
 export type ComposerFormat = 'short_video' | 'carousel' | 'image' | 'text' | 'long_video';
-const ALL_FORMATS: ComposerFormat[] = ['short_video', 'carousel', 'image', 'text', 'long_video'];
+// Carousel is left out: no platform adapter posts several slides yet
+const ALL_FORMATS: ComposerFormat[] = ['short_video', 'image', 'text', 'long_video'];
 
 /** Platforms that take a text-only post (LinkedIn, Threads, Facebook) */
 export const isTextPlatform = (id: string): boolean => PLATFORM_RULES[id]?.supportsText === true;

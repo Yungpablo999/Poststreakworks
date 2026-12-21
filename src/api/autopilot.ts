@@ -6,7 +6,8 @@ import { ApiError, api } from './authFetch';
 //   POST /api/autopilot/config { topics, platforms, frequency, mode, enabled } -> { success, config }
 //   POST /api/autopilot/run    -> { success, topic, generated[], errors[], mode, message }
 //
-// mode is 'suggest' (drafts to review in the queue) or 'auto' (scheduled a few minutes out).
+// mode is 'suggest' (drafts to review in the queue) or 'auto' ("Schedule after I approve": each
+// post waits as `awaiting_approval` until the creator approves it; see autopilotApproval.ts).
 // The run route is limited per IP and counts against the daily AI allowance, so 429 is expected sometimes.
 
 /** Autopilot writes text-only posts, so only the platforms that can take them (poststreak-web AUTOPILOT_PLATFORMS) */
@@ -77,11 +78,28 @@ export function toggleItem(list: string[], id: string): string[] {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }
 
-/** What stops Run now / turning autopilot on, or null when the setup is ready */
-export function setupProblem(c: Pick<AutopilotConfig, 'topics' | 'platforms'>): string | null {
+export const NO_ACCOUNT_FOR_AUTO =
+  'Schedule after I approve needs a connected account. Connect one of these accounts in Settings, or use Review first.';
+
+/**
+ * What stops saving, Run now or turning autopilot on, or null when the setup is ready.
+ * `connected` (ids of the creator's connected platforms) is checked in 'auto' mode: approved
+ * posts can only go out to an account that is connected, so one of the chosen platforms must be.
+ */
+export function setupProblem(
+  c: Pick<AutopilotConfig, 'topics' | 'platforms'> & { mode?: AutopilotMode },
+  connected?: readonly string[],
+): string | null {
   if (!c.topics.length) return 'Add at least one topic first.';
   if (!c.platforms.length) return 'Pick at least one platform first.';
+  if (c.mode === 'auto' && connected && !c.platforms.some((p) => connected.includes(p))) return NO_ACCOUNT_FOR_AUTO;
   return null;
+}
+
+/** Only the 'auto' account check (saving "Review first" with no topics yet is fine) */
+export function autoModeProblem(c: Pick<AutopilotConfig, 'platforms' | 'mode'>, connected: readonly string[]): string | null {
+  if (c.mode !== 'auto') return null;
+  return c.platforms.some((p) => connected.includes(p)) ? null : NO_ACCOUNT_FOR_AUTO;
 }
 
 export const AUTOPILOT_MESSAGES = {

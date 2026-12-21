@@ -20,6 +20,7 @@ import {
   MAX_TOPICS,
   MAX_TOPIC_LENGTH,
   addTopic,
+  autoModeProblem,
   autopilotApi,
   describeAutopilotError,
   setupProblem,
@@ -29,12 +30,17 @@ import {
   type AutopilotResult,
 } from '../api/autopilot';
 import { describeAutopilotPlan, describeLastRun } from '../api/autopilotSchedule';
+import { refreshQueue } from '../api/queue';
+import { usePlatforms } from '../hooks/usePlatforms';
 
 // Autopilot setup: what to post about, where, and whether to review first.
 // Saved on the backend (/api/autopilot/config); "Run now" asks Jarvis to write one post per
 // platform right away (/api/autopilot/run) and shows what it wrote. While it is on, the backend's
-// scheduled run (cron dispatch) writes on its own at the saved frequency. The on/off switch saves
-// straight away; topic, platform and mode edits are kept on screen until Save.
+// scheduled run (cron dispatch) writes on its own at the saved frequency. Nothing is ever posted
+// without the creator seeing it: "Review first" saves drafts, and "Schedule after I approve" puts
+// each post in "Waiting for your OK" (Home and Schedule) until they approve it. That mode needs a
+// connected account, so saving it without one is blocked. The on/off switch saves straight away;
+// topic, platform and mode edits are kept on screen until Save.
 
 const pointer = Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null;
 const tick = () => {
@@ -42,8 +48,12 @@ const tick = () => {
 };
 
 const MODES: { id: AutopilotMode; label: string; hint: string }[] = [
-  { id: 'suggest', label: 'Review first', hint: 'Posts land in your queue as drafts. You approve each one.' },
-  { id: 'auto', label: 'Post for me', hint: 'Posts are scheduled a few minutes after they are written.' },
+  { id: 'suggest', label: 'Review first', hint: 'Jarvis saves each post as a draft. You edit, copy or schedule it yourself.' },
+  {
+    id: 'auto',
+    label: 'Schedule after I approve',
+    hint: 'Jarvis writes each post and waits for your OK under “Waiting for your OK” in Home and Schedule. It is scheduled only after you approve it. Nothing is posted before you see it.',
+  },
 ];
 
 interface AutopilotScreenProps {
@@ -75,6 +85,8 @@ export const AutopilotScreen: React.FC<AutopilotScreenProps> = ({
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<AutopilotResult | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const accounts = usePlatforms();
+  const connectedIds = accounts.platforms.map((p) => p.platform);
 
   const showToast = useCallback((m: string) => {
     setToast(m);
@@ -129,12 +141,19 @@ export const AutopilotScreen: React.FC<AutopilotScreenProps> = ({
     }
   };
 
+  /** "Schedule after I approve" needs a connected account: a message when it is missing, else null */
+  const accountProblem = (c: AutopilotConfig): string | null => {
+    if (c.mode !== 'auto') return null;
+    if (accounts.loading) return 'Still checking your connected accounts. Try again in a moment.';
+    return autoModeProblem(c, connectedIds);
+  };
+
   /** The switch saves at once, so "on" on screen always means on at the server */
   const onToggle = async (on: boolean) => {
     if (!config || saving) return;
     const next = { ...config, enabled: on };
     if (on) {
-      const problem = setupProblem(next);
+      const problem = setupProblem(next) ?? accountProblem(next);
       if (problem) return showToast(problem);
     }
     setConfig(next);
@@ -145,6 +164,8 @@ export const AutopilotScreen: React.FC<AutopilotScreenProps> = ({
 
   const onSave = async () => {
     if (!config) return;
+    const noAccount = accountProblem(config);
+    if (noAccount) return showToast(noAccount);
     if (config.enabled) {
       const problem = setupProblem(config);
       if (problem) return showToast(problem);
@@ -154,7 +175,7 @@ export const AutopilotScreen: React.FC<AutopilotScreenProps> = ({
 
   const onRun = async () => {
     if (!config || running) return;
-    const problem = setupProblem(config);
+    const problem = setupProblem(config) ?? accountProblem(config);
     if (problem) return showToast(problem);
     setRunning(true);
     setResult(null);
@@ -164,6 +185,8 @@ export const AutopilotScreen: React.FC<AutopilotScreenProps> = ({
       const res = await autopilotApi.run();
       setResult(res);
       showToast(res.message);
+      // Posts waiting for the creator's OK show up in Home and Schedule
+      void refreshQueue();
     } catch (e) {
       showToast(describeAutopilotError(e));
     } finally {
@@ -183,7 +206,7 @@ export const AutopilotScreen: React.FC<AutopilotScreenProps> = ({
           <ScrollView contentContainerStyle={[styles.scroll, pageWidth]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <Animated.View entering={enter(0)} style={styles.headline}>
               <FitLines lines={['Your', <Text key="a" style={styles.accent}>autopilot</Text>]} textStyle={styles.headlineText} maxFontSize={38} align="left" accessibilityLabel="Your autopilot" />
-              <Text style={styles.sub}>Pick your topics and where to post. Jarvis writes the posts.</Text>
+              <Text style={styles.sub}>Pick your topics and where to post. Jarvis writes the posts, and you see each one before it goes out.</Text>
             </Animated.View>
 
             {!config && !loadFailed && (
@@ -265,7 +288,9 @@ export const AutopilotScreen: React.FC<AutopilotScreenProps> = ({
                   </View>
                   <Text style={styles.footnote}>
                     {config.mode === 'auto'
-                      ? 'Connect these accounts in Settings so posts can go out.'
+                      ? accounts.loading || !autoModeProblem(config, connectedIds)
+                        ? 'Each post goes to a connected account only after you approve it.'
+                        : 'None of these accounts is connected. Connect one in Settings, or use Review first.'
                       : 'No account needed: in Review first, Jarvis writes drafts you can edit, copy or schedule later. Connect an account in Settings when you want posts to go out.'}
                   </Text>
                 </Animated.View>
@@ -301,7 +326,7 @@ export const AutopilotScreen: React.FC<AutopilotScreenProps> = ({
                       {result.generated.map((g) => (
                         <GlassCard key={g.platform} strong radius={20} padding={14}>
                           <Text style={styles.eyebrow}>
-                            {(AUTOPILOT_PLATFORMS.find((p) => p.id === g.platform)?.label ?? g.platform).toUpperCase()} · {g.status === 'scheduled' ? 'SCHEDULED' : 'DRAFT'}
+                            {(AUTOPILOT_PLATFORMS.find((p) => p.id === g.platform)?.label ?? g.platform).toUpperCase()} · {g.status === 'awaiting_approval' ? 'WAITING FOR YOUR OK' : g.status === 'scheduled' ? 'SCHEDULED' : 'DRAFT'}
                           </Text>
                           <Text style={styles.postText}>{g.content}</Text>
                         </GlassCard>
@@ -312,7 +337,7 @@ export const AutopilotScreen: React.FC<AutopilotScreenProps> = ({
                           <Text style={styles.hint}>Couldn’t write this one. Try again in a moment.</Text>
                         </GlassCard>
                       ))}
-                      {result.generated.length > 0 && <Text style={styles.footnote}>{result.mode === 'auto' ? 'Scheduled posts are in your Schedule.' : 'Review your drafts in the queue.'}</Text>}
+                      {result.generated.length > 0 && <Text style={styles.footnote}>{result.mode === 'auto' ? 'Approve or discard each one under “Waiting for your OK” in Home or Schedule. Nothing is scheduled until you do.' : 'Review your drafts in the queue.'}</Text>}
                     </View>
                   </Animated.View>
                 )}

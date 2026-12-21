@@ -1,17 +1,20 @@
 import React, { useContext } from 'react';
 import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { SafeAreaInsetsContext, initialWindowMetrics } from 'react-native-safe-area-context';
-import { Moon, Sun } from 'lucide-react-native';
-import { asIs, getMode, setMode } from '../theme/appearance';
+import { Moon, Palette, Sun } from 'lucide-react-native';
+import { asIs, currentAppearance, cycleAppearance, nextAppearance } from '../theme/appearance';
 import { useJarvisChat } from '../jarvis/chat';
 
 /*
- * TEMPORARY: a light/dark switch so the team can review both designs while
- * the app is built. Remove it (and its use in ThemedRoot) when dark mode
- * ships as a real setting.
+ * TEMPORARY: a round button that steps through the three looks, Light →
+ * Dark → Studio, so the team can compare them while the design is chosen.
+ * Remove it (and its use in ThemedRoot) when a look is picked.
  */
+const NAMES = { light: 'Light', dark: 'Dark', studio: 'Studio' } as const;
+
 export function ThemeSwitch() {
-  const dark = getMode() === 'dark';
+  const now = currentAppearance();
+  const dark = now === 'dark';
   // Drawn above the app's SafeAreaProvider, so read the insets softly
   const insets = useContext(SafeAreaInsetsContext) ?? initialWindowMetrics?.insets ?? { top: 0, right: 0, bottom: 0, left: 0 };
   const { width } = useWindowDimensions();
@@ -32,14 +35,19 @@ export function ThemeSwitch() {
   return (
     <View pointerEvents="box-none" style={[styles.layer, place]}>
       <Pressable
-        onPress={() => setMode(dark ? 'light' : 'dark')}
-        accessibilityRole="switch"
-        accessibilityState={{ checked: dark }}
-        accessibilityLabel={dark ? 'Dark mode on. Switch to light' : 'Light mode on. Switch to dark'}
+        onPress={() => cycleAppearance()}
+        accessibilityRole="button"
+        accessibilityLabel={`${NAMES[now]} look on. Switch to ${NAMES[nextAppearance(now)]}`}
         hitSlop={8}
         style={({ pressed }) => [styles.dot, dark && styles.dotDark, pressed && { transform: [{ scale: 0.9 }] }]}
       >
-        {dark ? <Moon size={14} color="#B9A8FF" fill="#B9A8FF" /> : <Sun size={15} color="#E0A82E" strokeWidth={2.4} />}
+        {now === 'studio' ? (
+          <Palette size={15} color="#1D1D1C" strokeWidth={2.2} />
+        ) : dark ? (
+          <Moon size={14} color="#B9A8FF" fill="#B9A8FF" />
+        ) : (
+          <Sun size={15} color="#E0A82E" strokeWidth={2.4} />
+        )}
       </Pressable>
     </View>
   );

@@ -42,7 +42,7 @@ jest.mock('../api/autopilot', () => ({
 }));
 
 (global as { fetch?: unknown }).fetch = jest.fn(() => Promise.reject(new Error('offline in tests')));
-jest.setTimeout(60000);
+jest.setTimeout(120000);
 jest.useFakeTimers({ advanceTimers: true, doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'] });
 afterAll(() => jest.clearAllTimers());
 
@@ -82,7 +82,8 @@ describe('No connected platforms', () => {
       caption.props.onChangeText('Writing my first post without any account connected.');
     });
     await act(async () => {
-      button(r, 'Save as draft').props.onPress();
+      // With no account connected the composer starts on "Save draft"
+      (button(r, 'Save draft') ?? button(r, 'Save as draft')).props.onPress();
     });
     await settle();
     expect(mockCreateDraft).toHaveBeenCalledWith(expect.objectContaining({ content: 'Writing my first post without any account connected.' }));

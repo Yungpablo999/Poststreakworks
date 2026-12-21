@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { TourTarget } from '../tour/GhostTour';
 import { LiveMascot } from '../mascot/LiveMascot';
+import { LOGO_JARVIS_SHAPE } from '../jarvis/JarvisMascot';
 import { ResponsiveColumns } from '../ui/ResponsiveColumns';
 import { View, Image, Pressable, StyleSheet, Platform } from 'react-native';
 import Animated, {
@@ -53,7 +54,7 @@ const STEP_MS = 1400;
 export function FloatingGhost() {
   return (
     <TourTarget id="home-ghost" style={styles.ghostWrap}>
-      <LiveMascot size={96} bubble="auto" bubbleWidth={190} />
+      <LiveMascot size={96} bubble="auto" bubbleWidth={190} face="bloub" shape={LOGO_JARVIS_SHAPE} />
     </TourTarget>
   );
 }

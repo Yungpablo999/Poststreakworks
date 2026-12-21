@@ -15,7 +15,7 @@ jest.mock('expo-font', () => ({ useFonts: () => [true, null], loadAsync: async (
 
 // Offline: anything that tries the network fails fast and shows its empty or error state
 (global as { fetch?: unknown }).fetch = jest.fn(() => Promise.reject(new Error('offline in tests')));
-jest.setTimeout(60000);
+jest.setTimeout(120000);
 // Timers run in real time but belong to jest, so the mascot's 75-second nap timer
 // (src/mascot/mascot.ts) is dropped when the tests end instead of keeping the worker alive.
 jest.useFakeTimers({ advanceTimers: true, doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'] });

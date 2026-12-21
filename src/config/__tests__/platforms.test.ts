@@ -40,7 +40,10 @@ describe('formatsAllowedFor', () => {
     expect(formatsAllowedFor(['linkedin', 'youtube'])).not.toContain('image');
   });
   it('allows everything with nothing chosen', () => {
-    expect(formatsAllowedFor([])).toHaveLength(5);
+    expect(formatsAllowedFor([])).toHaveLength(4);
+    // No platform posts carousels yet: never offered
+    expect(formatsAllowedFor([])).not.toContain('carousel');
+    for (const ids of [['instagram'], ['facebook'], ['tiktok'], ['instagram', 'facebook']]) expect(formatsAllowedFor(ids)).not.toContain('carousel');
   });
 });
 

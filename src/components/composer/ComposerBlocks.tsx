@@ -22,6 +22,7 @@ import { GlassCard } from '../glass/GlassCard';
 import { PlatformLogo, type PlatformLogoType } from '../onboarding/PlatformLogo';
 import { ds } from '../../theme/colors';
 import { AppToast } from '../ui/AppToast';
+import { ImagePreview, VideoPreview } from './VideoPreview';
 
 // Building blocks for the post composer. Each step shows a number that turns
 // into a green tick once that part is done, so progress is visible as you go.
@@ -299,6 +300,8 @@ export function MediaZone({
   cameraLabel,
   onThumbnail,
   onRemove,
+  preview,
+  showThumbnail = true,
 }: {
   isText: boolean;
   hasMedia: boolean;
@@ -312,6 +315,10 @@ export function MediaZone({
   cameraLabel?: string;
   onThumbnail: () => void;
   onRemove: () => void;
+  /** The picked file: shown (and playable, for a video) before posting */
+  preview?: { uri: string; kind: 'video' | 'image'; duration?: number } | null;
+  /** Off where no platform takes a custom thumbnail (YouTube's upload sends none) */
+  showThumbnail?: boolean;
 }) {
   if (hasMedia) {
     return (
@@ -324,19 +331,23 @@ export function MediaZone({
               </Svg>
             </View>
             <View style={styles.flex}>
-              <Text style={styles.mediaTitle}>Media added</Text>
-              <Text style={styles.mediaSub} numberOfLines={1}>
-                {hasThumbnail ? 'Thumbnail added' : 'No thumbnail yet'}
-              </Text>
+              <Text style={styles.mediaTitle}>{preview?.kind === 'video' ? 'Video added' : preview?.kind === 'image' ? 'Photo added' : 'Media added'}</Text>
+              {showThumbnail && (
+                <Text style={styles.mediaSub} numberOfLines={1}>
+                  {hasThumbnail ? 'Thumbnail added' : 'No thumbnail yet'}
+                </Text>
+              )}
             </View>
             <View style={styles.readyChip}>
               <Check size={10} color={ds.greenFill} />
               <Text style={styles.readyChipText}>Ready</Text>
             </View>
           </View>
+          {preview?.kind === 'video' && <VideoPreview uri={preview.uri} duration={preview.duration} />}
+          {preview?.kind === 'image' && <ImagePreview uri={preview.uri} />}
           <View style={styles.mediaActions}>
             <SmallAction label="Replace" onPress={onAdd} />
-            <SmallAction label={hasThumbnail ? 'Thumbnail ✓' : 'Thumbnail'} onPress={onThumbnail} />
+            {showThumbnail && <SmallAction label={hasThumbnail ? 'Thumbnail ✓' : 'Thumbnail'} onPress={onThumbnail} />}
             <SmallAction label="Remove" onPress={onRemove} subtle />
           </View>
         </GlassCard>
@@ -453,6 +464,33 @@ export function EditsMeter({ left, total }: { left: number; total: number }) {
 }
 
 // ─── Tags ───────────────────────────────────────────────────────────────────
+/**
+ * A suggested hashtag. Nothing is added to the post until the creator taps it; the tap writes the
+ * tag into the caption text, so what they see in the caption is exactly what gets posted.
+ */
+export function SuggestedTagChip({ tag, added, onAdd }: { tag: string; added: boolean; onAdd: () => void }) {
+  return (
+    <Pressable
+      onPress={() => {
+        if (added) return;
+        tick();
+        onAdd();
+      }}
+      disabled={added}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: added }}
+      accessibilityLabel={added ? `${tag} is in your caption` : `Add ${tag} to caption`}
+      style={[styles.tag, added && { opacity: 0.55 }]}
+    >
+      <Text style={styles.tagText} numberOfLines={1}>
+        {added ? '✓ ' : '+ '}
+        {tag}
+      </Text>
+    </Pressable>
+  );
+}
+
 export function TagChip({ tag, onRemove }: { tag: string; onRemove: () => void }) {
   return (
     <Animated.View entering={ZoomIn.duration(200)} exiting={ZoomOut.duration(150)} style={styles.tag}>

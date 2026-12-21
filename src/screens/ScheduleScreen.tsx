@@ -25,6 +25,7 @@ import { FreeAppHeader } from '../components/FreeAppHeader';
 import { sFont, sPadding, moderateScale, isNarrowScreen, isSmallScreen } from '../utils/responsive';
 import Reanimated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 import { GlassBackdrop } from '../components/glass/GlassBackdrop';
+import { AwaitingApprovalSection } from '../components/schedule/AwaitingApprovalSection';
 import { FitLines } from '../components/ui/FitLines';
 import { JarvisOrb } from '../components/JarvisOrb';
 import { CalendarSheet } from '../components/home/CalendarSheet';
@@ -425,6 +426,9 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               accessibilityLabel="Your posts, planned clearly"
             />
           </Reanimated.View>
+
+          {/* Autopilot posts that wait for the creator's OK (never shown as scheduled) */}
+          <AwaitingApprovalSection />
 
           {/* 1. TODAY */}
           <Reanimated.View entering={FadeInUp.delay(100).duration(550)}>

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
-import { DARK, KEEP_COLORS, isDark } from '../theme/appearance';
+import { DARK, isDark } from '../theme/appearance';
 import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, Defs, G, LinearGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
 import { BotEngine, type BotFrame } from '../bloub/engine';
@@ -43,6 +43,7 @@ export function Bloub({
   state = 'idle',
   expression = 'attentif',
   shape = 'squircle',
+  radii: customRadii,
   color = 'violet',
   paper,
   framed = 'tight',
@@ -54,6 +55,8 @@ export function Bloub({
   /** Resting face for idle-type states */
   expression?: BloubExpression;
   shape?: BloubShape;
+  /** A body outline of your own (one radius per engine sample); wins over `shape` */
+  radii?: number[];
   /** A Bloub colour id ('violet') or any hex */
   color?: string;
   /** What shows through the eyes. Omit to see the real background through them. */
@@ -69,7 +72,7 @@ export function Bloub({
   const live = animated && !reduce && (!IS_ANDROID || size >= ANDROID_LIVE_MIN);
 
   const ink = COLOR_BY_ID.get(color)?.hex ?? color;
-  const radii = SHAPE_BY_ID.get(shape)?.radii ?? null;
+  const radii = customRadii ?? SHAPE_BY_ID.get(shape)?.radii ?? null;
   const expr = EXPRESSION_BY_ID.get(expression) ?? null;
 
   const uid = useMemo(() => `bloub${++seq}`, []);
@@ -138,12 +141,14 @@ export function Bloub({
     <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Svg width={size} height={size} viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`}>
         <Defs>
+          {/* Mask colours are not paint: data-keep-colors stops dark mode turning the
+              black eye holes light (which left a plain square with no eyes) */}
           <Mask id={maskId} maskUnits="userSpaceOnUse" x={-VB} y={-VB} width={VB * 2} height={VB * 2}>
-            <Path d={frame.bodyPath} fill="#fff" {...KEEP_COLORS} />
+            <Path d={frame.bodyPath} fill="#fff" data-keep-colors />
             {frame.eyes.map((eye, i) => (
-              <Path key={i} d={eye.d} transform={eye.matrix} opacity={eye.alpha} fill="#000" {...KEEP_COLORS} />
+              <Path key={i} d={eye.d} transform={eye.matrix} opacity={eye.alpha} fill="#000" data-keep-colors />
             ))}
-            {frame.notch ? <Circle cx={frame.notch.x} cy={frame.notch.y} r={frame.notch.r} fill="#000" {...KEEP_COLORS} /> : null}
+            {frame.notch ? <Circle cx={frame.notch.x} cy={frame.notch.y} r={frame.notch.r} fill="#000" data-keep-colors /> : null}
           </Mask>
           {frame.arcs.map((arc) => (
             <LinearGradient key={arc.id} id={`${uid}-${arc.id}`} gradientUnits="userSpaceOnUse" x1={arc.grad.x1} y1={arc.grad.y1} x2={arc.grad.x2} y2={arc.grad.y2}>
@@ -170,17 +175,17 @@ export function Bloub({
             // square. So there the body is drawn as a shape and the eyes are
             // painted on top in the colour of the card behind them.
             <>
-              <Path d={frame.bodyPath} fill={ink} {...KEEP_COLORS} />
+              <Path d={frame.bodyPath} fill={ink} data-keep-colors />
               {frame.eyes.map((eye, i) => (
-                <Path key={i} d={eye.d} transform={eye.matrix} opacity={eye.alpha} fill={eyeFill} {...KEEP_COLORS} />
+                <Path key={i} d={eye.d} transform={eye.matrix} opacity={eye.alpha} fill={eyeFill} data-keep-colors />
               ))}
-              {frame.notch ? <Circle cx={frame.notch.x} cy={frame.notch.y} r={frame.notch.r} fill={eyeFill} {...KEEP_COLORS} /> : null}
+              {frame.notch ? <Circle cx={frame.notch.x} cy={frame.notch.y} r={frame.notch.r} fill={eyeFill} data-keep-colors /> : null}
             </>
           ) : (
             <>
-              {paper || frame.arcs.length || frame.dotsBehind ? <Path d={frame.bodyPath} fill={bg} {...KEEP_COLORS} /> : null}
+              {paper || frame.arcs.length || frame.dotsBehind ? <Path d={frame.bodyPath} fill={bg} data-keep-colors /> : null}
               <G mask={`url(#${maskId})`}>
-                <Rect x={-VB} y={-VB} width={VB * 2} height={VB * 2} fill={ink} {...KEEP_COLORS} />
+                <Rect x={-VB} y={-VB} width={VB * 2} height={VB * 2} fill={ink} data-keep-colors />
               </G>
             </>
           )}
