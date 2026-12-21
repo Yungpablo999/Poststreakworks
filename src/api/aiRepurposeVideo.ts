@@ -9,7 +9,9 @@ import { toRepurposePlatforms, MAX_REPURPOSE_PLATFORMS, REPURPOSE_MESSAGES, type
 // each platform (which part to cut, how long, text on screen, sound, caption, hashtags).
 //
 //   1. uploadMedia (a picked video) -> mediaKey, or a YouTube link as it is
-//   2. POST /api/ai/repurpose/video { mediaKey } | { youtubeUrl }, platforms[], caption?
+//   2. POST /api/ai/repurpose/video { mediaKey, durationSeconds? } | { youtubeUrl }, platforms[], caption?
+//      (durationSeconds: the upload's real length, so the server keeps clips inside the video;
+//       for a YouTube link the server looks the length up itself)
 //        -> { durationSeconds, formatLabel, niche, sound, summary, moments, recipe,
 //             plans: [{ platform, format, length, clips, hook, sound, caption, hashtags }],
 //             ideas: [{ id, title, keeps, tweaks }], trendNotes }
@@ -73,7 +75,8 @@ export interface RepurposeVideoResult {
   trendNotes: string[];
 }
 
-export type RepurposeVideoSource = { video: Blob } | { youtubeUrl: string };
+/** A picked video (with its length in seconds when the picker knows it), or a YouTube link */
+export type RepurposeVideoSource = { video: Blob; durationSeconds?: number } | { youtubeUrl: string };
 
 export interface RepurposeVideoDeps extends AiDeps {
   upload: (video: Blob) => Promise<UploadedMedia>;
@@ -189,7 +192,10 @@ export async function repurposeVideo(
     throw new AiConsentDeclinedError();
   }
 
-  const from = 'video' in source ? { mediaKey: (await deps.upload(source.video)).mediaKey } : { youtubeUrl: source.youtubeUrl.trim() };
+  const length = 'video' in source && typeof source.durationSeconds === 'number' && Number.isFinite(source.durationSeconds) && source.durationSeconds > 0
+    ? { durationSeconds: source.durationSeconds }
+    : {};
+  const from = 'video' in source ? { mediaKey: (await deps.upload(source.video)).mediaKey, ...length } : { youtubeUrl: source.youtubeUrl.trim() };
   const cap = caption?.trim();
   const res = await deps.authFetch('/api/ai/repurpose/video', { method: 'POST', body: { ...from, platforms: ids, ...(cap ? { caption: cap } : {}) } });
   const data = await res.json().catch(() => null);

@@ -362,7 +362,7 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
       } else {
         const blob = await blobFromUri(picked!.uri);
         const typed = blob.type ? blob : new Blob([blob], { type: picked!.mimeType ?? 'video/mp4' });
-        result = await repurposeVideo({ video: typed }, asked);
+        result = await repurposeVideo({ video: typed, durationSeconds: picked!.duration }, asked);
         setVideoName(picked!.fileName ?? 'Your video');
       }
       if (mine !== latest.current) return;

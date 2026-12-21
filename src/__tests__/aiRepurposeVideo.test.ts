@@ -53,6 +53,14 @@ describe('repurposeVideo', () => {
     expect(r.plans.map((p) => p.platform)).toEqual(['tiktok', 'linkedin']);
   });
 
+  it('sends the video length with an upload when the picker knows it', async () => {
+    const d = deps();
+    await repurposeVideo({ video: video(), durationSeconds: 48 }, ['tiktok'], undefined, d);
+    expect(d.authFetch.mock.calls[0][1].body).toEqual({ mediaKey: 'u/me/2026/12/a.mp4', durationSeconds: 48, platforms: ['tiktok'] });
+    await repurposeVideo({ video: video(), durationSeconds: 0 }, ['tiktok'], undefined, d);
+    expect(d.authFetch.mock.calls[1][1].body).not.toHaveProperty('durationSeconds');
+  });
+
   it('sends a YouTube link as it is, without uploading', async () => {
     const d = deps();
     await repurposeVideo({ youtubeUrl: ' https://youtu.be/dQw4w9WgXcQ ' }, ['tiktok'], undefined, d);
