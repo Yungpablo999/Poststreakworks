@@ -202,7 +202,7 @@ export const AutopilotScreen: React.FC<AutopilotScreenProps> = ({
       <GlassBackdrop />
       <SafeAreaView style={styles.flex} edges={['top']}>
         <FreeAppHeader backgroundColor="transparent" onBack={onBack} onOpenJarvisPro={onOpenJarvisPro} onSwitchToFree={onSwitchToFree} onOpenProfile={() => setShowProfile(true)} userProfile={userProfile} />
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <ScrollView contentContainerStyle={[styles.scroll, pageWidth]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <Animated.View entering={enter(0)} style={styles.headline}>
               <FitLines lines={['Your', <Text key="a" style={styles.accent}>autopilot</Text>]} textStyle={styles.headlineText} maxFontSize={38} align="left" accessibilityLabel="Your autopilot" />

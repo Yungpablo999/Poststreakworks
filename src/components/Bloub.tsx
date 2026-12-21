@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
+import { DARK, isDark } from '../theme/appearance';
 import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, Defs, G, LinearGradient, Mask, Path, Rect, Stop } from 'react-native-svg';
 import { BotEngine, type BotFrame } from '../bloub/engine';
@@ -31,6 +32,10 @@ const VB = DEMI_VIEWBOX;
 /** Just around the body: for small icons, so the face fills the box */
 const TIGHT = 112;
 
+const IS_ANDROID = Platform.OS === 'android';
+/** On Android, faces smaller than this are drawn still */
+const ANDROID_LIVE_MIN = 64;
+
 let seq = 0;
 
 export function Bloub({
@@ -61,7 +66,10 @@ export function Bloub({
   animated?: boolean;
 }) {
   const reduce = useReducedMotion();
-  const live = animated && !reduce;
+  // Each live face redraws its whole SVG from JS many times a second. Android
+  // phones feel that (Home shows several faces), so there only the big face
+  // (the Jarvis chat) moves; small ones are drawn once, still.
+  const live = animated && !reduce && (!IS_ANDROID || size >= ANDROID_LIVE_MIN);
 
   const ink = COLOR_BY_ID.get(color)?.hex ?? color;
   const radii = customRadii ?? SHAPE_BY_ID.get(shape)?.radii ?? null;
@@ -86,7 +94,7 @@ export function Bloub({
     let raf = 0;
     let last = 0;
     let drawn = 0;
-    const minGap = size < 64 ? 1 / 30 : 0;
+    const minGap = size < 64 || IS_ANDROID ? 1 / 30 : 0;
     const tick = (ms: number) => {
       raf = requestAnimationFrame(tick);
       const dt = last ? Math.min((ms - last) / 1000, 0.064) : 0;
@@ -117,6 +125,8 @@ export function Bloub({
   const half = framed === 'tight' ? TIGHT : framed === 'full' ? VB : framed;
   const maskId = `${uid}-mask`;
   const bg = paper ?? '#FFFFFF';
+  // Android only: what the painted eyes look like (the card under the face)
+  const eyeFill = paper ?? (isDark() ? DARK.card : '#FFFFFF');
 
   const dot = (d: BotFrame['dots'][number], key: string) => {
     const fill = d.color ?? (d.depth === undefined ? ink : mixHex(bg, ink, d.depth));
@@ -160,10 +170,25 @@ export function Bloub({
 
         <G opacity={frame.bodyAlpha}>
           {/* under the eye holes: keeps rings behind the body out of the eyes */}
-          {paper || frame.arcs.length || frame.dotsBehind ? <Path d={frame.bodyPath} fill={bg} /> : null}
-          <G mask={`url(#${maskId})`}>
-            <Rect x={-VB} y={-VB} width={VB * 2} height={VB * 2} fill={ink} />
-          </G>
+          {IS_ANDROID ? (
+            // Android's SVG renderer ignores this mask and fills the whole
+            // square. So there the body is drawn as a shape and the eyes are
+            // painted on top in the colour of the card behind them.
+            <>
+              <Path d={frame.bodyPath} fill={ink} data-keep-colors />
+              {frame.eyes.map((eye, i) => (
+                <Path key={i} d={eye.d} transform={eye.matrix} opacity={eye.alpha} fill={eyeFill} data-keep-colors />
+              ))}
+              {frame.notch ? <Circle cx={frame.notch.x} cy={frame.notch.y} r={frame.notch.r} fill={eyeFill} data-keep-colors /> : null}
+            </>
+          ) : (
+            <>
+              {paper || frame.arcs.length || frame.dotsBehind ? <Path d={frame.bodyPath} fill={bg} data-keep-colors /> : null}
+              <G mask={`url(#${maskId})`}>
+                <Rect x={-VB} y={-VB} width={VB * 2} height={VB * 2} fill={ink} data-keep-colors />
+              </G>
+            </>
+          )}
         </G>
 
         {!frame.dotsBehind ? <G>{frame.dots.map((d, i) => dot(d, `pf${i}`))}</G> : null}

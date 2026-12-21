@@ -31,12 +31,24 @@ import {
   toRepurposePlatforms,
   type RepurposedVersion,
 } from '../api/aiRepurpose';
+import {
+  fullCaption,
+  repurposeVideo,
+  type PlatformPlan,
+  type RepurposeVideoResult,
+} from '../api/aiRepurposeVideo';
+import { describeViralCoachError, isYouTubeLink } from '../api/aiViralCoach';
+import { blobFromUri } from '../api/media';
+import { captureWithCamera, pickFromLibrary, type PickedMedia } from '../utils/media';
+import { IdeaDeck, MomentTimeline, RecipeGrid, VideoPicker, clock } from '../components/repurpose/VideoStudio';
 import { ds } from '../theme/colors';
 
-// Repurpose: the creator pastes something they made (a post, caption, script or a video's
-// transcript) or one link to an article or post, picks platforms, and Jarvis writes a version
-// for each one (POST /api/ai/repurpose, src/api/aiRepurpose.ts). The server reads text and link
-// pages only: it never watches or listens to a video, so nothing here says it does.
+// Repurpose: the creator brings something they made and picks platforms.
+//  - A video (picked or filmed) or a YouTube link to their own video: Jarvis watches it and plans
+//    a version for each platform: which part to cut, how long, text on screen, sound, caption and
+//    hashtags (POST /api/ai/repurpose/video, src/api/aiRepurposeVideo.ts).
+//  - Text (a post, caption, script or transcript) or a link to a page: Jarvis writes a caption
+//    for each platform (POST /api/ai/repurpose, src/api/aiRepurpose.ts).
 // Limits are the server's: its 429 message is shown as sent.
 
 const NAMES: Record<string, string> = {
@@ -53,7 +65,116 @@ const NAMES: Record<string, string> = {
 const CHIP_PLATFORMS = ['tiktok', 'instagram', 'youtube', 'linkedin', 'threads', 'facebook'] as const;
 const DEFAULT_PLATFORMS = ['tiktok', 'instagram', 'youtube', 'threads'];
 
-type InputMode = 'text' | 'link';
+type InputMode = 'video' | 'text' | 'link';
+type VideoPhase = 'idle' | 'uploading' | 'watching';
+
+const VIDEO_OPEN_FAILED = "That video couldn't be opened. If it's stored in iCloud, check your connection and try again, or choose another video.";
+
+/** The closest film style for "Film this" on an idea */
+function styleFor(formatLabel?: string): FilmStyle {
+  const f = (formatLabel ?? '').toLowerCase();
+  if (f.includes('dance') || f.includes('trend') || f.includes('aesthetic')) return 'dance';
+  if (f.includes('comedy') || f.includes('skit')) return 'skit';
+  return 'talking';
+}
+
+const tap = () => {
+  if (Platform.OS !== 'web') Haptics.selectionAsync();
+};
+
+function PlanRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.planRow}>
+      <Text style={styles.planLabel}>{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+function PlanCard({
+  plan,
+  caption,
+  index,
+  onChange,
+  onCopy,
+  onUse,
+}: {
+  plan: PlatformPlan;
+  caption: string;
+  index: number;
+  onChange: (text: string) => void;
+  onCopy: () => void;
+  onUse: () => void;
+}) {
+  const [focused, setFocused] = useState(false);
+  const name = NAMES[plan.platform] ?? plan.platform;
+  const meta = [plan.format, plan.length].filter(Boolean).join(' · ');
+  return (
+    <Animated.View entering={FadeInUp.delay(80 * index).duration(360)}>
+      <GlassCard strong radius={24} padding={16}>
+        <View style={styles.vHead}>
+          {plan.platform === 'x' ? <Text style={styles.xMark}>X</Text> : <PlatformLogo type={plan.platform as PlatformLogoType} size={34} />}
+          <View style={styles.flex}>
+            <Text style={styles.vName}>{name}</Text>
+            {!!meta && <Text style={styles.planMeta}>{meta}</Text>}
+          </View>
+        </View>
+
+        {plan.clips.length > 0 && (
+          <PlanRow label="CUT">
+            {plan.clips.map((c, i) => (
+              <View key={i} style={styles.clip}>
+                <View style={styles.clipTime}>
+                  <Text style={styles.clipTimeText}>
+                    {clock(c.start)}–{clock(c.end)}
+                  </Text>
+                </View>
+                {!!c.why && <Text style={styles.planText}>{c.why}</Text>}
+              </View>
+            ))}
+          </PlanRow>
+        )}
+        <PlanRow label="TEXT ON SCREEN">
+          <Text style={styles.hookText}>“{plan.hook}”</Text>
+        </PlanRow>
+        {!!plan.sound && (
+          <PlanRow label="SOUND">
+            <Text style={styles.planText}>{plan.sound}</Text>
+          </PlanRow>
+        )}
+        <Text style={[styles.planLabel, styles.captionLabel]}>CAPTION</Text>
+        <View style={[styles.field, focused && styles.fieldOn]}>
+          <AutoGrowInput
+            value={caption}
+            onChangeText={onChange}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            minHeight={60}
+            style={styles.vBody}
+            accessibilityLabel={`${name} caption`}
+          />
+        </View>
+        <View style={styles.vActions}>
+          <Pressable
+            onPress={onCopy}
+            accessibilityRole="button"
+            accessibilityLabel={`Copy the ${name} caption`}
+            style={({ pressed }) => [styles.copy, pressed && { transform: [{ scale: 0.96 }] }]}
+          >
+            <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+              <Rect x="8" y="8" width="12" height="12" rx="2.5" stroke={ds.purple} strokeWidth={2.2} />
+              <Path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2" stroke={ds.purple} strokeWidth={2.2} />
+            </Svg>
+            <Text style={styles.copyText}>Copy</Text>
+          </Pressable>
+          <View style={styles.flex}>
+            <AppButton title="Use this" onPress={onUse} />
+          </View>
+        </View>
+      </GlassCard>
+    </Animated.View>
+  );
+}
 
 interface RepurposeScreenProps {
   ideaTitle?: string;
@@ -151,10 +272,11 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
   initialVideo,
   onSwitchToFree,
   onOpenClipMaker,
+  onFilmIdea,
 }) => {
   const pageWidth = usePageWidth();
 
-  const [mode, setMode] = useState<InputMode>('text');
+  const [mode, setMode] = useState<InputMode>(ideaTitle ? 'text' : 'video');
   const [text, setText] = useState(ideaTitle);
   const [textFocused, setTextFocused] = useState(false);
   const [linkText, setLinkText] = useState('');
@@ -170,6 +292,15 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
   const [usedSource, setUsedSource] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const latest = useRef(0);
+
+  // A video: picked or filmed here, or a YouTube link in the link box
+  const [picked, setPicked] = useState<PickedMedia | null>(null);
+  const [fetchingVideo, setFetchingVideo] = useState(false);
+  const [videoPhase, setVideoPhase] = useState<VideoPhase>('idle');
+  const [plan, setPlan] = useState<RepurposeVideoResult | null>(null);
+  const [captions, setCaptions] = useState<Record<string, string>>({});
+  const [videoName, setVideoName] = useState('');
+  const scrollRef = useRef<ScrollView>(null);
 
   // Start from the platforms the creator has connected (until they pick their own)
   const connectedIds = toRepurposePlatforms(connected.map((c) => c.platform)).filter((p) => (CHIP_PLATFORMS as readonly string[]).includes(p));
@@ -192,7 +323,62 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
   const link = linkText.trim();
   const linkOk = isLink(link);
   const source = mode === 'link' ? link : text.trim();
-  const busy = writing.length > 0;
+  const watchesLink = mode === 'link' && isYouTubeLink(link);
+  const watching = videoPhase !== 'idle';
+  const busy = writing.length > 0 || watching || fetchingVideo;
+
+  const chooseVideo = async (from: 'library' | 'camera') => {
+    if (busy) return;
+    tap();
+    setInputError(null);
+    setFetchingVideo(true);
+    try {
+      const v = from === 'library' ? await pickFromLibrary('video') : await captureWithCamera('video');
+      if (v) {
+        setPicked({ ...v, fileName: from === 'camera' ? undefined : v.fileName });
+        setPlan(null);
+      }
+    } catch {
+      setInputError(VIDEO_OPEN_FAILED);
+    } finally {
+      setFetchingVideo(false);
+    }
+  };
+
+  const watch = async () => {
+    const mine = ++latest.current;
+    const asked = toRepurposePlatforms(platforms);
+    setInputError(null);
+    setVersions([]);
+    setPlan(null);
+    setVideoPhase(watchesLink ? 'watching' : 'uploading');
+    // The upload is the slow part on a phone; the watching starts once it is in
+    const later = setTimeout(() => setVideoPhase((p) => (p === 'uploading' ? 'watching' : p)), 4000);
+    try {
+      let result: RepurposeVideoResult;
+      if (mode === 'link') {
+        result = await repurposeVideo({ youtubeUrl: link }, asked);
+        setVideoName('Your YouTube video');
+      } else {
+        const blob = await blobFromUri(picked!.uri);
+        const typed = blob.type ? blob : new Blob([blob], { type: picked!.mimeType ?? 'video/mp4' });
+        result = await repurposeVideo({ video: typed, durationSeconds: picked!.duration }, asked);
+        setVideoName(picked!.fileName ?? 'Your video');
+      }
+      if (mine !== latest.current) return;
+      setPlan(result);
+      setCaptions(Object.fromEntries(result.plans.map((p) => [p.platform, fullCaption(p)])));
+      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (e) {
+      if (mine !== latest.current) return;
+      const msg = e instanceof Error && e.message === VIDEO_OPEN_FAILED ? e.message : describeViralCoachError(e);
+      if (mode === 'link') setInputError(msg);
+      else showToast(msg);
+    } finally {
+      clearTimeout(later);
+      if (mine === latest.current) setVideoPhase('idle');
+    }
+  };
 
   const pasteLink = async () => {
     try {
@@ -208,7 +394,11 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
 
   const make = async () => {
     if (busy) return;
-    if (!source) {
+    if (mode === 'video' && !picked) {
+      setInputError('Choose a video first.');
+      return;
+    }
+    if (mode !== 'video' && !source) {
       setInputError(mode === 'link' ? 'Paste a link first.' : 'Paste your text first.');
       return;
     }
@@ -221,6 +411,11 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
       return;
     }
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (mode === 'video' || watchesLink) {
+      await watch();
+      return;
+    }
+    setPlan(null);
     const mine = ++latest.current;
     const asked = toRepurposePlatforms(platforms);
     setInputError(null);
@@ -251,7 +446,28 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
     }
   };
 
-  const order = versions.map((v) => NAMES[v.platform] ?? v.platform);
+  const copyText = async (platform: string, body: string) => {
+    try {
+      await Clipboard.setStringAsync(body);
+      showToast(`${NAMES[platform] ?? platform} caption copied`);
+    } catch {
+      showToast('Couldn’t copy. Try again.');
+    }
+  };
+
+  const order = (plan ? plan.plans.map((p) => p.platform) : versions.map((v) => v.platform)).map((p) => NAMES[p] ?? p);
+  const planSeconds = plan
+    ? Math.max(1, plan.durationSeconds ?? picked?.duration ?? 0, ...plan.moments.map((m) => m.at + 1))
+    : 0;
+  const ctaTitle = watching
+    ? 'Jarvis is watching…'
+    : busy
+      ? fetchingVideo
+        ? 'Getting your video ready…'
+        : 'Jarvis is writing…'
+      : mode === 'video' || watchesLink
+        ? `Plan ${platforms.length} version${platforms.length === 1 ? '' : 's'}`
+        : `Make ${platforms.length} version${platforms.length === 1 ? '' : 's'}`;
   const sparkle = (
     <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
       <Path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z" fill="#FFFFFF" />
@@ -272,8 +488,8 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
           userPersona={userPersona}
           userProfile={userProfile}
         />
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView contentContainerStyle={[styles.scroll, pageWidth]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <KeyboardAvoidingView style={styles.flex} behavior="padding">
+          <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, pageWidth]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <Animated.View entering={FadeInUp.duration(500)} style={styles.headline}>
               <FitLines
                 lines={['One post,', <Text key="e" style={styles.accent}>every platform</Text>]}
@@ -285,7 +501,7 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
             </Animated.View>
 
             <View style={styles.kindRow} accessibilityRole="radiogroup">
-              {([['text', 'Text or transcript'], ['link', 'A link']] as const).map(([k, label]) => {
+              {([['video', 'A video'], ['text', 'Text'], ['link', 'A link']] as const).map(([k, label]) => {
                 const on = mode === k;
                 return (
                   <Pressable
@@ -305,7 +521,23 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
               })}
             </View>
 
-            {mode === 'text' ? (
+            {mode === 'video' ? (
+              <Animated.View key="video" entering={FadeIn.duration(240)}>
+                <VideoPicker
+                  video={
+                    picked
+                      ? { uri: picked.uri, name: picked.fileName ?? 'Your video', seconds: picked.duration ?? 0, source: picked.fileName ? 'upload' : 'camera' }
+                      : null
+                  }
+                  onChoose={() => chooseVideo('library')}
+                  onFilm={() => chooseVideo('camera')}
+                  onClear={() => chooseVideo('library')}
+                />
+                {fetchingVideo && <Text style={styles.videoNote}>Getting your video ready…</Text>}
+                {inputError && <Text style={styles.inputError} accessibilityLiveRegion="polite">{inputError}</Text>}
+                <Text style={styles.ownerNote}>Use your own videos. From TikTok or Instagram, save the video to your phone first.</Text>
+              </Animated.View>
+            ) : mode === 'text' ? (
               <Animated.View key="text" entering={FadeIn.duration(240)}>
                 <GlassCard strong radius={24} padding={16}>
                   <View style={styles.ideaHead}>
@@ -313,9 +545,9 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
                     <Text style={styles.eyebrow}>YOUR POST</Text>
                   </View>
                   <Text style={styles.linkHelp}>
-                    Paste a post, caption, script or idea you wrote. For a video, paste its transcript or caption: Jarvis works from words, it can’t watch or listen to videos.
+                    Paste a post, caption, script or idea you wrote. For a video, choose A video and Jarvis will watch it.
                   </Text>
-                  {initialVideo && <Text style={styles.videoNote}>Paste what you say in your video, or its caption, to repurpose it.</Text>}
+                  {initialVideo && <Text style={styles.videoNote}>To use the video itself, save it to your phone and choose A video.</Text>}
                   <View style={[styles.field, styles.textField, textFocused && styles.fieldOn, inputError && styles.fieldError]}>
                     <AutoGrowInput
                       value={text}
@@ -339,7 +571,7 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
                 <GlassCard strong radius={24} padding={16}>
                   <Text style={styles.eyebrow}>PASTE A LINK</Text>
                   <Text style={styles.linkHelp}>
-                    A link to your article, blog post or a post page. Jarvis reads the words on the page. It can’t watch videos, so for a video paste its transcript instead.
+                    A link to your article or blog post, or to your own YouTube video. Jarvis reads the page, or watches the video.
                   </Text>
                   <View style={styles.linkRow}>
                     <View style={[styles.field, styles.linkField, linkFocused && styles.fieldOn, inputError && styles.fieldError]}>
@@ -369,6 +601,8 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
                     <Text style={styles.inputError} accessibilityLiveRegion="polite">{inputError}</Text>
                   ) : link.length > 6 && !linkOk ? (
                     <Text style={styles.inputError}>That doesn’t look like a link yet.</Text>
+                  ) : watchesLink ? (
+                    <Text style={styles.videoNote}>A YouTube video: Jarvis will watch it.</Text>
                   ) : null}
                   <Text style={styles.ownerNote}>Repurpose your own work. Jarvis won’t copy someone else’s words.</Text>
                 </GlassCard>
@@ -384,7 +618,7 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
 
             <View style={styles.cta}>
               <AppButton
-                title={busy ? 'Jarvis is writing…' : `Make ${platforms.length} version${platforms.length === 1 ? '' : 's'}`}
+                title={ctaTitle}
                 size="lg"
                 disabled={busy || (mode === 'link' && !linkOk)}
                 onPress={make}
@@ -392,7 +626,99 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
               />
             </View>
 
-            {(versions.length > 0 || busy) && (
+            {watching && (
+              <Animated.View entering={FadeIn.duration(260)} style={styles.watchCard}>
+                <GlassCard strong radius={24} padding={16}>
+                  <View style={styles.writing}>
+                    <JarvisOrb size={30} />
+                    <View style={styles.flex}>
+                      <Text style={styles.vName}>{videoPhase === 'uploading' ? 'Sending your video…' : 'Jarvis is watching your video'}</Text>
+                      <Text style={styles.planText}>
+                        {videoPhase === 'uploading'
+                          ? 'Big videos take a moment on mobile data.'
+                          : 'Finding the best moments and checking what works on each platform right now. This takes about a minute.'}
+                      </Text>
+                    </View>
+                  </View>
+                </GlassCard>
+              </Animated.View>
+            )}
+
+            {plan && !watching && (
+              <>
+                <Animated.View entering={FadeInUp.duration(360)} style={styles.watchCard}>
+                  <GlassCard strong radius={24} padding={16}>
+                    <View style={styles.ideaHead}>
+                      <JarvisOrb size={24} />
+                      <Text style={styles.eyebrow}>JARVIS WATCHED {videoName.toUpperCase().slice(0, 40)}</Text>
+                    </View>
+                    {!!plan.summary && <Text style={styles.summary}>{plan.summary}</Text>}
+                    <View style={styles.tags}>
+                      {[plan.formatLabel, plan.niche, plan.sound ? `♪ ${plan.sound.title}${plan.sound.artist ? ` · ${plan.sound.artist}` : ''}` : undefined]
+                        .filter((t): t is string => !!t)
+                        .map((t) => (
+                          <View key={t} style={styles.tag}>
+                            <Text style={styles.tagText} numberOfLines={1}>{t}</Text>
+                          </View>
+                        ))}
+                    </View>
+                  </GlassCard>
+                </Animated.View>
+
+                {plan.moments.length > 0 && (
+                  <View style={styles.watchCard}>
+                    <MomentTimeline seconds={planSeconds} moments={plan.moments} />
+                  </View>
+                )}
+                {plan.recipe.length > 0 && (
+                  <>
+                    <Text style={styles.section}>Why it works</Text>
+                    <RecipeGrid recipe={plan.recipe} />
+                  </>
+                )}
+
+                <Text style={styles.section}>Your versions</Text>
+                <View style={styles.stack}>
+                  {plan.plans.map((p, i) => (
+                    <PlanCard
+                      key={p.platform}
+                      plan={p}
+                      index={i}
+                      caption={captions[p.platform] ?? fullCaption(p)}
+                      onChange={(t) => setCaptions((c) => ({ ...c, [p.platform]: t }))}
+                      onCopy={() => copyText(p.platform, captions[p.platform] ?? fullCaption(p))}
+                      onUse={() => onUseVersion?.(captions[p.platform] ?? fullCaption(p), p.platform, plan.summary || videoName)}
+                    />
+                  ))}
+                </View>
+
+                {plan.trendNotes.length > 0 && (
+                  <View style={styles.watchCard}>
+                    <GlassCard radius={24} padding={16}>
+                      <Text style={styles.eyebrow}>WORKING RIGHT NOW</Text>
+                      {plan.trendNotes.map((n) => (
+                        <Text key={n} style={styles.note}>
+                          • {n}
+                        </Text>
+                      ))}
+                    </GlassCard>
+                  </View>
+                )}
+
+                {plan.ideas.length > 0 && (
+                  <>
+                    <Text style={styles.section}>Make the next one</Text>
+                    <IdeaDeck
+                      ideas={plan.ideas}
+                      platforms={plan.plans.map((p) => p.platform)}
+                      onFilm={(idea) => onFilmIdea?.(idea.title, styleFor(plan.formatLabel))}
+                    />
+                  </>
+                )}
+              </>
+            )}
+
+            {(versions.length > 0 || writing.length > 0) && (
               <>
                 <Text style={styles.section}>Your versions</Text>
                 <View style={styles.stack}>
@@ -418,17 +744,17 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
                     </Animated.View>
                   ))}
                 </View>
-
-                {!busy && order.length > 1 && (
-                  <Animated.View entering={FadeInUp.duration(350)} style={styles.tip}>
-                    <JarvisOrb size={24} />
-                    <Text style={styles.tipText}>
-                      Tip: post on <Text style={styles.tipBold}>{order[0]}</Text> first, then{' '}
-                      <Text style={styles.tipBold}>{order[1]}</Text> a little later, so each one gets its moment.
-                    </Text>
-                  </Animated.View>
-                )}
               </>
+            )}
+
+            {(versions.length > 0 || plan) && !busy && order.length > 1 && (
+              <Animated.View entering={FadeInUp.duration(350)} style={styles.tip}>
+                <JarvisOrb size={24} />
+                <Text style={styles.tipText}>
+                  Tip: post on <Text style={styles.tipBold}>{order[0]}</Text> first, then{' '}
+                  <Text style={styles.tipBold}>{order[1]}</Text> a little later, so each one gets its moment.
+                </Text>
+              </Animated.View>
             )}
           </ScrollView>
         </KeyboardAvoidingView>
@@ -502,4 +828,20 @@ const styles = StyleSheet.create({
   inputError: { fontSize: 12.5, lineHeight: 17, fontWeight: '700', color: '#B45309', marginTop: 8 },
   videoNote: { fontSize: 12.5, lineHeight: 17, fontWeight: '700', color: ds.purple, marginTop: 8 },
   tipBold: { fontWeight: '800', color: ds.ink },
+  xMark: { fontSize: 22, fontWeight: '900', color: ds.ink, width: 34, textAlign: 'center' },
+  planMeta: { fontSize: 12.5, fontWeight: '700', color: ds.text3, marginTop: 2 },
+  planRow: { marginTop: 14 },
+  planLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 1, color: ds.text3, marginBottom: 6 },
+  captionLabel: { marginTop: 14 },
+  planText: { fontSize: 13.5, lineHeight: 19, color: ds.text2 },
+  hookText: { fontSize: 15, lineHeight: 21, fontWeight: '800', color: ds.ink },
+  clip: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 6 },
+  clipTime: { paddingHorizontal: 8, height: 22, borderRadius: 999, backgroundColor: ds.purple, justifyContent: 'center' },
+  clipTimeText: { fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' },
+  watchCard: { marginTop: 16 },
+  summary: { fontSize: 15, lineHeight: 21, fontWeight: '700', color: ds.ink },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
+  tag: { paddingHorizontal: 10, height: 26, borderRadius: 999, justifyContent: 'center', backgroundColor: ds.lavender, maxWidth: '100%' },
+  tagText: { fontSize: 12, fontWeight: '800', color: ds.purple },
+  note: { fontSize: 13.5, lineHeight: 20, color: ds.text2, marginTop: 8 },
 });

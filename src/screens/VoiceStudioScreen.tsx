@@ -313,7 +313,7 @@ export const VoiceStudioScreen: React.FC<VoiceStudioScreenProps> = ({
           onOpenProfile={() => setShowProfile(true)}
           userProfile={userProfile}
         />
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <ScrollView contentContainerStyle={[styles.scroll, pageWidth]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <Animated.View entering={enter(0)} style={styles.headline}>
               <FitLines

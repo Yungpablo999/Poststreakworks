@@ -612,28 +612,34 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
                 </Svg>
               }
             />
-            <GlassRow
-              title="Video Lab"
-              subtitle="Clips from long videos, auto-editing, captions, studio sound"
-              onPress={() => onOpenVideoLab?.()}
-              extra={isPro ? <View style={{ marginTop: 8 }}><ProTag /></View> : undefined}
-              icon={
-                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-                  <Rect x="3" y="5" width="13" height="14" rx="3" stroke={ds.purple} strokeWidth={2.1} />
-                  <Path d="M16 10l5-3v10l-5-3" stroke={ds.purple} strokeWidth={2.1} strokeLinejoin="round" />
-                </Svg>
-              }
-            />
-            <GlassRow
-              title="Viral Coach"
-              subtitle="Score your video before you post"
-              onPress={() => onOpenViralCoach?.()}
-              icon={
-                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-                  <Path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 01-10 0c0-2.2 1.2-3.6 2.4-4.6.3 1.6 1 2.6 2 3 0-3.2.2-5.8.6-8.4z" stroke={ds.purple} strokeWidth={2.1} strokeLinejoin="round" />
-                </Svg>
-              }
-            />
+            {/* Not real yet in v1: shown only when sample screens are on */}
+            {!isHiddenScreen('video-lab') && (
+              <GlassRow
+                title="Video Lab"
+                subtitle="Clips from long videos, auto-editing, captions, studio sound"
+                onPress={() => onOpenVideoLab?.()}
+                extra={isPro ? <View style={{ marginTop: 8 }}><ProTag /></View> : undefined}
+                icon={
+                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                    <Rect x="3" y="5" width="13" height="14" rx="3" stroke={ds.purple} strokeWidth={2.1} />
+                    <Path d="M16 10l5-3v10l-5-3" stroke={ds.purple} strokeWidth={2.1} strokeLinejoin="round" />
+                  </Svg>
+                }
+              />
+            )}
+            {/* Not real yet in v1: shown only when sample screens are on */}
+            {!isHiddenScreen('viral-coach') && (
+              <GlassRow
+                title="Viral Coach"
+                subtitle="Score your video before you post"
+                onPress={() => onOpenViralCoach?.()}
+                icon={
+                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                    <Path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 01-10 0c0-2.2 1.2-3.6 2.4-4.6.3 1.6 1 2.6 2 3 0-3.2.2-5.8.6-8.4z" stroke={ds.purple} strokeWidth={2.1} strokeLinejoin="round" />
+                  </Svg>
+                }
+              />
+            )}
             {isPro && (
               <GlassRow
                 title="Hook Studio"

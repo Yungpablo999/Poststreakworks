@@ -457,7 +457,7 @@ export const CaptionScreen: React.FC<CaptionScreenProps> = ({
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={isDark ? "#0C0A12" : "#FAF8F5"} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <View style={[styles.container, isDark && { backgroundColor: '#0C0A12' }]}>
           <GlassBackdrop />

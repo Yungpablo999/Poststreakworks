@@ -237,7 +237,7 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
       <StatusBar barStyle="dark-content" backgroundColor="#FAF8F5" />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <View style={styles.container}>
           <GlassBackdrop />

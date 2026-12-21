@@ -80,6 +80,11 @@ export async function pickFromLibrary(want: Want): Promise<PickedMedia | null> {
   const res = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: typesFor(want),
     quality: 1,
+    // iPhones keep many videos in iCloud with only a preview on the phone;
+    // without this, picking one of those returned nothing
+    shouldDownloadFromNetwork: true,
+    // Hand over the file as it is (no re-encoding), so big videos come back fast
+    preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
   });
   return toPicked(res);
 }

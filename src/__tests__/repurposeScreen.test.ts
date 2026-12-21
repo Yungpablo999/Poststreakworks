@@ -1,5 +1,6 @@
 // The Repurpose screen on the real backend: paste text, pick platforms, Jarvis writes each
-// version (POST /api/ai/repurpose). No fake "watching" or timed read steps, no local weekly counter.
+// version (POST /api/ai/repurpose); or a video / YouTube link, which Jarvis really watches
+// (POST /api/ai/repurpose/video). No fake timed "watching" steps, no local weekly counter.
 import React from 'react';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -56,6 +57,7 @@ describe('Repurpose screen', () => {
       json({ versions: [{ platform: 'tiktok', content: 'Short TikTok caption here' }, { platform: 'linkedin', content: 'A longer LinkedIn post here' }] }),
     );
     const r = await open();
+    await tap(radio(r, 'Text'));
     await type(r, 'Your text or transcript', 'I posted every day for a month and here is what I learned.');
     expect(makeButton(r).props.title).toBe('Make 2 versions');
     await tap(makeButton(r));
@@ -91,23 +93,59 @@ describe('Repurpose screen', () => {
   it('the server’s limit message is shown as sent', async () => {
     mockAuthFetch.mockResolvedValue(json({ error: 'You’ve used your repurposes for this week.' }, 429));
     const r = await open();
+    await tap(radio(r, 'Text'));
     await type(r, 'Your text or transcript', 'Some post');
     await tap(makeButton(r));
     expect(visibleText(r)).toContain('You’ve used your repurposes for this week.');
     act(() => r.unmount());
   });
 
-  it('never claims to watch or listen to a video', async () => {
+  it('opens on A video, and the text side never claims to watch anything', async () => {
     const r = await open();
+    expect(visibleText(r)).toContain('Add a video you made');
+    await tap(radio(r, 'Text'));
     const textSide = visibleText(r);
-    await tap(radio(r, 'A link'));
-    const linkSide = visibleText(r);
     act(() => r.unmount());
-    for (const t of [textSide, linkSide]) {
-      expect(t).not.toMatch(/watching|watch my video|watched|listening to|Moments in your video/i);
-      expect(t).not.toMatch(/this week|\d+ left/i);
-    }
+    expect(textSide).not.toMatch(/watching|watched|listening to/i);
+    expect(textSide).not.toMatch(/this week|\d+ left/i);
     const src = readFileSync(join(__dirname, '..', 'screens', 'RepurposeScreen.tsx'), 'utf8');
-    expect(src).not.toMatch(/setReadStep|WatchingCard|spendRepurpose|getRepurposeVersions|Watching the video/);
+    // The old fake, timed watching card and local counters stay gone
+    expect(src).not.toMatch(/setReadStep|WatchingCard|spendRepurpose|getRepurposeVersions|getVideoBreakdown|getLikeThisIdeas/);
+  });
+
+  it('a YouTube link is watched: plans render with clips, text on screen and the caption with hashtags', async () => {
+    mockAuthFetch.mockResolvedValue(
+      json({
+        durationSeconds: 48,
+        formatLabel: 'Talking to camera',
+        niche: 'fitness',
+        sound: null,
+        summary: 'A coach explains three gym mistakes.',
+        moments: [{ at: 0, label: 'Opening', note: 'Starts with a question.' }],
+        recipe: [{ id: 'opening', label: 'Opening', value: 'A question' }],
+        plans: [
+          { platform: 'tiktok', format: 'Vertical', length: '15-20 seconds', clips: [{ start: 28, end: 46, why: 'The best mistake.' }], hook: 'Stop doing this', sound: 'Keep your voice.', caption: 'Mistake 3 is the worst', hashtags: ['gymtok'] },
+          { platform: 'linkedin', format: 'Square', length: '40 seconds', clips: [], hook: '3 gym mistakes', sound: 'Subtitles on.', caption: 'Most people get this wrong.', hashtags: [] },
+        ],
+        ideas: [{ id: 'idea-1', title: 'Three kitchen mistakes', keeps: ['Question opening'], tweaks: { tiktok: 'Cut to 20 s.' } }],
+        trendNotes: ['TikTok: 15-25 seconds does best in fitness'],
+      }),
+    );
+    const r = await open();
+    await tap(radio(r, 'A link'));
+    await type(r, 'Link', 'https://youtu.be/dQw4w9WgXcQ');
+    expect(visibleText(r)).toContain('Jarvis will watch it');
+    const plan = r.root.findAll((n) => typeof n.props.onPress === 'function' && n.props.title === 'Plan 2 versions')[0];
+    await tap(plan);
+
+    const [path, options] = mockAuthFetch.mock.calls[0];
+    expect(path).toBe('/api/ai/repurpose/video');
+    expect(options.body.youtubeUrl).toBe('https://youtu.be/dQw4w9WgXcQ');
+    const text = visibleText(r);
+    for (const t of ['A coach explains three gym mistakes.', 'Talking to camera', 'Stop doing this', 'WORKING RIGHT NOW', 'Three kitchen mistakes', 'Cut to 20 s.']) expect(text).toContain(t);
+    expect(text).toMatch(/0:28\s*–\s*0:46/);
+    const caption = r.root.findAll((n) => n.props.accessibilityLabel === 'TikTok caption' && typeof n.props.onChangeText === 'function')[0];
+    expect(caption.props.value).toBe('Mistake 3 is the worst\n\n#gymtok');
+    act(() => r.unmount());
   });
 });

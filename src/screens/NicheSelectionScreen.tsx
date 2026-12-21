@@ -296,7 +296,7 @@ export const NicheSelectionScreen: React.FC<NicheSelectionScreenProps> = ({ onBa
 
       {/* Add-your-own sheet */}
       <Modal visible={showCustomSheet} transparent animationType="fade" onRequestClose={() => setShowCustomSheet(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.sheetBackdrop, stripPad]}>
+        <KeyboardAvoidingView behavior="padding" style={[styles.sheetBackdrop, stripPad]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowCustomSheet(false)} accessibilityLabel="Close" />
           <Animated.View entering={FadeInUp.duration(300)} style={styles.sheetWrap}>
             <GlassCard strong radius={28} padding={20}>

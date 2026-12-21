@@ -198,7 +198,7 @@ export const FloatingTabRail: React.FC<FloatingTabBarProps & { left: number }> =
   return (
     <View style={[styles.railWrapper, { left }]} pointerEvents="box-none">
       <TourTarget id="tab-bar" style={styles.railBar}>
-        {Platform.OS !== 'web' && (
+        {Platform.OS === 'ios' && (
           <BlurView intensity={40} tint="light" style={[StyleSheet.absoluteFill, { borderRadius: 28, overflow: 'hidden' }]} />
         )}
         <View style={styles.railCol}>
@@ -261,7 +261,7 @@ const FloatingTabBarInner: React.FC<FloatingTabBarProps> = ({ activeTab, onTabPr
   return (
     <View style={[styles.floatingWrapper, lift > 0 && { bottom: (Platform.OS === 'ios' ? 24 : 16) + lift }, style]} pointerEvents="box-none">
       <TourTarget id="tab-bar" style={styles.glassBarContainer}>
-        {Platform.OS !== 'web' && (
+        {Platform.OS === 'ios' && (
           <BlurView intensity={40} tint="light" style={[StyleSheet.absoluteFill, { borderRadius: 30, overflow: 'hidden' }]} />
         )}
         <View style={styles.tabsRow} onLayout={handleLayout}>
@@ -282,6 +282,9 @@ const FloatingTabBarInner: React.FC<FloatingTabBarProps> = ({ activeTab, onTabPr
 const styles = StyleSheet.create({
   railWrapper: {
     position: 'absolute',
+    // Android stacks by elevation, not zIndex: lift the menu above the cards (3)
+    // but keep it under the Jarvis panel (8 and up)
+    elevation: 6,
     top: 0,
     bottom: 0,
     width: RAIL_WIDTH,
@@ -290,7 +293,7 @@ const styles = StyleSheet.create({
   },
   railBar: {
     width: RAIL_WIDTH,
-    backgroundColor: 'rgba(255, 255, 255, 0.6)',
+    backgroundColor: Platform.OS === 'android' ? '#FFFFFF' : 'rgba(255, 255, 255, 0.6)',
     borderRadius: 28,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.95)',
@@ -305,6 +308,9 @@ const styles = StyleSheet.create({
   railPill: { position: 'absolute', top: 6, left: 6, right: 6, height: RAIL_SLOT, zIndex: 1 },
   floatingWrapper: {
     position: 'absolute',
+    // Android stacks by elevation, not zIndex: lift the menu above the cards (3)
+    // but keep it under the Jarvis panel (8 and up)
+    elevation: 6,
     bottom: Platform.OS === 'ios' ? 24 : 16,
     left: 16,
     right: 16,
@@ -314,7 +320,8 @@ const styles = StyleSheet.create({
   glassBarContainer: {
     width: '100%',
     maxWidth: 480,
-    backgroundColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.6)',
+    // Android has no blur behind views: a solid bar, so nothing shows through
+    backgroundColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.72)' : Platform.OS === 'android' ? '#FFFFFF' : 'rgba(255, 255, 255, 0.6)',
     borderRadius: 30,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.95)',

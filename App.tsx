@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts } from 'expo-font';
 import { fontAssets } from './src/theme/fonts';
 import { SplashScreen } from './src/screens/SplashScreen';
+import * as NativeSplash from 'expo-splash-screen';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
 import { SignUpScreen } from './src/screens/SignUpScreen';
 import { SignInScreen } from './src/screens/SignInScreen';
@@ -63,6 +64,7 @@ import { GrowthScreen } from './src/screens/GrowthScreen';
 import { IdeaDetailScreen } from './src/screens/IdeaDetailScreen';
 import { PostComposerScreen } from './src/screens/PostComposerScreen';
 import { ContentAngleScreen } from './src/screens/ContentAngleScreen';
+import { ViralCoachScreen } from './src/screens/ViralCoachScreen';
 import { ScriptScreen } from './src/screens/ScriptScreen';
 import { CaptionScreen } from './src/screens/CaptionScreen';
 import { AudienceBreakdownScreen } from './src/screens/AudienceBreakdownScreen';
@@ -811,7 +813,7 @@ export default function App() {
       case 'studio-sound':
         return 'video-editor';
       case 'viral-coach':
-        return 'growth';
+        return 'create';
       case 'autopilot':
         return 'create';
       case 'schedule':
@@ -990,6 +992,11 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentScreen]);
 
+  // Without the animated opening (web, or a light/dark redraw), drop the launch logo once fonts are in
+  React.useEffect(() => {
+    if ((fontsLoaded || fontError) && !showSplash) NativeSplash.hide();
+  }, [fontsLoaded, fontError, showSplash]);
+
   Object.assign(kept, { showSplash, currentScreen, previousScreen, selectedNiches, connectedPlatforms, userPersona, userProfile });
 
   // Hold on the brand background for the split second fonts take to load,
@@ -1137,6 +1144,7 @@ export default function App() {
               }}
               onOpenHookStudio={() => navigateTo('hook-studio')}
               onOpenAutopilot={() => navigateTo('autopilot')}
+              onOpenViralCoach={() => navigateTo('viral-coach')}
               onLogout={handleLogout}
               onOpenSchedule={() => navigateTo('schedule')}
               onOpenJarvisPro={() => navigateTo('jarvis-pro')}
@@ -1357,6 +1365,18 @@ export default function App() {
               onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
             />
           )
+        )}
+
+        {currentScreen === 'viral-coach' && (
+          <ViralCoachScreen
+            onBack={() => navigateTo(previousScreen ? previousScreen : 'create')}
+            onLogout={handleLogout}
+            onNavigateTab={handleTabNavigation}
+            onOpenJarvisPro={() => navigateTo('jarvis-pro')}
+            onSwitchToFree={() => requestTier('free')}
+            userProfile={userProfile}
+            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
+          />
         )}
 
         {currentScreen === 'script' && (

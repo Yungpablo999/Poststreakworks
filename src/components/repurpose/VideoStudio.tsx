@@ -39,6 +39,8 @@ export const PLATFORM_NAMES: Record<string, string> = {
   youtube: 'YouTube',
   threads: 'Threads',
   facebook: 'Facebook',
+  linkedin: 'LinkedIn',
+  x: 'X',
 };
 
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
@@ -111,9 +113,11 @@ function Thumb({ video, width = 64 }: { video: StudioVideo; width?: number }) {
           <Path d="M8 5v14l11-7z" fill="#FFFFFF" />
         </Svg>
       </View>
-      <View style={styles.thumbTime}>
-        <Text style={styles.thumbTimeText}>{clock(video.seconds)}</Text>
-      </View>
+      {video.seconds > 0 && (
+        <View style={styles.thumbTime}>
+          <Text style={styles.thumbTimeText}>{clock(video.seconds)}</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -128,11 +132,12 @@ export function VideoPicker({
   onStyle,
 }: {
   video: StudioVideo | null;
-  style: FilmStyle;
+  /** Without onStyle the "What kind of video" row is hidden (Jarvis works it out) */
+  style?: FilmStyle;
   onChoose: () => void;
   onFilm: () => void;
   onClear: () => void;
-  onStyle: (s: FilmStyle) => void;
+  onStyle?: (s: FilmStyle) => void;
 }) {
   if (!video) {
     return (
@@ -144,7 +149,7 @@ export function VideoPicker({
             </Svg>
           </View>
           <Text style={styles.dropTitle}>Add a video you made</Text>
-          <Text style={styles.dropBody}>Jarvis watches it and helps you make the next one.</Text>
+          <Text style={styles.dropBody}>Jarvis watches it and plans a version for each platform.</Text>
         </View>
         <View style={styles.dropActions}>
           <AppButton title="Choose a video" onPress={onChoose} />
@@ -163,7 +168,7 @@ export function VideoPicker({
               {video.name}
             </Text>
             <Text style={styles.pickedMeta}>
-              {clock(video.seconds)} ·{' '}
+              {video.seconds > 0 ? `${clock(video.seconds)} · ` : ''}
               {video.source === 'post' ? `Your ${PLATFORM_NAMES[video.platform ?? 'tiktok']} post` : video.source === 'camera' ? 'Just filmed' : 'From your phone'}
             </Text>
             <Pressable onPress={onClear} hitSlop={10} accessibilityRole="button" style={pointer}>
@@ -171,8 +176,8 @@ export function VideoPicker({
             </Pressable>
           </View>
         </View>
-        <Text style={styles.kindLabel}>What kind of video is it?</Text>
-        <View style={styles.kindRow}>
+        {onStyle && <Text style={styles.kindLabel}>What kind of video is it?</Text>}
+        {onStyle && <View style={styles.kindRow}>
           {FILM_STYLES.map((s) => {
             const on = s.id === style;
             return (
@@ -190,7 +195,7 @@ export function VideoPicker({
               </Pressable>
             );
           })}
-        </View>
+        </View>}
       </GlassCard>
     </Animated.View>
   );
@@ -396,10 +401,12 @@ export function IdeaDeck({
 }: {
   ideas: LikeThisIdea[];
   platforms: string[];
-  savedIds: string[];
+  savedIds?: string[];
   onFilm: (idea: LikeThisIdea) => void;
-  onToggleSave: (idea: LikeThisIdea) => void;
-  onMore: () => void;
+  /** Without it there is no save button */
+  onToggleSave?: (idea: LikeThisIdea) => void;
+  /** Without it there is no "Show 3 different ideas" */
+  onMore?: () => void;
 }) {
   const [idx, setIdx] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
@@ -411,7 +418,7 @@ export function IdeaDeck({
 
   const idea = ideas[idx];
   if (!idea) return null;
-  const saved = savedIds.includes(idea.id);
+  const saved = savedIds?.includes(idea.id) ?? false;
   const go = (d: 1 | -1) => {
     const n = idx + d;
     if (n < 0 || n >= ideas.length) return;
@@ -421,6 +428,8 @@ export function IdeaDeck({
   };
   const enter = (dir === 1 ? FadeInRight : FadeInLeft).duration(280).easing(Easing.out(Easing.cubic));
   const tweakPlatforms = platforms.filter((p) => idea.tweaks[p]);
+  // The chosen platform, or the first one this idea has a change for
+  const shown = tweakPlatforms.includes(plat) ? plat : tweakPlatforms[0];
 
   return (
     <View>
@@ -454,7 +463,7 @@ export function IdeaDeck({
               <Text style={styles.keepsLabel}>Small change for each platform</Text>
               <View style={styles.platRow}>
                 {tweakPlatforms.map((p) => {
-                  const on = p === plat;
+                  const on = p === shown;
                   return (
                     <Pressable
                       key={p}
@@ -467,16 +476,16 @@ export function IdeaDeck({
                       accessibilityState={{ selected: on }}
                       style={({ pressed }) => [styles.platBtn, on && styles.platBtnOn, pressed && styles.pressed, pointer]}
                     >
-                      <PlatformLogo type={p as PlatformLogoType} size={26} />
+                      {p === 'x' ? <Text style={styles.xMark}>X</Text> : <PlatformLogo type={p as PlatformLogoType} size={26} />}
                     </Pressable>
                   );
                 })}
               </View>
-              {idea.tweaks[plat] && (
-                <Animated.View key={`${idea.id}-${plat}`} entering={FadeIn.duration(200)} style={styles.tweak}>
+              {shown && idea.tweaks[shown] && (
+                <Animated.View key={`${idea.id}-${shown}`} entering={FadeIn.duration(200)} style={styles.tweak}>
                   <Text style={styles.tweakText}>
-                    <Text style={styles.tweakName}>{PLATFORM_NAMES[plat]}: </Text>
-                    {idea.tweaks[plat]}
+                    <Text style={styles.tweakName}>{PLATFORM_NAMES[shown]}: </Text>
+                    {idea.tweaks[shown]}
                   </Text>
                 </Animated.View>
               )}
@@ -488,7 +497,7 @@ export function IdeaDeck({
           <View style={styles.flex}>
             <AppButton title="Film this" onPress={() => onFilm(idea)} />
           </View>
-          <Pressable
+          {onToggleSave && <Pressable
             onPress={() => {
               tick();
               onToggleSave(idea);
@@ -501,7 +510,7 @@ export function IdeaDeck({
             <Svg width={18} height={18} viewBox="0 0 24 24" fill={saved ? '#FFFFFF' : 'none'}>
               <Path d="M6 3h12v18l-6-4-6 4z" stroke={saved ? '#FFFFFF' : ds.purple} strokeWidth={2.1} strokeLinejoin="round" />
             </Svg>
-          </Pressable>
+          </Pressable>}
         </View>
       </GlassCard>
 
@@ -511,12 +520,12 @@ export function IdeaDeck({
         ))}
       </View>
 
-      <Pressable onPress={onMore} accessibilityRole="button" style={({ pressed }) => [styles.more, pressed && styles.pressed, pointer]}>
+      {onMore && <Pressable onPress={onMore} accessibilityRole="button" style={({ pressed }) => [styles.more, pressed && styles.pressed, pointer]}>
         <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
           <Path d="M21 2v6h-6M3 12a9 9 0 0115-6.7L21 8M3 22v-6h6M21 12a9 9 0 01-15 6.7L3 16" stroke={ds.purple} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
         <Text style={styles.moreText}>Show 3 different ideas</Text>
-      </Pressable>
+      </Pressable>}
     </View>
   );
 }
@@ -661,4 +670,5 @@ const styles = StyleSheet.create({
   dotOn: { width: 18, backgroundColor: ds.purple },
   more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'center', height: 44, paddingHorizontal: 16, marginTop: 6 },
   moreText: { fontSize: 13.5, fontWeight: '800', color: ds.purple },
+  xMark: { fontSize: 17, fontWeight: '900', color: ds.ink },
 });
