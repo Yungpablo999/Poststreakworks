@@ -90,6 +90,8 @@ export interface PostDeps {
   readBlob: (uri: string) => Promise<Blob>;
   upload: (blob: Blob, contentType: string) => Promise<{ mediaKey: string }>;
   now: () => Date;
+  /** Called once something was posted or scheduled, so the Schedule list reloads */
+  changed?: () => void;
 }
 
 const defaultDeps: PostDeps = {
@@ -97,6 +99,10 @@ const defaultDeps: PostDeps = {
   readBlob: blobFromUri,
   upload: (body, contentType) => uploadMedia({ body, contentType }),
   now: () => new Date(),
+  changed: () => {
+    const { refreshQueue } = require('./queue') as typeof import('./queue');
+    void refreshQueue();
+  },
 };
 
 export const labelFor = (platform: string) => PLATFORM_RULES[platform]?.label ?? platform;
@@ -180,6 +186,13 @@ function summarize(outcomes: PostOutcome[], signedOut: boolean): PostSummary {
     anyOk: outcomes.some((o) => o.ok),
     signedOut,
   };
+}
+
+/** The summary, after telling the Schedule list to reload when anything went through */
+function finish(outcomes: PostOutcome[], signedOut: boolean, deps: PostDeps): PostSummary {
+  const summary = summarize(outcomes, signedOut);
+  if (summary.anyOk) deps.changed?.();
+  return summary;
 }
 
 export interface PublishInput {
@@ -289,7 +302,7 @@ export async function publishNow(input: PublishInput, deps: PostDeps = defaultDe
       outcomes.push({ platform, ok: false, message: describePostError(e, platform) });
     }
   }
-  return summarize(outcomes, signedOut);
+  return finish(outcomes, signedOut, deps);
 }
 
 export interface ScheduleInput extends PublishInput {
@@ -352,7 +365,7 @@ export async function schedulePost(input: ScheduleInput, deps: PostDeps = defaul
         outcomes.push({ platform, ok: false, message: describePostError(err, platform) });
       }
     }
-    return summarize(outcomes, signedOut);
+    return finish(outcomes, signedOut, deps);
   }
 
   let loaded: { blob: Blob; contentType: string } | null = null;
@@ -378,7 +391,7 @@ export async function schedulePost(input: ScheduleInput, deps: PostDeps = defaul
       outcomes.push({ platform, ok: false, message: describePostError(e, platform) });
     }
   }
-  return summarize(outcomes, signedOut);
+  return finish(outcomes, signedOut, deps);
 }
 
 /** One toast-sized line about a result, e.g. "Posted to LinkedIn. Threads: Threads is having trouble..." */

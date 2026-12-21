@@ -368,6 +368,24 @@ describe('schedulePost', () => {
   });
 });
 
+describe('reloading the Schedule list', () => {
+  it('asks for a reload once after a post or schedule goes through, never when nothing did', async () => {
+    const changed = jest.fn();
+    await publishNow({ content: 'hi', platforms: ['linkedin', 'threads'] }, makeDeps({ changed }).deps);
+    expect(changed).toHaveBeenCalledTimes(1);
+    await schedulePost({ content: 'hi', platforms: ['linkedin'], scheduledAt: FUTURE }, makeDeps({ changed }).deps);
+    await schedulePost({ content: 'hi', platforms: ['linkedin', 'threads'], scheduledAt: FUTURE }, makeDeps({
+      changed,
+      post: jest.fn(async () => ({ results: [{ platform: 'linkedin', postId: 'p1' }] })) as never,
+    }).deps);
+    expect(changed).toHaveBeenCalledTimes(3);
+    const failing = makeDeps({ changed, post: jest.fn(async () => { throw apiErr(500, { error: 'down' }); }) as never });
+    await publishNow({ content: 'hi', platforms: ['linkedin'] }, failing.deps);
+    await schedulePost({ content: 'hi', platforms: ['linkedin'], scheduledAt: FUTURE }, failing.deps);
+    expect(changed).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe('describePostError', () => {
   it('maps status and codes', () => {
     expect(describePostError(apiErr(401, { error: 'Unauthorized' }))).toBe(POST_MESSAGES.signedOut);
