@@ -109,13 +109,14 @@ export function JarvisChatPanel() {
         </Animated.View>
       )}
       <Animated.View style={[docked ? [styles.docked, { width: panelW, top: 12 + sideInsets.top, right: 12 + sideInsets.right, bottom: 12 + sideInsets.bottom }] : [styles.sheet, { height: height * 0.9 }, sides], panel]} accessibilityViewIsModal={!docked}>
-        <Chat docked={docked} />
+        {/* How far down the screen the panel starts: the keyboard lift is measured from there */}
+        <Chat docked={docked} top={docked ? 12 + sideInsets.top : height * 0.1} />
       </Animated.View>
     </View>
   );
 }
 
-function Chat({ docked }: { docked: boolean }) {
+function Chat({ docked, top }: { docked: boolean; top: number }) {
   const { messages, thinking } = useJarvisChat();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
@@ -132,9 +133,11 @@ function Chat({ docked }: { docked: boolean }) {
     setText('');
   };
 
-  // Android draws behind the keyboard (edge-to-edge), so the box must lift itself there too
+  // Android draws behind the keyboard (edge-to-edge), so the box must lift itself there too.
+  // The panel does not start at the top of the screen, so the lift is told where it starts
+  // (without this the box stayed about 90 points under the keyboard on iPhone).
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior="padding">
+    <KeyboardAvoidingView style={styles.fill} behavior="padding" keyboardVerticalOffset={top}>
       {!docked && <View style={styles.grabber} />}
       <View style={styles.head}>
         <JarvisOrb size={34} />
