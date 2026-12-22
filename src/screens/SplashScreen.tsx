@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   StyleSheet,
   View,
   Animated,
+  Image,
   useWindowDimensions,
   Platform,
   StatusBar,
@@ -11,26 +12,9 @@ import { Text } from '../components/ui/AppText';
 import * as Haptics from 'expo-haptics';
 import * as NativeSplash from 'expo-splash-screen';
 import { colors } from '../theme/colors';
-import { JarvisMascot, LOGO_JARVIS_SHAPE, type JarvisMood } from '../components/jarvis/JarvisMascot';
 
 interface SplashScreenProps {
   onFinish?: () => void;
-}
-
-/** The splash blob's eyes: looks out, glances to the side, then smiles */
-export const SPLASH_GLANCE_MS = 1100;
-export const SPLASH_SMILE_MS = 2200;
-export function useSplashMood(): JarvisMood {
-  const [mood, setMood] = useState<JarvisMood>('idle');
-  useEffect(() => {
-    const a = setTimeout(() => setMood('thinking'), SPLASH_GLANCE_MS);
-    const b = setTimeout(() => setMood('happy'), SPLASH_SMILE_MS);
-    return () => {
-      clearTimeout(a);
-      clearTimeout(b);
-    };
-  }, []);
-  return mood;
 }
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish = () => {} }) => {
@@ -38,8 +22,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish = () => {} 
   // Extra-large, majestic hero mascot
   const isCompact = height < 750;
   const ghostSize = isCompact ? 280 : Math.min(width * 0.85, 350);
-  // The cloudy blob comes out, glances around, then smiles (the logo look, see BrandLogo)
-  const mood = useSplashMood();
 
   // 1. Ghost Mascot Animations (Duolingo float, 3D turn, happy leap)
   const ghostScale = useRef(new Animated.Value(0.1)).current;
@@ -402,9 +384,12 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish = () => {} 
             },
           ]}
         >
-          <View style={{ width: ghostSize, height: ghostSize, alignItems: 'center', justifyContent: 'center' }}>
-            <JarvisMascot size={ghostSize * 0.72} shape={LOGO_JARVIS_SHAPE} mood={mood} testID="splash-mascot" />
-          </View>
+          {/* The ghost is the brand mascot: it opens the app */}
+          <Image
+            source={require('../../assets/images/jarvis-ghost-clean.png')}
+            style={{ width: ghostSize, height: ghostSize }}
+            resizeMode="contain"
+          />
         </Animated.View>
 
         {/* 2. POWERPOINT-STYLE ANIMATED BRANDING */}

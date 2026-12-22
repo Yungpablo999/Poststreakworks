@@ -84,7 +84,7 @@ export const PlanPreviewScreen: React.FC<PlanPreviewScreenProps> = ({ niches, pl
               </View>
             </Pressable>
             <Animated.View entering={FadeInUp.duration(500)}>
-              <OnboardingProgress current={2} />
+              <OnboardingProgress current={1} />
             </Animated.View>
           </View>
         )}

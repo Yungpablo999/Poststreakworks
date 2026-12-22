@@ -80,7 +80,7 @@ export function MobileWebBar({
 
       <View style={styles.right}>
         <TourTarget id="ghost" style={{ zIndex: 50 }}>
-          <LiveMascot size={40} bubble="under" bubbleWidth={220} face="bloub" />
+          <LiveMascot size={40} bubble="under" bubbleWidth={220} />
         </TourTarget>
         <TourTarget id="bell">
           <BellButton unread={unread > 0} onPress={() => setNotesOpen(true)} />

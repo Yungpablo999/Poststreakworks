@@ -20,8 +20,9 @@ import { ds } from '../../theme/colors';
 // Sign-up progress: frosted card with a smoothly filling bar and step dots
 // (done = purple tick, current = pulsing ring, upcoming = soft lavender).
 
-// Step 1 "You" covers the Niche and About you screens
-export const ONBOARDING_STEPS = ['You', 'Platforms', 'Your plan', 'Account', 'Verify'] as const;
+// Step 1 "You" covers the Niche and About you screens. Platforms comes last:
+// connecting a social account needs the PostStreak account to exist first.
+export const ONBOARDING_STEPS = ['You', 'Your plan', 'Account', 'Verify', 'Platforms'] as const;
 
 interface OnboardingProgressProps {
   /** Index of the step the user is on (0 = Niche). */

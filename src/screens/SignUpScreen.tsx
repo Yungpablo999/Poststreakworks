@@ -100,7 +100,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                 </View>
               </Pressable>
               <Animated.View entering={FadeInUp.duration(500)}>
-                <OnboardingProgress current={3} />
+                <OnboardingProgress current={2} />
               </Animated.View>
             </View>
           )}
