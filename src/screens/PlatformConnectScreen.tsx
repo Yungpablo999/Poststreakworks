@@ -41,7 +41,8 @@ export const PLATFORMS: PlatformItem[] = [
 ];
 
 interface PlatformConnectScreenProps {
-  onBack: () => void;
+  /** Hidden after sign-up: the account exists, so there is nothing to go back to */
+  onBack?: () => void;
   onContinue: (connectedPlatforms: string[]) => void;
   /** Kept for compatibility. With nothing connected the main button skips via onContinue([]),
    *  so "Your plan" still shows; App.tsx's onSkipLater would jump past it. */
@@ -102,10 +103,11 @@ export const PlatformConnectScreen: React.FC<PlatformConnectScreenProps> = ({ on
     <View style={styles.root}>
       <GlassBackdrop />
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        {/* Top: back + progress (step 2 of 5) */}
+        {/* Top: back + progress (step 5 of 5) */}
         {/* Desktop web: the website header above replaces this */}
         {!webFrame && (
           <View style={styles.header}>
+            {onBack ? (
             <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Go back" style={styles.backBtn}>
               <BlurView intensity={30} tint="light" style={[StyleSheet.absoluteFill, { borderRadius: 20, overflow: 'hidden' }]} />
               <View>
@@ -114,8 +116,11 @@ export const PlatformConnectScreen: React.FC<PlatformConnectScreenProps> = ({ on
                 </Svg>
               </View>
             </Pressable>
+            ) : (
+              <View style={styles.backBtn} />
+            )}
             <Animated.View entering={FadeInUp.duration(500)}>
-              <OnboardingProgress current={1} />
+              <OnboardingProgress current={4} />
             </Animated.View>
           </View>
         )}

@@ -183,7 +183,7 @@ export const VerifyCodeScreen: React.FC<VerifyCodeScreenProps> = ({ mode, email,
               </Pressable>
               {mode === 'signup' && (
                 <Animated.View entering={FadeInUp.duration(500)}>
-                  <OnboardingProgress current={4} />
+                  <OnboardingProgress current={3} />
                 </Animated.View>
               )}
             </View>

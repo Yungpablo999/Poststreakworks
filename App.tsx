@@ -389,23 +389,20 @@ export default function App() {
 
   // "About you" (Creator Brain: topics, goal, voice), still step 1
   const handleAboutContinue = () => {
-    navigateTo('platforms');
+    navigateTo('plan');
   };
 
-  // Platform Connection actions (Step 2 of Onboarding - 50%)
-  const handleBackFromPlatforms = () => {
-    setCurrentScreen('about');
-  };
-
+  // Platforms: the last step, after the account exists (connecting needs a signed-in
+  // account). No back: the account is made. Continue or skip lands on Home.
   const handlePlatformsContinue = (platforms: string[]) => {
     track('platforms_connected', { count: platforms.length, where: 'signup' });
     setConnectedPlatforms(platforms);
-    navigateTo('plan');
+    navigateTo('dashboard');
   };
 
   // "Your plan" (value before sign-up): keep the chosen idea for their first post
   const handleBackFromPlan = () => {
-    setCurrentScreen('platforms');
+    setCurrentScreen('about');
   };
 
   const handlePlanContinue = (idea: { title: string }) => {
@@ -417,7 +414,7 @@ export default function App() {
   };
 
   const handlePlatformsSkip = () => {
-    navigateTo('signup');
+    navigateTo('dashboard');
   };
 
   // Sign Up Screen actions (Step 3 of Onboarding - 75%)
@@ -486,7 +483,8 @@ export default function App() {
           track('signup_completed', { method: provider });
         }
         setVerifyMode(mode);
-        navigateTo('dashboard');
+        // A new account connects its platforms next; signing in goes straight Home
+        navigateTo(mode === 'signup' ? 'platforms' : 'dashboard');
       } else if (result.status === 'error') {
         showAuthError(result.message);
       }
@@ -579,8 +577,9 @@ export default function App() {
       justSignedUp.current = true;
       track('signup_completed', { method: 'email' });
     }
-    // Sign-up and sign-in both land on Home; Home's day-0 welcome greets new creators
-    navigateTo('dashboard');
+    // Sign-up connects platforms next (the last step); sign-in lands on Home.
+    // Home's day-0 welcome greets new creators after that.
+    navigateTo(verifyMode === 'signup' ? 'platforms' : 'dashboard');
   };
 
   const handleLogout = () => {
@@ -765,7 +764,7 @@ export default function App() {
       case 'signup':
         return 'plan';
       case 'plan':
-        return 'platforms';
+        return 'about';
       case 'signin':
         return Platform.OS === 'web' ? null : 'welcome';
       case 'verify-code':
@@ -775,7 +774,7 @@ export default function App() {
       case 'about':
         return 'niche';
       case 'platforms':
-        return 'about';
+        return null;
       case 'mission-detail':
         return 'dashboard';
       case 'challenge-detail':
@@ -843,8 +842,9 @@ export default function App() {
   const showMobileBar = IS_WEB_APP && inApp && !webSidebar;
   // Desktop web: sign-up and sign-in get a website header across the top
   const AUTH_STEP: Partial<Record<Screen, number | null>> = {
-    niche: 0, about: 0, platforms: 1, plan: 2, signup: 3,
-    'verify-code': verifyMode === 'signup' ? 4 : null,
+    niche: 0, about: 0, plan: 1, signup: 2,
+    'verify-code': verifyMode === 'signup' ? 3 : null,
+    platforms: 4,
     signin: null, 'reset-password': null,
   };
   const showAuthHeader = (IS_WEB_APP || breakpoint === 'desktop') && currentScreen in AUTH_STEP;
@@ -1071,7 +1071,6 @@ export default function App() {
 
         {currentScreen === 'platforms' && (
           <PlatformConnectScreen
-            onBack={handleBackFromPlatforms}
             onContinue={handlePlatformsContinue}
             onSkipLater={handlePlatformsSkip}
           />
