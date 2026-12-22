@@ -87,6 +87,7 @@ import { StudioRail, type StudioKind } from './src/components/web/StudioRail';
 import { setComposerOpener } from './src/components/web/webActions';
 import { activity as mascotActivity, react as mascotReact, setBaseline as setMascotBaseline, tipOnce, type Emotion } from './src/mascot/mascot';
 import { preloadMascot } from './src/components/mascot/LiveMascot';
+import { StreakCelebration } from './src/components/streak/StreakCelebration';
 import { JarvisChatPanel, JarvisLauncher } from './src/components/jarvis/JarvisChat';
 import { GhostTour } from './src/components/tour/GhostTour';
 import { setTourNavigator, startTour } from './src/tour/tour';
@@ -1757,6 +1758,8 @@ export default function App() {
         {inApp && <JarvisChatPanel />}
         {/* Ghost's welcome tour for brand-new creators */}
         {inApp && <GhostTour />}
+        {/* Full-screen moment when the real streak reaches a big day (1, 3, 7, 14, 30…) */}
+        <StreakCelebration ready={inApp && !showSplash && !ageGate} />
 
         {showSplash && (
           <SplashScreen onFinish={() => setShowSplash(false)} />

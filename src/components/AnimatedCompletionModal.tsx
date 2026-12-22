@@ -23,6 +23,7 @@ import { react, type Emotion, type MascotEvent } from '../mascot/mascot';
 import { useStripPad } from './glass/dialog';
 import { DEMO_SCREENS_ENABLED } from '../config/features';
 import { getStreakState, subscribeToStreak } from '../api/streak';
+import { popupOpened } from '../streak/popups';
 
 // The app's celebration pop-up (post scheduled, quest started, draft saved…).
 // Calm and warm: the card eases in (no spring bounce), a ring draws itself
@@ -135,6 +136,8 @@ export const AnimatedCompletionModal: React.FC<AnimatedCompletionModalProps> = (
   const mascotEmotion = emotion ?? autoEmotion;
   const reduceMotion = useReducedMotion();
   const [mounted, setMounted] = useState(visible);
+  // A streak celebration waits until this pop-up is closed
+  useEffect(() => (mounted ? popupOpened() : undefined), [mounted]);
   const [play, setPlay] = useState(0);
 
   const card = useSharedValue(0);
