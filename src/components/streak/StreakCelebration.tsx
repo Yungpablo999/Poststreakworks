@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BackHandler, Image, Platform, Pressable, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
@@ -7,22 +7,21 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
   withRepeat,
-  withSequence,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import Svg, { Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
-import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../ui/AppText';
 import { DESIGN_MODE } from '../../config/designMode';
 import { asIs } from '../../theme/appearance';
 import { isTourActive } from '../../tour/tour';
-import { MILESTONES, MILESTONE_DAYS, nextMilestone, shareText, type MilestoneDay } from '../../streak/milestones';
+import { MILESTONES, MILESTONE_DAYS, nextMilestone, previousMilestone, shareText, type MilestoneDay } from '../../streak/milestones';
+import { feel, playPulses } from '../../streak/feel';
+import { BURST, CHARGE, ENTRY, HOP, beatsFor, pulsesFor } from '../../streak/timeline';
 import { anyPopupOpen, subscribeToPopups } from '../../streak/popups';
 import {
   clearCelebration,
@@ -32,11 +31,15 @@ import {
   watchStreakCelebrations,
 } from '../../streak/celebration';
 
-// The full-screen moment when a creator's streak reaches a big day. In about two seconds: the
-// ghost dashes in from the left with its speed lines, lands, light and confetti burst out, the
-// number flips to the new day, then the words and buttons rise in. After that it floats gently
-// until they carry on. Motion glides (no springy bounce); Reduce Motion shows the finished
-// picture straight away.
+// The full-screen moment when a creator's streak reaches a big day. Their last ghost hops in,
+// charges up (it shakes, glows white and pulls light in), then bursts into the new one. The number
+// rolls over and lands, and the words and buttons rise in. Big days have their own entrance: weights
+// and throne slam down, the rocket launches, the galaxy spins in. After that the ghost breathes and
+// hops until they carry on.
+//
+// Every beat, and the vibration that goes with it, is in src/streak/timeline.ts. One clock drives
+// the whole picture. A tap skips ahead: first to the burst, then to the end. Reduce Motion shows
+// the finished picture straight away.
 
 export const STREAK_IMAGES: Record<MilestoneDay, number> = {
   1: require('../../../assets/streak/day-1.webp'),
@@ -50,6 +53,19 @@ export const STREAK_IMAGES: Record<MilestoneDay, number> = {
   365: require('../../../assets/streak/day-365.webp'),
 };
 
+// The same shapes as pure light. Ready-made, because recolouring a picture while it moves stutters.
+const LIGHT_IMAGES: Record<MilestoneDay, number> = {
+  1: require('../../../assets/streak/light-1.webp'),
+  3: require('../../../assets/streak/light-3.webp'),
+  7: require('../../../assets/streak/light-7.webp'),
+  14: require('../../../assets/streak/light-14.webp'),
+  30: require('../../../assets/streak/light-30.webp'),
+  50: require('../../../assets/streak/light-50.webp'),
+  100: require('../../../assets/streak/light-100.webp'),
+  200: require('../../../assets/streak/light-200.webp'),
+  365: require('../../../assets/streak/light-365.webp'),
+};
+
 // Dark mode and the Studio look repaint colours (theme/appearance.ts). This screen is a night sky in
 // every look, so its elements are marked and its styles stay out of StyleSheet.create.
 const KEEP_COLORS = { 'data-keep-colors': true } as object;
@@ -60,26 +76,52 @@ const asWritten = <T extends StyleSheet.NamedStyles<T>>(styles: T & StyleSheet.N
 };
 
 const out = Easing.out(Easing.cubic);
-const glide = Easing.inOut(Easing.sin);
-const DASH_AT = 220;
-const DASH_MS = 620;
-const LAND = DASH_AT + DASH_MS;
-const PIECES = 34;
+const PIECES = 44;
+const MOTES = 16;
+const STARS = 26;
+const TAU = Math.PI * 2;
+
+/** How far t is from a to b, 0 to 1 */
+function seg(t: number, a: number, b: number) {
+  'worklet';
+  return Math.min(1, Math.max(0, (t - a) / (b - a)));
+}
+const easeOut = (x: number) => {
+  'worklet';
+  return 1 - Math.pow(1 - x, 3);
+};
+/** 0 to 1 past the mark and back, like something with weight. `ms` since it was let go. */
+function settle(ms: number, damping = 5.5, speed = 15) {
+  'worklet';
+  if (ms <= 0) return 0;
+  return 1 - Math.exp((-damping * ms) / 1000) * Math.cos((speed * ms) / 1000);
+}
+/** 1 fading to 0 while it swings: the wobble after a knock */
+function wobble(ms: number, damping = 7, speed = 20) {
+  'worklet';
+  if (ms <= 0) return 0;
+  return Math.exp((-damping * ms) / 1000) * Math.cos((speed * ms) / 1000);
+}
 
 // ─── Pieces ─────────────────────────────────────────────────────────────────
-function Confetto({ i, t, reach, color }: { i: number; t: SharedValue<number>; reach: number; color: string }) {
+function Confetto({ i, clock, from, reach, color }: { i: number; clock: SharedValue<number>; from: number; reach: number; color: string }) {
   // Spread evenly round a circle, with a fixed wobble so it doesn't look like a wheel
-  const angle = (i / PIECES) * Math.PI * 2 + ((i * 37) % 10) / 14;
-  const dist = reach * (0.5 + ((i * 53) % 100) / 180);
-  const spin = (i % 2 ? 1 : -1) * (240 + (i % 5) * 90);
-  const style = useAnimatedStyle(() => ({
-    opacity: interpolate(t.value, [0, 0.04, 0.6, 1], [0, 1, 1, 0]),
-    transform: [
-      { translateX: Math.cos(angle) * dist * (1 - Math.pow(1 - t.value, 3)) },
-      { translateY: Math.sin(angle) * dist * (1 - Math.pow(1 - t.value, 3)) + reach * 0.75 * t.value * t.value },
-      { rotate: `${spin * t.value}deg` },
-    ],
-  }));
+  const angle = (i / PIECES) * TAU + ((i * 37) % 10) / 14;
+  const dist = reach * (0.55 + ((i * 53) % 100) / 130);
+  const spin = (i % 2 ? 1 : -1) * (300 + (i % 5) * 110);
+  const style = useAnimatedStyle(() => {
+    const t = seg(clock.value, from, from + 2800);
+    const out4 = 1 - Math.pow(1 - t, 5); // fast out of the burst, then it hangs and falls
+    return {
+      opacity: interpolate(t, [0, 0.02, 0.65, 1], [0, 1, 1, 0]),
+      transform: [
+        { translateX: Math.cos(angle) * dist * out4 + Math.sin(t * 9 + i) * 10 * t },
+        { translateY: Math.sin(angle) * dist * out4 + reach * 1.5 * t * t },
+        { rotate: `${spin * t}deg` },
+        { rotateX: `${spin * 1.7 * t}deg` },
+      ],
+    };
+  });
   const round = i % 4 === 0;
   return (
     <Animated.View style={[styles.confetto, style]}>
@@ -88,6 +130,45 @@ function Confetto({ i, t, reach, color }: { i: number; t: SharedValue<number>; r
         {...KEEP_COLORS}
         style={asIs({ backgroundColor: color, width: round ? 9 : 8, height: round ? 9 : 14, borderRadius: round ? 5 : 2 })}
       />
+    </Animated.View>
+  );
+}
+
+/** A speck of light pulled into the ghost while it charges */
+function Mote({ i, clock, reach, color }: { i: number; clock: SharedValue<number>; reach: number; color: string }) {
+  const angle = i * 2.4;
+  const from = CHARGE + (i / MOTES) * (BURST - CHARGE - 380);
+  const size = 5 + (i % 3) * 3;
+  const style = useAnimatedStyle(() => {
+    const t = seg(clock.value, from, from + 420);
+    const d = reach * (1 - t * t);
+    return {
+      opacity: t <= 0 || t >= 1 ? 0 : Math.min(1, t * 3),
+      transform: [{ translateX: Math.cos(angle + t) * d }, { translateY: Math.sin(angle + t) * d }, { scale: 1.2 - 0.7 * t }],
+    };
+  });
+  return (
+    <Animated.View style={[styles.confetto, style]}>
+      <View {...KEEP_COLORS} style={asIs({ width: size, height: size, borderRadius: size, backgroundColor: color })} />
+    </Animated.View>
+  );
+}
+
+/** Stars that twinkle, and rush outwards with the burst */
+function Star({ i, clock, idle, width, height }: { i: number; clock: SharedValue<number>; idle: SharedValue<number>; width: number; height: number }) {
+  const x = ((i * 61) % 100) / 100 - 0.5;
+  const y = ((i * 37 + 13) % 100) / 100 - 0.42;
+  const size = 2 + (i % 3);
+  const style = useAnimatedStyle(() => {
+    const push = 1 + 0.25 * easeOut(seg(clock.value, BURST, BURST + 900));
+    return {
+      opacity: seg(clock.value, 0, 400) * (0.35 + 0.3 * Math.sin(idle.value * TAU * (1 + (i % 3)) + i)),
+      transform: [{ translateX: x * width * push }, { translateY: y * height * push }],
+    };
+  });
+  return (
+    <Animated.View style={[styles.star, { left: width / 2, top: height * 0.42 }, style]}>
+      <View {...KEEP_COLORS} style={asIs({ width: size, height: size, borderRadius: size, backgroundColor: '#FFFFFF' })} />
     </Animated.View>
   );
 }
@@ -131,24 +212,30 @@ function Glow({ size, color }: { size: number; color: string }) {
   );
 }
 
-/** The day number: yesterday's rolls up and out, today's rolls in */
-function FlipNumber({ day, t, size }: { day: number; t: SharedValue<number>; size: number }) {
+/** The day number: yesterday's rolls up and out, today's rolls in and lands with a thump */
+function FlipNumber({ day, clock, roll, land, size }: { day: number; clock: SharedValue<number>; roll: number; land: number; size: number }) {
   const h = Math.round(size * 1.2);
-  const before = useAnimatedStyle(() => ({ opacity: 1 - t.value, transform: [{ translateY: -h * 0.7 * t.value }] }));
-  const after = useAnimatedStyle(() => ({
-    opacity: t.value,
-    transform: [{ translateY: h * 0.7 * (1 - t.value) }, { scale: 0.7 + 0.3 * t.value }],
-  }));
+  const before = useAnimatedStyle(() => {
+    const t = seg(clock.value, roll, land);
+    return { opacity: 1 - t * 1.6, transform: [{ translateY: -h * 0.75 * t * t }] };
+  });
+  const after = useAnimatedStyle(() => {
+    const t = seg(clock.value, roll + 60, land);
+    return { opacity: Math.min(1, t * 2), transform: [{ translateY: h * 0.75 * (1 - easeOut(t)) }] };
+  });
+  const thump = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.24 * wobble(clock.value - land, 8, 17) * seg(clock.value, land, land + 1) }] }));
   const number = [styles.number, { fontSize: size, lineHeight: h }];
   return (
-    <View style={{ height: h, alignSelf: 'stretch', overflow: 'hidden' }}>
+    <Animated.View style={[{ height: h, alignSelf: 'stretch' }, thump]}>
+     <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
       <Animated.View style={[styles.numberRow, before]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
         <Text keepColors {...KEEP_COLORS} style={number}>{day - 1}</Text>
       </Animated.View>
       <Animated.View style={[styles.numberRow, after]}>
         <Text keepColors {...KEEP_COLORS} style={number}>{day}</Text>
       </Animated.View>
-    </View>
+     </View>
+    </Animated.View>
   );
 }
 
@@ -170,42 +257,65 @@ export function StreakCelebrationView({
   const ghost = Math.round(Math.min(width * 0.74, height * (tiny ? 0.3 : 0.38), 360));
   const [copied, setCopied] = useState(false);
 
-  const start = reduce ? 1 : 0;
-  const sky = useSharedValue(start);
-  const dash = useSharedValue(start);
-  const squash = useSharedValue(0);
-  const light = useSharedValue(start);
-  const ring = useSharedValue(0);
-  const burst = useSharedValue(0);
-  const flip = useSharedValue(start);
-  const words = useSharedValue(start);
-  const actions = useSharedValue(start);
-  const float = useSharedValue(0);
+  const entry = ENTRY[day];
+  const beats = beatsFor(entry);
+  const { impact, ready, end } = beats;
+  const before = previousMilestone(day);
+
+  const clock = useSharedValue(reduce ? end : 0);
+  const idle = useSharedValue(0); // loops 0 to 1 for as long as the screen is up
   const turn = useSharedValue(0);
-  const wiggle = useSharedValue(0);
+  const poke = useSharedValue(2000); // ms since the ghost was last tapped
   const leave = useSharedValue(1);
 
+  const [loaded, setLoaded] = useState(false);
+  const [settled, setSettled] = useState(reduce);
+  const started = useRef(0);
+  const stop = useRef<() => void>(() => {});
+
+  /** Runs the clock from a point in the timeline to its end */
+  const play = useCallback(
+    (from: number) => {
+      stop.current();
+      started.current = Date.now() - from;
+      clock.value = from;
+      clock.value = withTiming(end, { duration: end - from, easing: Easing.linear });
+      const quiet = playPulses(pulsesFor(entry), from);
+      const id = setTimeout(() => setSettled(true), Math.max(0, ready - from));
+      stop.current = () => {
+        quiet();
+        clearTimeout(id);
+      };
+    },
+    [clock, end, entry, ready],
+  );
+
+  // Start once the picture is in (or shortly after, if it is slow), so nothing plays to an empty stage
   useEffect(() => {
-    if (reduce) return;
-    sky.value = withTiming(1, { duration: 280, easing: out });
-    dash.value = withDelay(DASH_AT, withTiming(1, { duration: DASH_MS, easing: out }));
-    squash.value = withDelay(LAND - 90, withSequence(withTiming(1, { duration: 120, easing: out }), withTiming(0, { duration: 380, easing: glide })));
-    light.value = withDelay(LAND - 60, withTiming(1, { duration: 600, easing: out }));
-    ring.value = withDelay(LAND - 60, withTiming(1, { duration: 800, easing: out }));
-    burst.value = withDelay(LAND - 40, withTiming(1, { duration: 2400, easing: Easing.linear }));
-    flip.value = withDelay(LAND + 120, withTiming(1, { duration: 460, easing: out }));
-    words.value = withDelay(LAND + 480, withTiming(1, { duration: 420, easing: out }));
-    actions.value = withDelay(LAND + 800, withTiming(1, { duration: 420, easing: out }));
-    float.value = withDelay(LAND + 450, withRepeat(withTiming(1, { duration: 2400, easing: glide }), -1, true));
-    turn.value = withRepeat(withTiming(1, { duration: 40000, easing: Easing.linear }), -1, false);
-    if (Platform.OS === 'web') return;
-    const id = setTimeout(() => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success), LAND);
+    const id = setTimeout(() => setLoaded(true), 600);
     return () => clearTimeout(id);
+  }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    if (reduce) return feel('success');
+    idle.value = withRepeat(withTiming(1, { duration: 4200, easing: Easing.linear }), -1, false);
+    turn.value = withRepeat(withTiming(1, { duration: 40000, easing: Easing.linear }), -1, false);
+    play(0);
+    return () => stop.current();
     // Plays once for this milestone
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loaded]);
+
+  const skip = () => {
+    if (Date.now() - started.current < BURST - 40) play(BURST - 40);
+    else {
+      play(ready);
+      feel('light');
+    }
+  };
 
   const close = useCallback(() => {
+    stop.current();
     if (reduce) return onDone();
     leave.value = withTiming(0, { duration: 240, easing: out }, (finished) => {
       if (finished) runOnJS(onDone)();
@@ -238,35 +348,116 @@ export function StreakCelebrationView({
   };
 
   const tap = () => {
-    if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    feel('medium');
     if (reduce) return;
-    wiggle.value = withSequence(
-      withTiming(-8, { duration: 90, easing: out }),
-      withTiming(8, { duration: 130, easing: glide }),
-      withTiming(0, { duration: 180, easing: glide }),
-    );
+    poke.value = 0;
+    poke.value = withTiming(1400, { duration: 1400, easing: Easing.linear });
   };
 
-  const rootStyle = useAnimatedStyle(() => ({ opacity: sky.value * leave.value }));
-  const ghostStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(dash.value, [0, 0.15], [0, 1], 'clamp'),
-    transform: [
-      { translateX: -width * 0.75 * (1 - dash.value) },
-      { translateY: ghost * 0.5 * (1 - dash.value) - 10 * float.value },
-      { rotate: `${14 * (1 - dash.value) - 1.5 + 3 * float.value + wiggle.value}deg` },
-      { scaleX: (0.35 + 0.65 * dash.value) * (1 + 0.07 * squash.value) },
-      { scaleY: (0.35 + 0.65 * dash.value) * (1 - 0.08 * squash.value + 0.012 * float.value) },
-    ],
-  }));
-  const linesStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(dash.value, [0, 0.2, 0.75, 1], [0, 0.9, 0.7, 0]),
-    transform: [{ translateX: -width * 0.75 * (1 - dash.value) - ghost * 0.55 }, { translateY: ghost * 0.5 * (1 - dash.value) }, { scaleX: 1.6 - dash.value }],
-  }));
-  const lightStyle = useAnimatedStyle(() => ({ opacity: light.value * (0.85 + 0.15 * float.value), transform: [{ scale: 0.5 + 0.5 * light.value }] }));
-  const raysStyle = useAnimatedStyle(() => ({ opacity: 0.7 * light.value, transform: [{ scale: 0.6 + 0.4 * light.value }, { rotate: `${turn.value * 360}deg` }] }));
-  const ringStyle = useAnimatedStyle(() => ({ opacity: interpolate(ring.value, [0, 0.05, 1], [0, 0.7, 0]), transform: [{ scale: 0.4 + 1.5 * ring.value }] }));
-  const wordsStyle = useAnimatedStyle(() => ({ opacity: words.value, transform: [{ translateY: 16 * (1 - words.value) }] }));
-  const actionsStyle = useAnimatedStyle(() => ({ opacity: actions.value, transform: [{ translateY: 16 * (1 - actions.value) }] }));
+  const rootStyle = useAnimatedStyle(() => ({ opacity: seg(clock.value, 0, 260) * leave.value }));
+
+  // The whole screen jolts on the hit
+  const shakeStyle = useAnimatedStyle(() => {
+    const ms = clock.value - impact;
+    const power = (entry === 'slam' ? 13 : 7) * (ms > 0 ? Math.exp(-ms / 130) : 0);
+    return { transform: [{ translateX: power * Math.sin(ms / 13) }, { translateY: power * Math.cos(ms / 17) }] };
+  });
+
+  // The last ghost: hops in, crouches, shakes harder and harder, turns to light
+  const beforeStyle = useAnimatedStyle(() => {
+    const t = clock.value;
+    const charge = seg(t, CHARGE, BURST);
+    const shake = 9 * charge * charge * Math.sin(t / 11);
+    const s = 0.56 * settle(t - HOP, 7, 15) * (1 - 0.2 * charge) + 0.05 * charge * Math.sin(t / 38);
+    return {
+      opacity: t >= BURST + 40 ? 0 : t < HOP ? 0.01 : 1,
+      transform: [
+        { translateX: shake },
+        { translateY: ghost * 0.5 * (1 - easeOut(seg(t, HOP, HOP + 260))) + ghost * 0.06 * charge },
+        { rotate: `${shake * 0.5}deg` },
+        { scaleX: s * (1 + 0.1 * charge) },
+        { scaleY: s * (1 - 0.1 * charge) },
+      ],
+    };
+  });
+  const beforeLight = useAnimatedStyle(() => ({ opacity: before ? 0.01 + 0.99 * Math.pow(seg(clock.value, CHARGE, BURST - 80), 1.6) : 0.92 }));
+
+  const ghostStyle = useAnimatedStyle(() => {
+    const t = clock.value;
+    const since = t - BURST;
+    let x = 0;
+    let y = 0;
+    let turnBy = 0;
+    let s = 0.4 + 0.6 * settle(since);
+    if (entry === 'slam') {
+      const fall = seg(t, BURST, impact);
+      s = 1.12 - 0.12 * fall;
+      y = -height * 0.75 * (1 - fall * fall);
+      turnBy = -10 * (1 - fall);
+    } else if (entry === 'launch') {
+      const up = settle(since, 4.6, 10);
+      s = 0.55 + 0.45 * easeOut(seg(t, BURST, BURST + 420));
+      x = -width * 0.5 * (1 - easeOut(seg(t, BURST, BURST + 520)));
+      y = height * 0.6 * (1 - up);
+      turnBy = 16 * (1 - up);
+    } else if (entry === 'spin') {
+      turnBy = -400 * (1 - easeOut(seg(t, BURST, BURST + 780)));
+    }
+    // Squash on the hit, on a tap, and on the little hop it does while it waits
+    const awake = seg(t, ready, ready + 500);
+    const p = idle.value;
+    const hop = seg(p, 0.7, 0.84);
+    const air = Math.sin(hop * Math.PI) * awake;
+    const crouch = (Math.sin(seg(p, 0.62, 0.7) * Math.PI) + Math.sin(seg(p, 0.84, 0.94) * Math.PI)) * awake;
+    const hit = t > impact ? (entry === 'slam' ? 0.26 : 0.12) * wobble(t - impact, 6.5, 19) : 0;
+    const poked = poke.value < 1400 ? 0.2 * wobble(poke.value + 1, 5, 20) : 0;
+    const squash = hit + poked + 0.07 * crouch - 0.05 * air - 0.016 * awake * Math.sin(p * TAU * 2);
+    return {
+      opacity: since > 0 ? 1 : 0.01, // drawn early, so it is ready the moment it is needed
+      transform: [
+        { translateX: x },
+        // Squash from the feet, not the middle
+        { translateY: y + ghost * 0.42 * squash - ghost * 0.09 * air - 4 * awake * Math.sin(p * TAU) },
+        { rotate: `${turnBy + 2 * awake * Math.sin(p * TAU) + poked * 30 * Math.sin(poke.value / 60)}deg` },
+        { scaleX: s * (1 + squash * 0.8) },
+        { scaleY: s * (1 - squash) },
+      ],
+    };
+  });
+  // It arrives as pure light and cools into its colours
+  const ghostLight = useAnimatedStyle(() => ({ opacity: 1 - seg(clock.value, BURST + 90, BURST + 420) }));
+
+  const flashStyle = useAnimatedStyle(() => ({ opacity: interpolate(clock.value, [BURST - 90, BURST, BURST + 380], [0, 0.85, 0], 'clamp') }));
+  const lightStyle = useAnimatedStyle(() => {
+    const t = clock.value;
+    const charge = seg(t, CHARGE, BURST);
+    const open = settle(t - BURST, 5, 12);
+    return {
+      opacity: Math.min(1, 0.75 * charge + seg(t, BURST, BURST + 120)) * (0.88 + 0.12 * Math.sin(idle.value * TAU * 2)),
+      transform: [{ scale: t < BURST ? 0.75 - 0.3 * charge : 0.45 + 0.55 * open }],
+    };
+  });
+  const raysStyle = useAnimatedStyle(() => {
+    const open = easeOut(seg(clock.value, BURST, BURST + 700));
+    return { opacity: 0.7 * open, transform: [{ scale: 0.3 + 0.7 * open }, { rotate: `${turn.value * 360 + 50 * open}deg` }] };
+  });
+  const ringStyle = useAnimatedStyle(() => {
+    const t = seg(clock.value, impact, impact + 700);
+    return { opacity: t > 0 ? 0.8 * (1 - t) : 0, transform: [{ scale: 0.3 + 2.1 * easeOut(t) }] };
+  });
+  const ring2Style = useAnimatedStyle(() => {
+    const t = seg(clock.value, impact + 130, impact + 950);
+    return { opacity: t > 0 ? 0.5 * (1 - t) : 0, transform: [{ scale: 0.3 + 1.6 * easeOut(t) }] };
+  });
+  const countStyle = useAnimatedStyle(() => ({ opacity: seg(clock.value, HOP, HOP + 300) }));
+  const wordsStyle = useAnimatedStyle(() => {
+    const ms = clock.value - beats.words;
+    return { opacity: seg(ms, 0, 200), transform: [{ translateY: 26 * (1 - settle(ms, 8, 13)) }] };
+  });
+  const actionsStyle = useAnimatedStyle(() => {
+    const ms = clock.value - beats.actions;
+    return { opacity: seg(ms, 0, 220), transform: [{ translateY: 34 * (1 - settle(ms, 8, 12)) }] };
+  });
 
   const next = nextMilestone(currentDays);
   const left = next ? next - currentDays : 0;
@@ -283,7 +474,14 @@ export function StreakCelebrationView({
       {...KEEP_COLORS}
     >
       <LinearGradient {...KEEP_COLORS} colors={m.sky} style={StyleSheet.absoluteFill} />
-      <View style={[styles.page, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 20 }]}>
+      {!reduce && (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          {Array.from({ length: STARS }).map((_, i) => (
+            <Star key={i} i={i} clock={clock} idle={idle} width={width} height={height} />
+          ))}
+        </View>
+      )}
+      <Animated.View style={[styles.page, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 20 }, shakeStyle]}>
         <View style={{ width, height: ghost, zIndex: 1 }}>
           <Animated.View pointerEvents="none" style={[centre(ghost * 2.4), raysStyle]}>
             <Rays {...KEEP_COLORS} size={ghost * 2.4} color={m.glow} />
@@ -291,39 +489,60 @@ export function StreakCelebrationView({
           <Animated.View pointerEvents="none" style={[centre(ghost * 1.7), lightStyle]}>
             <Glow {...KEEP_COLORS} size={ghost * 1.7} color={m.glow} />
           </Animated.View>
-          <Animated.View {...KEEP_COLORS} pointerEvents="none" style={[centre(ghost), styles.ring, asIs({ borderRadius: ghost / 2, borderColor: m.glow }), ringStyle]} />
-          <Animated.View pointerEvents="none" style={[centre(ghost), styles.lines, linesStyle]}>
-            {[0.5, 0.75, 0.42].map((w, i) => (
-              <View key={i} {...KEEP_COLORS} style={[styles.line, asIs({ width: ghost * w, backgroundColor: m.glow })]} />
-            ))}
-          </Animated.View>
-          <Animated.View style={[centre(ghost), ghostStyle]}>
-            <Pressable onPress={tap} accessible={false} tabIndex={-1} style={StyleSheet.absoluteFill}>
-              <Image source={STREAK_IMAGES[day]} style={styles.fill} resizeMode="contain" accessibilityIgnoresInvertColors />
-            </Pressable>
-          </Animated.View>
+          {[ringStyle, ring2Style].map((ring, i) => (
+            <Animated.View key={i} pointerEvents="none" style={[centre(ghost), ring]}>
+              <View {...KEEP_COLORS} style={[styles.ring, asIs({ borderRadius: ghost / 2, borderColor: m.glow })]} />
+            </Animated.View>
+          ))}
+          {!reduce && (
+            <>
+              <View pointerEvents="none" style={{ position: 'absolute', left: width / 2, top: ghost / 2 }}>
+                {Array.from({ length: MOTES }).map((_, i) => (
+                  <Mote key={i} {...KEEP_COLORS} i={i} clock={clock} reach={ghost * 0.85} color={i % 3 ? '#FFFFFF' : m.glow} />
+                ))}
+              </View>
+              {/* Day one has no ghost before it: a little shape made of light */}
+              <Animated.View pointerEvents="none" style={[centre(ghost), beforeStyle]}>
+                <Image source={STREAK_IMAGES[before ?? day]} style={[StyleSheet.absoluteFill, styles.fill, !before && { opacity: 0 }]} resizeMode="contain" />
+                <Animated.View style={[StyleSheet.absoluteFill, beforeLight]}>
+                  <Image source={LIGHT_IMAGES[before ?? day]} style={styles.fill} resizeMode="contain" />
+                </Animated.View>
+              </Animated.View>
+            </>
+          )}
+          {/* Behind the ghost, so it never covers the face */}
           {!reduce && (
             <View pointerEvents="none" style={{ position: 'absolute', left: width / 2, top: ghost / 2 }}>
               {Array.from({ length: PIECES }).map((_, i) => (
-                <Confetto key={i} {...KEEP_COLORS} i={i} t={burst} reach={Math.min(width, 520) * 0.62} color={m.confetti[i % m.confetti.length]} />
+                <Confetto key={i} {...KEEP_COLORS} i={i} clock={clock} from={impact} reach={Math.min(width, 520) * 0.62} color={m.confetti[i % m.confetti.length]} />
               ))}
             </View>
           )}
+          <Animated.View style={[centre(ghost), ghostStyle]}>
+            <Pressable onPress={tap} accessible={false} tabIndex={-1} style={StyleSheet.absoluteFill}>
+              <Image source={STREAK_IMAGES[day]} onLoad={() => setLoaded(true)} style={styles.fill} resizeMode="contain" accessibilityIgnoresInvertColors />
+            </Pressable>
+            {!reduce && (
+              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, ghostLight]}>
+                <Image source={LIGHT_IMAGES[day]} style={styles.fill} resizeMode="contain" />
+              </Animated.View>
+            )}
+          </Animated.View>
         </View>
 
-        <View style={styles.words}>
-          <FlipNumber day={day} t={flip} size={tiny ? 60 : height < 700 ? 72 : 92} />
+        <Animated.View style={[styles.words, countStyle]}>
+          <FlipNumber day={day} clock={clock} roll={beats.roll} land={beats.land} size={tiny ? 60 : height < 700 ? 72 : 92} />
           <Text keepColors {...KEEP_COLORS} style={styles.unit}>{day === 1 ? 'day streak' : 'days in a row'}</Text>
           <Animated.View style={wordsStyle}>
             <Text keepColors {...KEEP_COLORS} accessibilityRole="header" style={[styles.title, tiny && { marginTop: 8 }]}>{m.title}</Text>
             <Text keepColors {...KEEP_COLORS} style={styles.body}>{m.body}</Text>
           </Animated.View>
-        </View>
+        </Animated.View>
 
         <Animated.View style={[styles.actions, actionsStyle]}>
           {next && !tiny ? (
             <View style={styles.next}>
-              <Image source={STREAK_IMAGES[next]} {...KEEP_COLORS} tintColor="#FFFFFF" style={styles.nextGhost} resizeMode="contain" accessibilityElementsHidden aria-hidden />
+              <Image source={LIGHT_IMAGES[next]} style={styles.nextGhost} resizeMode="contain" accessibilityElementsHidden aria-hidden />
               <Text keepColors {...KEEP_COLORS} style={styles.nextText}>
                 {left === 1 ? '1 more day' : `${left} more days`} to meet the next ghost
               </Text>
@@ -346,7 +565,14 @@ export function StreakCelebrationView({
             <Text keepColors {...KEEP_COLORS} style={styles.shareText} accessibilityLiveRegion="polite">{copied ? 'Copied! Paste it anywhere' : 'Share my streak'}</Text>
           </Pressable>
         </Animated.View>
-      </View>
+      </Animated.View>
+      {!reduce && (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, flashStyle]}>
+          <View {...KEEP_COLORS} style={styles.flash} />
+        </Animated.View>
+      )}
+      {/* Until the buttons are in, a tap anywhere skips ahead */}
+      {!settled && <Pressable testID="streak-skip" accessible={false} tabIndex={-1} onPress={skip} style={StyleSheet.absoluteFill} />}
     </Animated.View>
   );
 }
@@ -396,9 +622,9 @@ const styles = asWritten({
   root: { ...StyleSheet.absoluteFill, zIndex: 1000, elevation: 40, overflow: 'hidden' },
   fill: { width: '100%', height: '100%' },
   page: { flex: 1, alignItems: 'center', justifyContent: 'space-evenly' },
-  ring: { borderWidth: 3 },
-  lines: { justifyContent: 'center', alignItems: 'flex-end', gap: 16 },
-  line: { height: 7, borderRadius: 4 },
+  ring: { width: '100%', height: '100%', borderWidth: 4 },
+  flash: { flex: 1, backgroundColor: '#FFFFFF' },
+  star: { position: 'absolute' },
   confetto: { position: 'absolute' },
   words: { alignItems: 'center', paddingHorizontal: 24, width: '100%', maxWidth: 440, zIndex: 2 },
   numberRow: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },

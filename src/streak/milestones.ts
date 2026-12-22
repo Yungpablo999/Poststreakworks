@@ -130,6 +130,8 @@ export function dueMilestone(
 
 export const nextMilestone = (day: number): MilestoneDay | null => MILESTONE_DAYS.find((d) => d > day) ?? null;
 
+export const previousMilestone = (day: number): MilestoneDay | null => [...MILESTONE_DAYS].reverse().find((d) => d < day) ?? null;
+
 export const shareText = (day: number) =>
   day === 1
     ? 'Day 1 of my posting streak. Here we go! Made with PostStreak: https://poststreak.app'
