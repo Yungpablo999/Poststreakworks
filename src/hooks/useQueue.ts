@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 import {
   buildCalendarMonth,
   buildScheduleSummary,
@@ -43,6 +44,11 @@ export function useQueue(persona: Persona = 'returning'): UseQueue {
 
   useEffect(() => {
     if (!getQueueState().loaded) void refreshQueue();
+    // Coming back to the app reloads, so posts that went out (or were scheduled elsewhere) show
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active' && getQueueState().loaded) void refreshQueue();
+    });
+    return () => sub.remove();
   }, []);
 
   // Not memoised: check-ins change outside this store (cheap to rebuild)
