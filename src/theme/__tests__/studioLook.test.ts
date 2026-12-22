@@ -181,11 +181,12 @@ describe('Classic is unchanged', () => {
     expect(lightTheme.bg).toBe('#F7F5F0');
   });
 
-  it('Settings offers Classic and Studio under Appearance', () => {
+  it('Settings offers the theme, and Classic and Studio, under Appearance', () => {
     const src = readFileSync(join(__dirname, '../../components/UserProfileModal.tsx'), 'utf8');
     expect(src).toMatch(/styles\.section}>Appearance</);
     expect(src).toMatch(/<AppearanceRow \/>/);
-    expect(src).toMatch(/setLook\(l\)/);
+    expect(src).toMatch(/options=\{LOOKS\}[\s\S]*onPick=\{setLook\}/);
+    expect(src).toMatch(/options=\{THEME_CHOICES\}[\s\S]*setTheme\(t\)/);
   });
 });
 

@@ -51,7 +51,28 @@
           "backgroundColor": "#F7F5F0"
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-widgets",
+        {
+          "widgets": [
+            {
+              "name": "StreakWidget",
+              "displayName": "PostStreak streak",
+              "description": "Your posting streak, with a ghost that changes through the day.",
+              "ios": {
+                "contentMarginsDisabled": true,
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryCircular",
+                  "accessoryRectangular"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": false,
@@ -68,7 +89,7 @@
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#FAF8F5",
+        "backgroundColor": "#F3EFFE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -93,6 +114,13 @@
       "eas": {
         "projectId": "f76fb716-7ba5-408e-917f-8be21c35af3d"
       }
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/f76fb716-7ba5-408e-917f-8be21c35af3d",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

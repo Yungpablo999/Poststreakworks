@@ -1,5 +1,4 @@
 import { Appearance, Platform, StatusBar, StyleSheet } from 'react-native';
-import { THEME_SWITCH } from '../config/designMode';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Circle, Ellipse, G, Line, Path, Polygon, Polyline, Rect, Svg, Text as SvgText } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -20,8 +19,8 @@ import { studioColor, studioPalette, studioWarmDark, studioWeight } from './stud
  * deep purple-black page, smoky cards, light text, lighter purple for purple
  * TEXT, brand colours (purple buttons, gold, green, red) kept as they are.
  *
- * The app follows the phone's own light/dark setting. In design mode the
- * ThemeSwitch can pin one for previewing.
+ * The app follows the phone's own light/dark setting unless the creator picks
+ * Light or Dark in Settings → Appearance (setTheme).
  *
  * On top of light/dark there is a "look": Classic (the default, the app as
  * designed) or Studio (an opt-in calmer, monochrome look, see studio.ts).
@@ -38,15 +37,18 @@ const listeners = new Set<(m: Mode) => void>();
 /** The phone's (or browser's) own light/dark setting */
 const systemMode = (): Mode => (Appearance.getColorScheme() === 'dark' ? 'dark' : 'light');
 
-/**
- * With the look button on (design mode or EXPO_PUBLIC_THEME_SWITCH), it can pin
- * light or dark (saved on web). Otherwise people follow their phone's setting.
- */
+/** What the creator picked: follow the phone, or always light / always dark */
+export type ThemeChoice = 'auto' | Mode;
+export const THEME_CHOICES: ThemeChoice[] = ['auto', 'light', 'dark'];
+export const THEME_CHOICE_NAMES: Record<ThemeChoice, string> = { auto: 'Automatic', light: 'Light', dark: 'Dark' };
+
+const asMode = (v: unknown): Mode | null => (v === 'dark' || v === 'light' ? v : null);
+
+/** Web: the saved choice, read straight away. Phones load theirs in loadSavedTheme. */
 function readOverride(): Mode | null {
-  if (!THEME_SWITCH || Platform.OS !== 'web' || typeof window === 'undefined') return null;
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
   try {
-    const v = window.localStorage.getItem(STORAGE_KEY);
-    return v === 'dark' || v === 'light' ? v : null;
+    return asMode(window.localStorage.getItem(STORAGE_KEY));
   } catch {
     return null;
   }
@@ -54,6 +56,8 @@ function readOverride(): Mode | null {
 
 let override: Mode | null = readOverride();
 let mode: Mode = override ?? systemMode();
+/** Set once the creator picks, so a slow read at startup can't undo it */
+let picked = false;
 
 // Follow the phone when it switches between light and dark (e.g. at sunset)
 Appearance.addChangeListener(({ colorScheme }) => {
@@ -177,16 +181,46 @@ export function cycleAppearance(): Appearance3 {
   return next;
 }
 
-/** Design preview switch: pin light or dark (real users follow the phone) */
-export function setMode(next: Mode) {
-  override = next;
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next);
-    } catch {}
-  }
-  setModeInternal(next);
+export const getThemeChoice = (): ThemeChoice => override ?? 'auto';
+
+/** Phones: tell the system too, so the keyboard, alerts and pickers match the app */
+function tellPhone(choice: ThemeChoice) {
+  if (Platform.OS === 'web') return;
+  Appearance.setColorScheme(choice === 'auto' ? 'unspecified' : choice);
 }
+
+/** Settings → Appearance: switch now (the app redraws in place) and keep the choice on this device */
+export function setTheme(choice: ThemeChoice) {
+  picked = true;
+  override = choice === 'auto' ? null : choice;
+  if (Platform.OS === 'web') {
+    try {
+      if (override) window.localStorage.setItem(STORAGE_KEY, override);
+      else window.localStorage.removeItem(STORAGE_KEY);
+    } catch {}
+  } else {
+    (override ? AsyncStorage.setItem(STORAGE_KEY, override) : AsyncStorage.removeItem(STORAGE_KEY)).catch(() => {});
+  }
+  tellPhone(choice);
+  setModeInternal(override ?? systemMode());
+}
+
+/** Phones: read the saved choice once at startup (the phone's own setting until then) */
+export async function loadSavedTheme(): Promise<ThemeChoice> {
+  try {
+    const saved = asMode(await AsyncStorage.getItem(STORAGE_KEY));
+    if (saved && !picked) {
+      override = saved;
+      tellPhone(saved);
+      setModeInternal(saved);
+    }
+  } catch {}
+  return getThemeChoice();
+}
+if (Platform.OS !== 'web') void loadSavedTheme();
+
+/** Pin light or dark (the round look button) */
+export const setMode = (next: Mode) => setTheme(next);
 
 export function subscribeMode(l: (m: Mode) => void) {
   listeners.add(l);

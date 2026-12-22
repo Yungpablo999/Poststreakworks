@@ -88,6 +88,8 @@ import { setComposerOpener } from './src/components/web/webActions';
 import { activity as mascotActivity, react as mascotReact, setBaseline as setMascotBaseline, tipOnce, type Emotion } from './src/mascot/mascot';
 import { preloadMascot } from './src/components/mascot/LiveMascot';
 import { StreakCelebration } from './src/components/streak/StreakCelebration';
+import { watchStreakWidget } from './src/widget/sync';
+import { useWidgetLink } from './src/widget/useWidgetLink';
 import { JarvisChatPanel, JarvisLauncher } from './src/components/jarvis/JarvisChat';
 import { GhostTour } from './src/components/tour/GhostTour';
 import { setTourNavigator, startTour } from './src/tour/tour';
@@ -910,6 +912,10 @@ export default function App() {
     navigateTo('composer');
   };
   setComposerOpener(openBlankComposer);
+
+  // The iPhone widget: keep it on the real streak, and open what a tap on it asks for
+  React.useEffect(() => watchStreakWidget(), []);
+  useWidgetLink(inApp && !showSplash && !ageGate, (place) => (place === 'create' ? openBlankComposer() : navigateTo('dashboard')));
 
   // Video Lab + Viral Coach are parked for after v1 (design/video-lab)
 
