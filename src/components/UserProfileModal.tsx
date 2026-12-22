@@ -24,7 +24,7 @@ import { GlassCard } from './glass/GlassCard';
 import { PlatformRow } from './onboarding/PlatformRow';
 import { PlatformLogo, type PlatformLogoType } from './onboarding/PlatformLogo';
 import { ds, goldTokens } from '../theme/colors';
-import { LOOKS, LOOK_NAMES, getLook, setLook } from '../theme/appearance';
+import { LOOKS, LOOK_NAMES, THEME_CHOICES, THEME_CHOICE_NAMES, getLook, getThemeChoice, setLook, setTheme } from '../theme/appearance';
 import { setAIConsent, useConsent as useAIConsent } from '../config/consent';
 import { isDeleteConfirmed } from '../api/account';
 import { openLegalPage } from '../compliance/legal';
@@ -386,42 +386,74 @@ function CheckInReminderRow() {
   );
 }
 
-// Appearance: Classic (PostStreak's own look, the default) or Studio (calmer,
-// monochrome). Saved on this device; the app redraws in the new look straight away.
-function AppearanceRow() {
-  const current = getLook();
+// Appearance: the theme (follow the phone, or always light / dark) and the look, Classic (PostStreak's
+// own, the default) or Studio (calmer, monochrome). Saved on this device; the app redraws straight away.
+function ChoiceRow<T extends string>({ title, body, options, names, value, onPick, idPrefix }: {
+  title: string; body: string; options: readonly T[]; names: Record<T, string>; value: T; onPick: (v: T) => void; idPrefix: string;
+}) {
   return (
     <>
       <View style={styles.setRow}>
         <View style={styles.flex}>
-          <Text style={styles.setTitle}>Look</Text>
-          <Text style={styles.setBody}>
-            {current === 'studio' ? 'Studio: calm and monochrome, with black buttons' : 'Classic: PostStreak’s own look'}
-          </Text>
+          <Text style={styles.setTitle}>{title}</Text>
+          <Text style={styles.setBody}>{body}</Text>
         </View>
       </View>
-      <View style={styles.remTimes} accessibilityRole="radiogroup">
-        {LOOKS.map((l) => {
-          const on = l === current;
+      <View style={styles.remTimes} accessibilityRole="radiogroup" accessibilityLabel={title}>
+        {options.map((o) => {
+          const on = o === value;
           return (
             <Pressable
-              key={l}
-              testID={`appearance-${l}`}
+              key={o}
+              testID={`${idPrefix}-${o}`}
               onPress={() => {
                 if (on) return;
                 tick();
-                setLook(l);
+                onPick(o);
               }}
               style={[styles.remChip, on && styles.remChipOn, pointer]}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
-              accessibilityLabel={`${LOOK_NAMES[l]} look`}
+              accessibilityLabel={`${names[o]} ${title.toLowerCase()}`}
             >
-              <Text style={[styles.remChipText, on && styles.remChipTextOn]}>{LOOK_NAMES[l]}</Text>
+              <Text style={[styles.remChipText, on && styles.remChipTextOn]}>{names[o]}</Text>
             </Pressable>
           );
         })}
       </View>
+    </>
+  );
+}
+
+function AppearanceRow() {
+  const theme = getThemeChoice();
+  const look = getLook();
+  // Picking a theme the app is already showing (Automatic → Light in the daytime) redraws nothing else
+  const [, redraw] = useState(0);
+  return (
+    <>
+      <ChoiceRow
+        title="Theme"
+        body={theme === 'auto' ? 'Automatic: light or dark, like your device' : theme === 'dark' ? 'Always dark' : 'Always light'}
+        options={THEME_CHOICES}
+        names={THEME_CHOICE_NAMES}
+        value={theme}
+        idPrefix="theme"
+        onPick={(t) => {
+          setTheme(t);
+          redraw((n) => n + 1);
+        }}
+      />
+      <View style={styles.setLine} />
+      <ChoiceRow
+        title="Look"
+        body={look === 'studio' ? 'Studio: calm and monochrome, with black buttons' : 'Classic: PostStreak’s own look'}
+        options={LOOKS}
+        names={LOOK_NAMES}
+        value={look}
+        idPrefix="appearance"
+        onPick={setLook}
+      />
     </>
   );
 }
