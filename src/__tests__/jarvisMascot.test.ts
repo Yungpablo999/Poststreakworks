@@ -56,37 +56,21 @@ describe('JarvisMascot', () => {
     act(() => r.unmount());
   });
 
-  it('the logo and the Home welcome card use the cloudy blob', async () => {
+  it('the ghost is the brand: logo, splash, Home welcome card and the phone header mascot', async () => {
+    // LOGO_JARVIS_SHAPE stays for Jarvis's own cloudy look elsewhere
     expect(LOGO_JARVIS_SHAPE).toBe('blob');
-    const logo = await mount(React.createElement(BrandLogo, { size: 'md' }));
-    expect(face(logo, 'brand-logo-mascot').radii).toBe(SHAPE_BY_ID.get('galet').radii);
-    act(() => logo.unmount());
-
-    const home = await mount(React.createElement(FloatingGhost));
-    const [b] = bloubs(home);
-    expect(b.props.radii).toBe(SHAPE_BY_ID.get('galet').radii);
-    act(() => home.unmount());
-  });
-
-  it('the splash screen blob comes out, glances around, then smiles', async () => {
-    const { SplashScreen, SPLASH_GLANCE_MS, SPLASH_SMILE_MS } = require('../screens/SplashScreen');
-    const r = await mount(React.createElement(SplashScreen, { onFinish: () => {} }));
-    const now = () => face(r, 'splash-mascot');
-    expect(now().radii).toBe(SHAPE_BY_ID.get('galet').radii);
-    expect(now().expression).toBe(moodFace('idle').expression);
-    await act(async () => jest.advanceTimersByTime(SPLASH_GLANCE_MS + 10));
-    expect(now().expression).toBe(moodFace('thinking').expression);
-    await act(async () => jest.advanceTimersByTime(SPLASH_SMILE_MS - SPLASH_GLANCE_MS));
-    expect(now().expression).toBe(moodFace('happy').expression);
-    act(() => r.unmount());
-  });
-
-  it('the companion mascot is Jarvis on phones too, the same as the desktop sidebar', () => {
     const read = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-    for (const f of ['components/FreeAppHeader.tsx', 'components/web/MobileWebBar.tsx', 'components/web/AppSidebar.tsx']) {
+    for (const f of ['components/BrandLogo.tsx', 'screens/SplashScreen.tsx']) {
+      expect(read(f)).toContain("require('../../assets/images/jarvis-ghost-clean.png')");
+      expect(read(f)).not.toContain('JarvisMascot');
+    }
+    const home = await mount(React.createElement(FloatingGhost));
+    expect(bloubs(home)).toHaveLength(0);
+    act(() => home.unmount());
+    for (const f of ['components/FreeAppHeader.tsx', 'components/web/MobileWebBar.tsx', 'components/home/HomeDayZero.tsx']) {
       const companions = read(f).match(/<LiveMascot[^>]*\/>/g) ?? [];
       expect(companions.length).toBeGreaterThan(0);
-      for (const tag of companions) expect(tag).toContain('face="bloub"');
+      for (const tag of companions) expect(tag).not.toContain('face="bloub"');
     }
   });
 
