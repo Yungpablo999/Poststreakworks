@@ -3,7 +3,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Circle, Ellipse, G, Line, Path, Polygon, Polyline, Rect, Svg, Text as SvgText } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { type RGBA, chroma, fromHsl, out, parse, toHsl } from './colorMath';
-import { studioColor, studioPalette, studioWarmDark, studioWeight } from './studio';
 
 /*
  * Light / dark appearance.
@@ -19,14 +18,9 @@ import { studioColor, studioPalette, studioWarmDark, studioWeight } from './stud
  * deep purple-black page, smoky cards, light text, lighter purple for purple
  * TEXT, brand colours (purple buttons, gold, green, red) kept as they are.
  *
- * The app follows the phone's own light/dark setting unless the creator picks
- * Light or Dark in Settings → Appearance (setTheme).
- *
- * On top of light/dark there is a "look": Classic (the default, the app as
- * designed) or Studio (an opt-in calmer, monochrome look, see studio.ts).
- * The creator picks it in Settings → Appearance; on the web ?theme=studio
- * turns it on too. Classic takes exactly the same path as before Studio
- * existed: its styles are never converted.
+ * There are two themes, Light and Dark, picked in Settings → Appearance
+ * (setTheme) and kept on the device. The first time the app opens it starts
+ * with the one the phone is using, then stays there until the creator changes it.
  */
 
 export type Mode = 'light' | 'dark';
@@ -37,15 +31,13 @@ const listeners = new Set<(m: Mode) => void>();
 /** The phone's (or browser's) own light/dark setting */
 const systemMode = (): Mode => (Appearance.getColorScheme() === 'dark' ? 'dark' : 'light');
 
-/** What the creator picked: follow the phone, or always light / always dark */
-export type ThemeChoice = 'auto' | Mode;
-export const THEME_CHOICES: ThemeChoice[] = ['auto', 'light', 'dark'];
-export const THEME_CHOICE_NAMES: Record<ThemeChoice, string> = { auto: 'Automatic', light: 'Light', dark: 'Dark' };
+export const THEMES: Mode[] = ['light', 'dark'];
+export const THEME_NAMES: Record<Mode, string> = { light: 'Light', dark: 'Dark' };
 
 const asMode = (v: unknown): Mode | null => (v === 'dark' || v === 'light' ? v : null);
 
-/** Web: the saved choice, read straight away. Phones load theirs in loadSavedTheme. */
-function readOverride(): Mode | null {
+/** Web: the saved theme, read straight away. Phones load theirs in loadSavedTheme. */
+function readSavedOnWeb(): Mode | null {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
   try {
     return asMode(window.localStorage.getItem(STORAGE_KEY));
@@ -54,101 +46,24 @@ function readOverride(): Mode | null {
   }
 }
 
-let override: Mode | null = readOverride();
-let mode: Mode = override ?? systemMode();
+/** Keep the theme on this device */
+function save(m: Mode) {
+  if (Platform.OS !== 'web') {
+    AsyncStorage.setItem(STORAGE_KEY, m).catch(() => {});
+    return;
+  }
+  try {
+    window.localStorage.setItem(STORAGE_KEY, m);
+  } catch {}
+}
+
+const savedOnWeb = readSavedOnWeb();
+let mode: Mode = savedOnWeb ?? systemMode();
+if (Platform.OS === 'web' && !savedOnWeb) save(mode);
 /** Set once the creator picks, so a slow read at startup can't undo it */
 let picked = false;
 
-// Follow the phone when it switches between light and dark (e.g. at sunset)
-Appearance.addChangeListener(({ colorScheme }) => {
-  if (override) return;
-  setModeInternal(colorScheme === 'dark' ? 'dark' : 'light');
-});
-
 export const getMode = () => mode;
-
-// ─── Look: Classic (default) or Studio ──────────────────────────────────────
-export type Look = 'classic' | 'studio';
-export const LOOKS: Look[] = ['classic', 'studio'];
-export const LOOK_NAMES: Record<Look, string> = { classic: 'Classic', studio: 'Studio' };
-export const LOOK_STORAGE_KEY = 'poststreak-look';
-const lookListeners = new Set<(l: Look) => void>();
-
-const asLook = (v: unknown): Look | null => (v === 'studio' || v === 'classic' ? v : null);
-
-/** ?theme=studio / ?theme=classic in a web address (anything else is ignored) */
-export function lookFromUrl(search: string | null | undefined): Look | null {
-  if (!search) return null;
-  const m = search.match(/[?&]theme=([^&#]*)/i);
-  return m ? asLook(decodeURIComponent(m[1]).toLowerCase()) : null;
-}
-
-/** Web: the address first (and remember it), then the saved choice. Phones load theirs in loadSavedLook. */
-function readInitialLook(): Look {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') return 'classic';
-  try {
-    const fromUrl = lookFromUrl(window.location?.search);
-    if (fromUrl) {
-      window.localStorage.setItem(LOOK_STORAGE_KEY, fromUrl);
-      return fromUrl;
-    }
-    return asLook(window.localStorage.getItem(LOOK_STORAGE_KEY)) ?? 'classic';
-  } catch {
-    return 'classic';
-  }
-}
-
-let look: Look = readInitialLook();
-
-export const getLook = () => look;
-
-/** Switch the look now (the app redraws in place) and keep the choice on this device */
-export function setLook(next: Look) {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(LOOK_STORAGE_KEY, next);
-    } catch {}
-  }
-  AsyncStorage.setItem(LOOK_STORAGE_KEY, next).catch(() => {});
-  if (next !== look) lastUserChange = { from: look, to: next };
-  setLookInternal(next);
-}
-
-/** The creator's last switch (for the "Studio look on · Undo" note), read once */
-let lastUserChange: { from: Look; to: Look } | null = null;
-export function takeLookChange() {
-  const change = lastUserChange;
-  lastUserChange = null;
-  return change;
-}
-
-function setLookInternal(next: Look) {
-  if (next === look) return;
-  look = next;
-  applyWebPage();
-  lookListeners.forEach((l) => l(next));
-}
-
-export function subscribeLook(l: (look: Look) => void) {
-  lookListeners.add(l);
-  return () => {
-    lookListeners.delete(l);
-  };
-}
-
-/** Phones: read the saved look once at startup (Classic until then, and if nothing is saved) */
-export async function loadSavedLook(): Promise<Look> {
-  try {
-    const saved = asLook(await AsyncStorage.getItem(LOOK_STORAGE_KEY));
-    if (saved) setLookInternal(saved);
-  } catch {}
-  return look;
-}
-if (Platform.OS !== 'web') void loadSavedLook();
-
-/** Which set of styles is showing: Classic light/dark, or Studio light/dark */
-type Variant = 'light' | 'dark' | 'studio' | 'studioDark';
-const variant = (): Variant => (look === 'studio' ? (mode === 'dark' ? 'studioDark' : 'studio') : mode);
 
 /** App state carried across the redraw when the mode changes (see App.tsx) */
 export const kept: Record<string, any> = {};
@@ -161,66 +76,32 @@ function setModeInternal(next: Mode) {
   listeners.forEach((l) => l(next));
 }
 
-/** The three looks the round button steps through, in order */
-export type Appearance3 = 'light' | 'dark' | 'studio';
-export const currentAppearance = (l: Look = look, m: Mode = mode): Appearance3 =>
-  l === 'studio' ? 'studio' : m;
-export const nextAppearance = (a: Appearance3): Appearance3 =>
-  a === 'light' ? 'dark' : a === 'dark' ? 'studio' : 'light';
-
-/** The round look button: Light (Classic) → Dark (Classic) → Studio (light) → Light */
-export function cycleAppearance(): Appearance3 {
-  const next = nextAppearance(currentAppearance());
-  if (next === 'studio') {
-    setMode('light');
-    setLook('studio');
-  } else {
-    if (look !== 'classic') setLook('classic');
-    setMode(next);
-  }
-  return next;
-}
-
-export const getThemeChoice = (): ThemeChoice => override ?? 'auto';
-
 /** Phones: tell the system too, so the keyboard, alerts and pickers match the app */
-function tellPhone(choice: ThemeChoice) {
-  if (Platform.OS === 'web') return;
-  Appearance.setColorScheme(choice === 'auto' ? 'unspecified' : choice);
+function tellPhone(m: Mode) {
+  if (Platform.OS !== 'web') Appearance.setColorScheme(m);
 }
 
 /** Settings → Appearance: switch now (the app redraws in place) and keep the choice on this device */
-export function setTheme(choice: ThemeChoice) {
+export function setTheme(next: Mode) {
   picked = true;
-  override = choice === 'auto' ? null : choice;
-  if (Platform.OS === 'web') {
-    try {
-      if (override) window.localStorage.setItem(STORAGE_KEY, override);
-      else window.localStorage.removeItem(STORAGE_KEY);
-    } catch {}
-  } else {
-    (override ? AsyncStorage.setItem(STORAGE_KEY, override) : AsyncStorage.removeItem(STORAGE_KEY)).catch(() => {});
-  }
-  tellPhone(choice);
-  setModeInternal(override ?? systemMode());
+  save(next);
+  tellPhone(next);
+  setModeInternal(next);
 }
 
-/** Phones: read the saved choice once at startup (the phone's own setting until then) */
-export async function loadSavedTheme(): Promise<ThemeChoice> {
+/** Phones: read the saved theme once at startup. The first time, keep the one the phone is using. */
+export async function loadSavedTheme(): Promise<Mode> {
   try {
     const saved = asMode(await AsyncStorage.getItem(STORAGE_KEY));
-    if (saved && !picked) {
-      override = saved;
-      tellPhone(saved);
-      setModeInternal(saved);
+    if (!picked) {
+      if (!saved) save(mode);
+      tellPhone(saved ?? mode);
+      setModeInternal(saved ?? mode);
     }
   } catch {}
-  return getThemeChoice();
+  return mode;
 }
 if (Platform.OS !== 'web') void loadSavedTheme();
-
-/** Pin light or dark (the round look button) */
-export const setMode = (next: Mode) => setTheme(next);
 
 export function subscribeMode(l: (m: Mode) => void) {
   listeners.add(l);
@@ -232,10 +113,7 @@ export function subscribeMode(l: (m: Mode) => void) {
 /** Page background behind the app on web (overscroll, gaps) */
 export function applyWebPage() {
   if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-  const bg =
-    look === 'studio'
-      ? mode === 'dark' ? studioPalette.dark.page : studioPalette.light.page
-      : mode === 'dark' ? PAGE_DARK : '#F7F5F0';
+  const bg = mode === 'dark' ? PAGE_DARK : '#F7F5F0';
   document.documentElement.style.backgroundColor = bg;
   document.body.style.backgroundColor = bg;
   document.documentElement.style.colorScheme = mode;
@@ -334,37 +212,8 @@ function darkStyle(style: any): any {
   return outStyle;
 }
 
-/** A Classic colour → the one for the current variant (Classic light: unchanged) */
-function colorFor(v: Variant, prop: string, value: string): string {
-  if (v === 'light') return value;
-  if (v === 'dark') return darkColor(prop, value);
-  if (v === 'studio') return studioColor(prop, value);
-  return studioWarmDark(prop, darkColor(prop, value));
-}
-
-/** A Classic style → its Studio version: Studio colours, lighter headings, softer shadows */
-function studioStyle(style: any, v: 'studio' | 'studioDark', alreadyDark = false): any {
-  if (!style || typeof style !== 'object') return style;
-  if (Array.isArray(style)) return style.map((x) => studioStyle(x, v, alreadyDark));
-  const outStyle: any = {};
-  for (const k of Object.keys(style)) {
-    const val = style[k];
-    if (typeof val === 'string' && (COLOR_PROPS.test(k) || k === 'shadowColor')) {
-      outStyle[k] = alreadyDark ? studioWarmDark(k, val) : k === 'shadowColor' && v === 'studioDark' ? val : colorFor(v, k, val);
-    } else if (k === 'fontWeight') outStyle[k] = studioWeight(val);
-    else if (k === 'fontFamily' && val === 'PlusJakartaSans_800ExtraBold') outStyle[k] = 'PlusJakartaSans_700Bold';
-    else if (k === 'shadowOpacity' && typeof val === 'number') outStyle[k] = Math.round(val * 0.5 * 1000) / 1000;
-    else outStyle[k] = val;
-  }
-  return outStyle;
-}
-
-/** Any style for the current variant (inline styles, StyleSheet sources) */
-function variantStyle(style: any, v: Variant): any {
-  if (v === 'light') return style;
-  if (v === 'dark') return darkStyle(style);
-  return studioStyle(style, v);
-}
+/** A colour as written → the one for the current theme (light: unchanged) */
+const colorFor = (prop: string, value: string) => (mode === 'dark' ? darkColor(prop, value) : value);
 
 // ─── StyleSheet: compile both versions, hand out the one for the mode ────────
 // Dark StyleSheet styles are already converted; inline styles are not
@@ -391,7 +240,7 @@ function darkInline(style: any): any {
     fromSheets.add(next);
     return next;
   }
-  const converted = variantStyle(style, variant());
+  const converted = darkStyle(style);
   fromSheets.add(converted);
   return converted;
 }
@@ -405,15 +254,14 @@ function darkProps(type: any, props: any): any {
     if (!next) next = { ...props };
     next[k] = v;
   };
-  const v = variant();
   // Icons (lucide's color prop), spinners, text inputs
-  if (typeof props.color === 'string') set('color', colorFor(v, 'color', props.color));
-  if (typeof props.placeholderTextColor === 'string') set('placeholderTextColor', colorFor(v, 'color', props.placeholderTextColor));
+  if (typeof props.color === 'string') set('color', colorFor('color', props.color));
+  if (typeof props.placeholderTextColor === 'string') set('placeholderTextColor', colorFor('color', props.placeholderTextColor));
   // Status bar: screens written for light mode ask for dark text; flip it on dark
   if (type === StatusBar && props.barStyle === 'dark-content' && mode === 'dark') set('barStyle', 'light-content');
   // Gradients are almost always backgrounds
   if (type === LinearGradient && Array.isArray(props.colors) && props.colors.every((c: any) => typeof c === 'string')) {
-    set('colors', props.colors.map((c: string) => colorFor(v, 'backgroundColor', c)));
+    set('colors', props.colors.map((c: string) => colorFor('backgroundColor', c)));
   }
   // Hand-drawn icons: dark ink strokes and fills turn light (brand colours stay)
   if (SHAPES.has(type) && mode === 'dark') {
@@ -441,38 +289,15 @@ let baseCreate: (s: any) => any = (s) => s;
 function pickByMode<T extends Record<string, any>>(
   lightSrc: T,
   darkSrc: Record<string, any>,
-  darkOverrides: Record<string, any> = {},
 ): T {
   const light = baseCreate(lightSrc);
   const dark = baseCreate(darkSrc);
   for (const k of Object.keys(dark)) if (dark[k] && typeof dark[k] === 'object') fromSheets.add(dark[k]);
-  // Studio sheets are only built if someone turns Studio on
-  let studio: Record<string, any> | null = null;
-  let studioDark: Record<string, any> | null = null;
-  const sheet = (src: Record<string, any>) => {
-    const built = baseCreate(src);
-    for (const k of Object.keys(built)) if (built[k] && typeof built[k] === 'object') fromSheets.add(built[k]);
-    return built;
-  };
-  const getStudio = () =>
-    (studio ??= sheet(Object.fromEntries(Object.keys(lightSrc).map((k) => [k, studioStyle((lightSrc as any)[k], 'studio')]))));
-  const getStudioDark = () =>
-    (studioDark ??= sheet(
-      Object.fromEntries(
-        Object.keys(lightSrc).map((k) => [
-          k,
-          { ...studioStyle((lightSrc as any)[k], 'studioDark'), ...studioStyle(darkOverrides[k] ?? {}, 'studioDark', true) },
-        ]),
-      ),
-    ));
   const picked: Record<string, any> = {};
   for (const k of new Set([...Object.keys(light), ...Object.keys(dark)])) {
     Object.defineProperty(picked, k, {
       enumerable: true,
-      get: () =>
-        look === 'studio'
-          ? (mode === 'dark' ? getStudioDark()[k] : getStudio()[k]) ?? light[k]
-          : mode === 'dark' ? dark[k] ?? light[k] : light[k],
+      get: () => (mode === 'dark' ? dark[k] ?? light[k] : light[k]),
     });
   }
   return picked as T;
@@ -491,7 +316,7 @@ export function createThemed<T extends StyleSheet.NamedStyles<T> | StyleSheet.Na
   const src = light as Record<string, any>;
   const over = darkOverrides as Record<string, any>;
   for (const k of Object.keys(src)) darkSrc[k] = { ...darkStyle(src[k]), ...(over[k] ?? {}) };
-  return pickByMode(src, darkSrc, over) as T;
+  return pickByMode(src, darkSrc) as T;
 }
 
 export function installAppearance() {
@@ -516,7 +341,7 @@ export function installAppearance() {
         const { ['data-keep-colors']: _keep, ...clean } = props;
         return fn.call(this, type, clean, ...rest);
       }
-      return fn.call(this, type, (mode === 'dark' || look === 'studio') && typeof type !== 'string' ? darkProps(type, props) : props, ...rest);
+      return fn.call(this, type, mode === 'dark' && typeof type !== 'string' ? darkProps(type, props) : props, ...rest);
     };
   /* eslint-disable @typescript-eslint/no-var-requires */
   for (const id of ['react/jsx-runtime', 'react/jsx-dev-runtime']) {
@@ -536,7 +361,7 @@ export function themed<T extends string>(light: T, dark: string): string {
 
 /** Same rules as the StyleSheets, for one-off colours: tc('color', '#171420') */
 export function tc(prop: 'color' | 'backgroundColor' | 'borderColor', value: string): string {
-  return colorFor(variant(), prop, value);
+  return colorFor(prop, value);
 }
 
 export const DARK = { page: PAGE_DARK, card: out({ ...CARD_DARK, a: 1 }), surface: SURFACE_DARK, ink: INK_LIGHT };

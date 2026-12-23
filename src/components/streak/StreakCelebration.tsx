@@ -66,7 +66,7 @@ const LIGHT_IMAGES: Record<MilestoneDay, number> = {
   365: require('../../../assets/streak/light-365.webp'),
 };
 
-// Dark mode and the Studio look repaint colours (theme/appearance.ts). This screen is a night sky in
+// Dark mode repaints colours (theme/appearance.ts). This screen is a night sky in
 // every look, so its elements are marked and its styles stay out of StyleSheet.create.
 const KEEP_COLORS = { 'data-keep-colors': true } as object;
 
