@@ -1,20 +1,13 @@
 import React, { useContext } from 'react';
 import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { SafeAreaInsetsContext, initialWindowMetrics } from 'react-native-safe-area-context';
-import { Moon, Palette, Sun } from 'lucide-react-native';
-import { asIs, currentAppearance, cycleAppearance, nextAppearance } from '../theme/appearance';
+import { Moon, Sun } from 'lucide-react-native';
+import { asIs, isDark, setTheme } from '../theme/appearance';
 import { useJarvisChat } from '../jarvis/chat';
 
-/*
- * TEMPORARY: a round button that steps through the three looks, Light →
- * Dark → Studio, so the team can compare them while the design is chosen.
- * Remove it (and its use in ThemedRoot) when a look is picked.
- */
-const NAMES = { light: 'Light', dark: 'Dark', studio: 'Studio' } as const;
-
+/** The round Light / Dark button on the web app (phones use Settings → Appearance) */
 export function ThemeSwitch() {
-  const now = currentAppearance();
-  const dark = now === 'dark';
+  const dark = isDark();
   // Drawn above the app's SafeAreaProvider, so read the insets softly
   const insets = useContext(SafeAreaInsetsContext) ?? initialWindowMetrics?.insets ?? { top: 0, right: 0, bottom: 0, left: 0 };
   const { width } = useWindowDimensions();
@@ -35,15 +28,13 @@ export function ThemeSwitch() {
   return (
     <View pointerEvents="box-none" style={[styles.layer, place]}>
       <Pressable
-        onPress={() => cycleAppearance()}
+        onPress={() => setTheme(dark ? 'light' : 'dark')}
         accessibilityRole="button"
-        accessibilityLabel={`${NAMES[now]} look on. Switch to ${NAMES[nextAppearance(now)]}`}
+        accessibilityLabel={dark ? 'Dark theme on. Switch to Light' : 'Light theme on. Switch to Dark'}
         hitSlop={8}
         style={({ pressed }) => [styles.dot, dark && styles.dotDark, pressed && { transform: [{ scale: 0.9 }] }]}
       >
-        {now === 'studio' ? (
-          <Palette size={15} color="#1D1D1C" strokeWidth={2.2} />
-        ) : dark ? (
+        {dark ? (
           <Moon size={14} color="#B9A8FF" fill="#B9A8FF" />
         ) : (
           <Sun size={15} color="#E0A82E" strokeWidth={2.4} />

@@ -1,5 +1,4 @@
-// Small colour helpers shared by the dark conversion (appearance.ts) and the
-// Studio look (studio.ts).
+// Small colour helpers for the dark conversion (appearance.ts).
 
 export type RGBA = { r: number; g: number; b: number; a: number };
 

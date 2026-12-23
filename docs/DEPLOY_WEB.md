@@ -26,6 +26,6 @@ The script refuses to run if a variable is missing or `EXPO_PUBLIC_PRELAUNCH` is
 contains a secret-looking value. The first run gives a `*.workers.dev` URL.
 
 ## Notes
-- Optional, temporary: `EXPO_PUBLIC_THEME_SWITCH=1` shows the round look button (Light → Dark → Studio) to everyone, for comparing looks. It doesn't turn on the rest of design mode. Leave it out once a look is chosen.
+- `EXPO_PUBLIC_THEME_SWITCH=1` shows the round Light / Dark button on the web app. It doesn't turn on the rest of design mode.
 - `EXPO_PUBLIC_API_URL` has no default on purpose: a build without it throws at runtime.
 - Rollback: redeploy an earlier commit, or use Workers > poststreak-app > Deployments in the dashboard.

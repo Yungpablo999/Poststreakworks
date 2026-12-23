@@ -7,7 +7,6 @@
 export const DESIGN_MODE: boolean =
   __DEV__ || process.env.EXPO_PUBLIC_DESIGN_MODE === '1';
 
-// TEMPORARY: the round look button (Light → Dark → Studio) on its own, without the
-// rest of design mode, so the team can compare the three looks on the live web app.
-// EXPO_PUBLIC_THEME_SWITCH=1 turns it on; remove it once a look is chosen.
+// The round Light / Dark button, on its own without the rest of design mode.
+// The web app is built with EXPO_PUBLIC_THEME_SWITCH=1; phones use Settings → Appearance.
 export const THEME_SWITCH: boolean = DESIGN_MODE || process.env.EXPO_PUBLIC_THEME_SWITCH === '1';
