@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["2Z6K7RYLZ3.com.poststreak.app"],
+        "components": [
+          { "/": "/connect/*", "exclude": true, "comment": "Web sign-in for social accounts stays in the browser" },
+          { "/": "/", "comment": "Open PostStreak from emails" }
+        ]
+      }
+    ]
+  }
+}
