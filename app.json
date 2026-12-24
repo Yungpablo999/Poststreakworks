@@ -78,12 +78,21 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.poststreak.app",
       "usesAppleSignIn": true,
+      "associatedDomains": ["applinks:app.poststreak.app"],
       "config": {
         "usesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.poststreak.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "app.poststreak.app", "path": "/" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.WRITE_EXTERNAL_STORAGE"
