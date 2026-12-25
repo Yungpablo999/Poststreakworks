@@ -29,7 +29,7 @@ import { setAIConsent, useConsent as useAIConsent } from '../config/consent';
 import { isDeleteConfirmed } from '../api/account';
 import { openLegalPage } from '../compliance/legal';
 import { AccountActionsContext } from './accountActions';
-import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED, STAGE_2_ENABLED } from '../config/features';
+import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED, PAYMENTS_TEST, STAGE_2_ENABLED } from '../config/features';
 import { consentStore, useConsent } from '../consent/consentStore';
 import { usePlatforms } from '../hooks/usePlatforms';
 import { useConnect } from '../hooks/useConnect';
@@ -940,6 +940,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
       </GlassCard>
       </>
       )}
+
+      {PAYMENTS_TEST && accountActions.onOpenPlans ? (
+        <>
+          <Text style={styles.section}>Plans</Text>
+          <GlassCard strong radius={22} padding={0}>
+            <LinkRow
+              title="Plans (test mode)"
+              body="Creator, Autopilot and Studio with simulated purchases"
+              testID="open-plans"
+              onPress={() => { tick(); onClose(); accountActions.onOpenPlans?.(); }}
+            />
+          </GlassCard>
+        </>
+      ) : null}
 
       <Text style={styles.section}>Legal</Text>
       <GlassCard strong radius={22} padding={0}>

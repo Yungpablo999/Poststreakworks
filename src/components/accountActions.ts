@@ -7,6 +7,8 @@ export interface AccountActions {
   onLogout?: () => void;
   /** Permanently deletes the account; resolves to an error message, or null when it worked */
   onDeleteAccount?: (typed: string) => Promise<string | null>;
+  /** Opens the Plans page (test mode only, see PAYMENTS_TEST) */
+  onOpenPlans?: () => void;
 }
 
 export const AccountActionsContext = React.createContext<AccountActions>({});

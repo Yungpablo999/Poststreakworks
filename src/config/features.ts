@@ -30,6 +30,14 @@ export const TIKTOK_PUBLIC_POSTING = false;
 // TODO(payments): wire in-app purchase (store prices) before turning this on.
 export const PAYMENTS_ENABLED = false;
 
+/**
+ * Test-mode plans: the Plans page with RevenueCat's Test Store (fake purchases, no money), in
+ * development builds that have EXPO_PUBLIC_REVENUECAT_TEST_KEY. Never on in TestFlight or the
+ * stores: release builds aren't __DEV__, and a Test Store key would crash them anyway.
+ */
+export const PAYMENTS_TEST: boolean =
+  typeof __DEV__ !== 'undefined' && __DEV__ && !!process.env.EXPO_PUBLIC_REVENUECAT_TEST_KEY;
+
 // Beta: while payments are off, every creator can post now and schedule. The Pro gate stays in
 // code behind PAYMENTS_ENABLED, so flipping the flag brings it back with no other change.
 export const isProTier = (tier?: string | null): boolean => tier === 'pro' || tier === 'founding';
@@ -75,7 +83,7 @@ export const PURCHASE_SCREENS = ['jarvis-pro'] as const;
 export const isHiddenScreen = (
   screen: string,
   demoEnabled: boolean = DEMO_SCREENS_ENABLED,
-  paymentsEnabled: boolean = PAYMENTS_ENABLED,
+  paymentsEnabled: boolean = PAYMENTS_ENABLED || PAYMENTS_TEST,
 ): boolean =>
   (!demoEnabled && (DEMO_SCREENS as readonly string[]).includes(screen)) ||
   (!paymentsEnabled && (PURCHASE_SCREENS as readonly string[]).includes(screen));
