@@ -43,6 +43,9 @@ export interface AnimatedCompletionModalProps {
   speechBubble?: string;
   actionText?: string;
   onAction?: () => void;
+  /** An optional second, quieter button under the main one (e.g. "View on TikTok") */
+  secondaryText?: string;
+  onSecondary?: () => void;
   onDismiss: () => void;
   /** The mascot's emotion (worked out from the title when not given) */
   emotion?: Emotion;
@@ -124,6 +127,8 @@ export const AnimatedCompletionModal: React.FC<AnimatedCompletionModalProps> = (
   speechBubble,
   actionText = 'Continue',
   onAction,
+  secondaryText,
+  onSecondary,
   onDismiss,
   emotion,
 }) => {
@@ -272,6 +277,9 @@ export const AnimatedCompletionModal: React.FC<AnimatedCompletionModalProps> = (
                 </Svg>
               }
             />
+            {secondaryText && onSecondary ? (
+              <AppButton title={clean(secondaryText)} variant="quiet" size="md" onPress={onSecondary} style={{ marginTop: 8 }} />
+            ) : null}
           </View>
         </Animated.View>
       </View>

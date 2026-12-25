@@ -42,7 +42,7 @@ import { TikTokSettingsCard } from '../components/composer/TikTokSettingsCard';
 import { YouTubeSettingsCard } from '../components/composer/YouTubeSettingsCard';
 import { toYouTubePostOptions, youtubeFormProblem, type YouTubePrivacyStatus } from '../api/youtube';
 import { captureWithCamera, pickFromLibrary, type PickedMedia } from '../utils/media';
-import { AppState } from 'react-native';
+import { AppState, Linking } from 'react-native';
 import { GlassBackdrop } from '../components/glass/GlassBackdrop';
 import { GlassCard } from '../components/glass/GlassCard';
 import { FitLines } from '../components/ui/FitLines';
@@ -67,7 +67,7 @@ import { describeIdeasError } from '../api/aiIdeas';
 import { usePlatforms } from '../hooks/usePlatforms';
 import { useConnect } from '../hooks/useConnect';
 import { checkInAndSync, refreshStreak } from '../api/streak';
-import { describePostError, describeSummary, labelFor, publishNow, schedulePost, type PostSummary } from '../api/posts';
+import { PLATFORM_HOME, describePostError, describeSummary, labelFor, publishNow, schedulePost, type PostSummary } from '../api/posts';
 import {
   StepHeader,
   PlatformChip,
@@ -405,6 +405,10 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showChatModal, setShowChatModal] = useState(false);
   const [showCelebrationModal, setShowCelebrationModal] = useState(false);
+  // After a post went out: open it on the platform (its app); posts are edited there, not here
+  const [viewLink, setViewLink] = useState<{ label: string; url: string } | null>(null);
+  // Some platforms failed: the composer stays open with the post, set to just those platforms
+  const [retryAfterPost, setRetryAfterPost] = useState(false);
   const [celebrationTitle, setCelebrationTitle] = useState('Post Scheduled!');
   const [celebrationSubtitle, setCelebrationSubtitle] = useState('Your post has been scheduled for Today at 7:30 PM.');
   const [celebrationSpeech, setCelebrationSpeech] = useState('Your post is lined up.');
@@ -888,16 +892,30 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     // The backend counts the streak day itself when a post is published; just show the new number
     if (publishMode === 'now') void refreshStreak();
     if (publishMode === 'now') {
+      const processing = summary.outcomes.filter((o) => o.ok && o.processing).map((o) => labelFor(o.platform));
       setCelebrationTitle('Published Live!');
-      setCelebrationSubtitle(`Your content is live on ${where}.`);
+      setCelebrationSubtitle(
+        processing.length > 0 && processing.length === summary.succeeded.length
+          ? `Sent to ${where}. It shows on your profile in about a minute.`
+          : `Your content is live on ${where}.`,
+      );
       setCelebrationSpeech('Streak preserved! Great consistency today.');
+      const first = summary.succeeded.find((p) => PLATFORM_HOME[p]);
+      setViewLink(first ? { label: `View on ${labelFor(first)}`, url: PLATFORM_HOME[first] } : null);
     } else {
       setCelebrationTitle('Post Scheduled!');
       setCelebrationSubtitle(`Your post is locked in for ${scheduledTime} on ${where}.`);
       setCelebrationSpeech('Your post is lined up.');
     }
     // Some platforms failed: say which, and why (the toast sits behind the modal, so it goes in the subtitle)
-    if (!summary.allOk) setCelebrationSubtitle(describeSummary(summary, publishMode === 'now' ? 'Posted' : 'Scheduled'));
+    if (!summary.allOk) {
+      setCelebrationSubtitle(describeSummary(summary, publishMode === 'now' ? 'Posted' : 'Scheduled'));
+      // Keep the caption, media and format, and drop the platforms it already went to, so a retry
+      // can't post twice
+      formatChosen.current = true;
+      setSelectedPlatforms(summary.failed.map((f) => f.platform));
+      setRetryAfterPost(true);
+    }
     setShowCelebrationModal(true);
   };
 
@@ -1728,9 +1746,19 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           speechBubble={celebrationSpeech}
           badgeText="POST READY"
           streakCount={userProfile?.streakCount || 1}
-          actionText="Keep Editing ➔"
+          // Posted, scheduled, saved or checked in: this post is done, so leave the composer.
+          // Some platforms failed: stay, so the creator can fix it and send it to those
+          actionText={retryAfterPost ? 'Fix and retry' : 'Done'}
+          secondaryText={viewLink?.label}
+          onSecondary={viewLink ? () => void Linking.openURL(viewLink.url).catch(() => undefined) : undefined}
           onDismiss={() => {
             setShowCelebrationModal(false);
+            setViewLink(null);
+            if (retryAfterPost) {
+              setRetryAfterPost(false);
+              return;
+            }
+            onBack();
           }}
         />
       </View>

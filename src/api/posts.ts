@@ -71,9 +71,21 @@ export interface PostOutcome {
   platform: string;
   ok: boolean;
   postId?: string;
+  /** The platform took the post and is still processing it (TikTok); the server follows it */
+  processing?: boolean;
   /** Short, user-facing; set when ok is false */
   message?: string;
 }
+
+/** Where to see a post after it went out: the platform's own app or site (its home, not the post) */
+export const PLATFORM_HOME: Record<string, string> = {
+  tiktok: 'https://www.tiktok.com/',
+  instagram: 'https://www.instagram.com/',
+  youtube: 'https://studio.youtube.com/',
+  facebook: 'https://www.facebook.com/',
+  threads: 'https://www.threads.net/',
+  linkedin: 'https://www.linkedin.com/feed/',
+};
 
 export interface PostSummary {
   outcomes: PostOutcome[];
@@ -290,13 +302,13 @@ export async function publishNow(input: PublishInput, deps: PostDeps = defaultDe
     }
     try {
       const mediaKey = await uploadFor(platform, media, loaded, deps);
-      const res = await deps.post<{ postId?: string }>('/api/post/now', {
+      const res = await deps.post<{ postId?: string; processing?: boolean }>('/api/post/now', {
         content,
         platform,
         ...(mediaKey ? { mediaKey } : {}),
         ...optionsFor(platform, tiktok, youtube),
       });
-      outcomes.push({ platform, ok: true, postId: res?.postId });
+      outcomes.push({ platform, ok: true, postId: res?.postId, ...(res?.processing === true ? { processing: true } : {}) });
     } catch (e) {
       if (isSignedOut(e)) signedOut = true;
       outcomes.push({ platform, ok: false, message: describePostError(e, platform) });
