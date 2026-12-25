@@ -1,0 +1,14 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.poststreak.app",
+      "sha256_cert_fingerprints": [
+        "1B:22:6A:8A:EA:91:83:EF:C0:88:10:C0:5B:8D:4C:F8:33:19:DD:A5:E1:54:DF:5E:D9:03:C6:93:49:5A:DF:B9",
+        "D6:71:45:4F:22:3D:93:F8:DC:28:49:A6:BB:36:87:F4:CF:AE:EA:36:61:40:71:D2:EE:C9:54:62:82:5E:4A:E0",
+        "08:2C:A2:DA:86:3B:BD:CC:81:29:4E:52:32:D0:DB:FF:B0:EB:8A:82:87:6F:A4:83:7F:20:B5:EE:AB:D7:5B:36"
+      ]
+    }
+  }
+]
