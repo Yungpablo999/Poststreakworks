@@ -37,12 +37,12 @@ export const PLAN_COPY: Record<PaidPlan, { name: string; line: string; perks: st
   autopilot: {
     name: 'Autopilot',
     line: 'Ghost posts for you',
-    perks: ['Everything in Creator', '2,000 AI credits a month', 'Ghost autopilot', '20 voice-overs a month'],
+    perks: ['Everything in Creator', '2,000 AI credits a month', 'Ghost autopilot'],
   },
   studio: {
     name: 'Studio',
     line: 'For high-volume creators',
-    perks: ['Everything in Autopilot', '6,000 AI credits a month', '100 voice-overs a month'],
+    perks: ['Everything in Autopilot', '6,000 AI credits a month'],
   },
 };
 
