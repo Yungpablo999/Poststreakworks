@@ -407,6 +407,8 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   const [showCelebrationModal, setShowCelebrationModal] = useState(false);
   // After a post went out: open it on the platform (its app); posts are edited there, not here
   const [viewLink, setViewLink] = useState<{ label: string; url: string } | null>(null);
+  // Some platforms failed: the composer stays open with the post, set to just those platforms
+  const [retryAfterPost, setRetryAfterPost] = useState(false);
   const [celebrationTitle, setCelebrationTitle] = useState('Post Scheduled!');
   const [celebrationSubtitle, setCelebrationSubtitle] = useState('Your post has been scheduled for Today at 7:30 PM.');
   const [celebrationSpeech, setCelebrationSpeech] = useState('Your post is lined up.');
@@ -906,7 +908,14 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
       setCelebrationSpeech('Your post is lined up.');
     }
     // Some platforms failed: say which, and why (the toast sits behind the modal, so it goes in the subtitle)
-    if (!summary.allOk) setCelebrationSubtitle(describeSummary(summary, publishMode === 'now' ? 'Posted' : 'Scheduled'));
+    if (!summary.allOk) {
+      setCelebrationSubtitle(describeSummary(summary, publishMode === 'now' ? 'Posted' : 'Scheduled'));
+      // Keep the caption, media and format, and drop the platforms it already went to, so a retry
+      // can't post twice
+      formatChosen.current = true;
+      setSelectedPlatforms(summary.failed.map((f) => f.platform));
+      setRetryAfterPost(true);
+    }
     setShowCelebrationModal(true);
   };
 
@@ -1737,13 +1746,18 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
           speechBubble={celebrationSpeech}
           badgeText="POST READY"
           streakCount={userProfile?.streakCount || 1}
-          // Posted, scheduled, saved or checked in: this post is done, so leave the composer
-          actionText="Done"
+          // Posted, scheduled, saved or checked in: this post is done, so leave the composer.
+          // Some platforms failed: stay, so the creator can fix it and send it to those
+          actionText={retryAfterPost ? 'Fix and retry' : 'Done'}
           secondaryText={viewLink?.label}
           onSecondary={viewLink ? () => void Linking.openURL(viewLink.url).catch(() => undefined) : undefined}
           onDismiss={() => {
             setShowCelebrationModal(false);
             setViewLink(null);
+            if (retryAfterPost) {
+              setRetryAfterPost(false);
+              return;
+            }
             onBack();
           }}
         />

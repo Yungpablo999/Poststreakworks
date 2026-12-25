@@ -10,8 +10,15 @@ const composer = readFileSync(join(__dirname, '..', 'screens', 'PostComposerScre
 describe('composer after posting', () => {
   it('says Done and leaves instead of "Keep Editing"', () => {
     expect(composer).not.toMatch(/Keep Editing/);
-    expect(composer).toMatch(/actionText="Done"/);
-    expect(composer).toMatch(/setShowCelebrationModal\(false\);\s*setViewLink\(null\);\s*onBack\(\);/);
+    expect(composer).toMatch(/actionText=\{retryAfterPost \? 'Fix and retry' : 'Done'\}/);
+    expect(composer).toMatch(/setViewLink\(null\);\s*if \(retryAfterPost\) \{\s*setRetryAfterPost\(false\);\s*return;\s*\}\s*onBack\(\);/);
+  });
+
+  it('keeps the post open for just the failed platforms when only some went out', () => {
+    const partial = composer.match(/if \(!summary\.allOk\) \{([\s\S]*?)\n    \}/)?.[1] ?? '';
+    expect(partial).toMatch(/setSelectedPlatforms\(summary\.failed\.map\(\(f\) => f\.platform\)\)/);
+    expect(partial).toMatch(/formatChosen\.current = true/);
+    expect(partial).toMatch(/setRetryAfterPost\(true\)/);
   });
 
   it('offers to view the post on each platform it can go to', () => {
