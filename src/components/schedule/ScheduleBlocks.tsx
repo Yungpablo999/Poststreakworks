@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { formatHour, type BestTime } from '../../api/bestTime';
 import { LiveMascot } from '../mascot/LiveMascot';
 import { View, Pressable, StyleSheet, Platform, type LayoutChangeEvent } from 'react-native';
 import Animated, {
@@ -260,15 +261,44 @@ export function PlatformMixCard({ mix }: { mix: { platform: string; count: numbe
   );
 }
 
-// ─── A common posting time (general advice: the app has no audience data to pick one from) ───────────────────────────────────────────────────────
-export function BestTimeCard({ orb, time, isNewUser, onUse }: { orb: React.ReactNode; time: string; isNewUser: boolean; onUse: () => void }) {
+// ─── Best time: the creator's own (when "Suggest my best time" is on), else a general tip ─────
+// `personal` comes from GET /api/schedule/best-time. Without it (switch off, not loaded, or the
+// backend can't answer) the card stays the honest general tip.
+export function BestTimeCard({
+  orb,
+  time,
+  isNewUser,
+  onUse,
+  personal,
+}: {
+  orb: React.ReactNode;
+  time: string;
+  isNewUser: boolean;
+  onUse: () => void;
+  personal?: BestTime | null;
+}) {
+  const own = personal?.enabled ? personal : null;
+  const waiting = own !== null && own.hour === null;
+  const eyebrow = own ? 'YOUR BEST TIME' : 'GENERAL TIP';
+  const title = own
+    ? waiting
+      ? 'Not enough posts yet'
+      : 'When you post most'
+    : isNewUser
+      ? 'A popular time for your first post'
+      : 'A popular time to post';
+  const sub = own
+    ? waiting
+      ? `We'll suggest a time once you've posted ${own.minPosts} times. ${own.basedOn} so far.`
+      : `Based on your last ${own.basedOn} published posts. Not audience data.`
+    : 'Evenings are busy on most apps. Not based on your own stats.';
   return (
     <GlassCard strong radius={26} padding={20}>
       <View style={styles.row}>
         {orb}
         <View style={styles.flex}>
-          <Text style={styles.eyebrow}>GENERAL TIP</Text>
-          <Text style={styles.cardTitle}>{isNewUser ? 'A popular time for your first post' : 'A popular time to post'}</Text>
+          <Text style={styles.eyebrow}>{eyebrow}</Text>
+          <Text style={styles.cardTitle}>{title}</Text>
         </View>
       </View>
       <View style={styles.timeBox}>
@@ -276,10 +306,10 @@ export function BestTimeCard({ orb, time, isNewUser, onUse }: { orb: React.React
           <Circle cx="12" cy="12" r="9" stroke={ds.purple} strokeWidth={2.2} />
           <Path d="M12 7v5l3 2" stroke={ds.purple} strokeWidth={2.2} strokeLinecap="round" />
         </Svg>
-        <Text style={styles.timeBig}>{time}</Text>
-        <Text style={styles.timeSub}>Evenings are busy on most apps. Not based on your own stats.</Text>
+        {waiting ? null : <Text style={styles.timeBig}>{own && own.hour !== null ? formatHour(own.hour) : time}</Text>}
+        <Text style={styles.timeSub}>{sub}</Text>
       </View>
-      <AppButton title="Use this time" variant="quiet" onPress={onUse} />
+      <AppButton title={waiting ? 'Schedule a post' : 'Use this time'} variant="quiet" onPress={onUse} />
     </GlassCard>
   );
 }
