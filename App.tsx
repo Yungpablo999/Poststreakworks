@@ -93,7 +93,7 @@ import { useWidgetLink } from './src/widget/useWidgetLink';
 import { JarvisChatPanel, JarvisLauncher } from './src/components/jarvis/JarvisChat';
 import { GhostTour } from './src/components/tour/GhostTour';
 import { setTourNavigator, startTour } from './src/tour/tour';
-import { closeJarvis, setGhostHands, setJarvisContext, type GhostPlace } from './src/jarvis/chat';
+import { closeJarvis, forgetJarvis, setGhostHands, setJarvisContext, type GhostPlace } from './src/jarvis/chat';
 import { IS_WEB_APP, useBreakpoint, useWebSidebar } from './src/hooks/useBreakpoint';
 import { MobileWebBar } from './src/components/web/MobileWebBar';
 import { BleedContext, GlassBackdrop } from './src/components/glass/GlassBackdrop';
@@ -356,7 +356,7 @@ export default function App() {
     // Ghost's tour visits the main pages
     setTourNavigator((page) => navigateTo(page));
     // Jarvis's chat sends Ghost to the same places, or to start a post
-    setGhostHands({ open: openPlace, compose: (title) => openBlankComposer(title) });
+    setGhostHands({ open: openPlace, compose: openReadyComposer });
     return () => {
       setNotificationHandler(null);
       setGhostHands(null);
@@ -615,6 +615,7 @@ export default function App() {
       setAgeGate(false);
       appliedIdentity.current = null;
       resetStreak();
+      forgetJarvis();
       setUserProfile((prev) => ({
         ...prev,
         name: '',
@@ -912,6 +913,13 @@ export default function App() {
     navigateTo('composer');
   };
   setComposerOpener(openBlankComposer);
+  // From Jarvis's chat: the composer opens with the caption he wrote, not just the topic
+  const openReadyComposer = (title: string, ready?: { caption?: string; tags?: string[]; platform?: string }) => {
+    openBlankComposer(title);
+    if (!ready?.caption) return;
+    setComposerIdeaGoal({ caption: ready.caption, tags: ready.tags });
+    if (ready.platform) setComposerIdeaPlatform(ready.platform);
+  };
 
   // The iPhone widget: keep it on the real streak, and open what a tap on it asks for
   React.useEffect(() => watchStreakWidget(), []);

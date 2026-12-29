@@ -477,7 +477,8 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     if (!ideaGoal) return;
     if (ideaGoal.caption) {
       setCaption(ideaGoal.caption);
-      if (ideaGoal.tags?.length) setTags(ideaGoal.tags);
+      // Also when there are none: the sample hashtags must not go out with a real caption
+      setTags(ideaGoal.tags ?? []);
       return;
     }
     if (!ideaGoal.goal || !ideaTitle) return;
