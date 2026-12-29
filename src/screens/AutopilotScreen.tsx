@@ -337,7 +337,7 @@ export const AutopilotScreen: React.FC<AutopilotScreenProps> = ({
                           <Text style={styles.hint}>Couldn’t write this one. Try again in a moment.</Text>
                         </GlassCard>
                       ))}
-                      {result.generated.length > 0 && <Text style={styles.footnote}>{result.mode === 'auto' ? 'Approve or discard each one under “Waiting for your OK” in Home or Schedule. Nothing is scheduled until you do.' : 'Review your drafts in the queue.'}</Text>}
+                      {result.generated.length > 0 && <Text style={styles.footnote}>{result.mode === 'auto' ? 'Approve or discard each one under “Waiting for your OK” in Home or Schedule. Nothing is scheduled until you do.' : 'They are in your drafts, under Create. Edit, copy or schedule them there.'}</Text>}
                     </View>
                   </Animated.View>
                 )}
