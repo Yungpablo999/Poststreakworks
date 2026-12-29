@@ -351,9 +351,8 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   const [hasThumbnail, setHasThumbnail] = useState(false);
 
   // Caption & Tone State
-  const [caption, setCaption] = useState(
-    'I used to wait until everything was perfect before posting. That slowed me down more than anything. Consistency got easier when I started posting small lessons instead of waiting for perfect ideas.'
-  );
+  // Starts empty: only the creator, or something they asked Jarvis for, ever fills it
+  const [caption, setCaption] = useState('');
   const [captionTone, setCaptionTone] = useState<'Helpful' | 'Viral' | 'Story'>('Helpful');
   const [captionCta, setCaptionCta] = useState<'Ask Question' | 'Save Post' | 'Share Thoughts'>('Ask Question');
   const [aiEditsLeft, setAiEditsLeft] = useState(3);
@@ -362,11 +361,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
 
   // Hashtag ideas: optional suggestions only. None is posted unless the creator taps it, which
   // writes it into the caption text (platform rules: no preset or promotional text on their post).
-  const [tags, setTags] = useState<string[]>([
-    '#CreatorTips',
-    '#ContentCreation',
-    '#Consistency',
-  ]);
+  const [tags, setTags] = useState<string[]>([]);
   const [newTagInput, setNewTagInput] = useState('');
   const [showAddTagInput, setShowAddTagInput] = useState(false);
 
@@ -426,49 +421,8 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   const contentH = useRef(0);
   const viewportH = useRef(0);
 
-  // Sync prop changes for frictionless idea adoption
   useEffect(() => {
-    if (ideaTitle) {
-      setCurrentIdea(ideaTitle);
-      const lower = ideaTitle.toLowerCase();
-      if (
-        lower.includes('story') ||
-        lower.includes('lesson') ||
-        lower.includes('wish i knew') ||
-        lower.includes('mistake') ||
-        lower.includes('storyteller') ||
-        lower.includes('started creating')
-      ) {
-        setCaption(
-          'When I first started creating content, I delayed posting for months waiting for everything to be perfect.\n\nWhen I finally hit record on my phone and shared one honest lesson, my 3rd video hit 50k views.\n\nKey takeaway: Storytelling and consistency beat high production every time.\n\nWhat is one lesson you learned the hard way? Drop it below 👇'
-        );
-        setCaptionTone('Story');
-        setCaptionCta('Ask Question');
-        setTags(['#CreatorJourney', '#Storytelling', '#LessonsLearned']);
-        setSelectedFormat('short_video');
-      } else if (lower.includes('habits')) {
-        setCaption(
-          '3 simple creator habits that helped me post 5x faster:\n1. Batch recording my talking points\n2. Reusing proven hooks\n3. Focusing on 1 key takeaway per post.\n\nWhich of these are you trying next?'
-        );
-        setCaptionTone('Helpful');
-        setCaptionCta('Ask Question');
-        setTags(['#CreatorTips', '#Habits', '#Consistency']);
-      } else if (lower.includes('planning')) {
-        setCaption(
-          'My simple 3-step content planning routine that saves me 4+ hours every week:\n1. Brainstorm 5 pain points\n2. Outline in bullet points\n3. Schedule for peak engagement windows.\n\nSave this for your next planning session!'
-        );
-        setCaptionTone('Helpful');
-        setCaptionCta('Save Post');
-        setTags(['#ContentPlanning', '#CreatorWorkflow', '#GetSaves']);
-      } else if (lower.includes('viral') || lower.includes('hook')) {
-        setCaption(
-          'Stop scrolling if you want to grow as a creator this month.\n\nThe #1 shift that changed my reach wasn’t the algorithm—it was hooking the viewer in the first 2 seconds.\n\nSave this framework for your next post!'
-        );
-        setCaptionTone('Viral');
-        setCaptionCta('Save Post');
-        setTags(['#ViralHooks', '#CreatorGrowth', '#ContentTips']);
-      }
-    }
+    if (ideaTitle) setCurrentIdea(ideaTitle);
   }, [ideaTitle]);
 
   // Idea picked on the Ideas page with a goal: write the caption for that goal

@@ -30,10 +30,14 @@ export interface BrainView {
   /** null: this creator has not answered yet */
   answers: ServerAnswers | null;
   learnFromPosts: boolean;
+  /** AI is off for this creator on the server too; missing from a backend that can't keep it yet */
+  aiPaused?: boolean;
 }
 export interface BrainApi {
   get: () => Promise<BrainView>;
   put: (body: { answers: ServerAnswers; learnFromPosts?: boolean }) => Promise<unknown>;
+  /** The switches on their own. Never makes the backend call AI. */
+  patch: (body: { learnFromPosts?: boolean; aiPaused?: boolean }) => Promise<unknown>;
 }
 
 export interface CreatorBrain {
@@ -104,6 +108,8 @@ export function createBrainSync(deps: {
   api: BrainApi;
   storage: { read: () => Promise<string | null>; write: (value: string) => Promise<void> };
   aiAllowed: () => boolean;
+  /** The creator said no to AI (not the same as not having been asked) */
+  aiDeclined: () => boolean;
   english: () => 'uk' | 'us';
   /** The last person's answers were cleared: forget the rest that was theirs */
   onForget?: () => void;
@@ -162,6 +168,14 @@ export function createBrainSync(deps: {
       const mineOnly = Object.fromEntries(state.edited.map((f) => [f, state[f]])) as Partial<CreatorBrain>;
       if (server) set({ ...fromServer({ answers: server, learnFromPosts: view.learnFromPosts }), ...mineOnly, fresh: false, known: true });
       else set({ known: true });
+
+      // The creator's yes or no to AI, for work the server does on its own. Failing holds nothing back:
+      // it is compared again at the next start.
+      const paused = deps.aiDeclined() ? true : deps.aiAllowed() ? false : view.aiPaused;
+      if (server && view.aiPaused !== undefined && paused !== view.aiPaused) {
+        await deps.api.patch({ aiPaused: paused }).catch(() => {});
+        if (mine !== person) return;
+      }
       if (!state.fresh && !state.edited.length) return;
 
       const sent = edits;
@@ -169,6 +183,11 @@ export function createBrainSync(deps: {
       const learnOnly = server !== null && state.edited.every((f) => f === 'learn');
       if (learnOnly && learn.learnFromPosts === undefined) {
         set({ edited: [] }); // switched and switched back
+        return;
+      }
+      if (learnOnly && view.aiPaused !== undefined) {
+        await deps.api.patch(learn);
+        if (mine === person && sent === edits) set({ edited: [] });
         return;
       }
       if (!deps.aiAllowed()) {
@@ -209,6 +228,12 @@ export function createBrainSync(deps: {
   }
 
   return {
+    /** AI was switched on or off: tell the backend, and send what was waiting for a yes */
+    aiChoiceChanged() {
+      if (!state.owner) return;
+      set({ known: false });
+      sync();
+    },
     get: () => state,
     subscribe: (l: () => void) => {
       listeners.add(l);

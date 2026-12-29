@@ -26,6 +26,7 @@ const get = () => state;
 /** For code outside React */
 export const subscribeConsent = subscribe;
 export const aiConsentGranted = () => state.ai === 'granted';
+export const aiConsentDeclined = () => state.ai === 'declined';
 
 export function useConsent() {
   return useSyncExternalStore(subscribe, get, get);

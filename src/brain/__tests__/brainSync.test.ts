@@ -6,12 +6,16 @@ const view = (answers: ServerAnswers | null = null, learnFromPosts = true): Brai
 function setup(opts: { saved?: unknown; server?: BrainView; ai?: boolean } = {}) {
   const disk: { value: string | null } = { value: opts.saved ? JSON.stringify(opts.saved) : null };
   const server = { view: opts.server ?? view() };
-  const allowed = { ai: opts.ai ?? true };
+  const allowed = { ai: opts.ai ?? true, declined: false };
   const onForget = jest.fn();
   const api = {
     get: jest.fn<Promise<BrainView>, []>(async () => server.view),
     put: jest.fn<Promise<unknown>, [Parameters<BrainApi['put']>[0]]>(async (body) => {
       server.view = view(body.answers, body.learnFromPosts ?? server.view.learnFromPosts);
+      return {};
+    }),
+    patch: jest.fn<Promise<unknown>, [Parameters<BrainApi['patch']>[0]]>(async (body) => {
+      server.view = { ...server.view, ...body };
       return {};
     }),
   };
@@ -20,6 +24,7 @@ function setup(opts: { saved?: unknown; server?: BrainView; ai?: boolean } = {})
       api,
       storage: { read: async () => disk.value, write: async (v) => void (disk.value = v) },
       aiAllowed: () => allowed.ai,
+      aiDeclined: () => allowed.declined,
       english: () => 'uk',
       onForget,
     });
@@ -339,4 +344,53 @@ it('stays inside the backend’s limits', async () => {
   expect(answers.niches).toEqual(['x'.repeat(40), 'Food', 'Music & Dance']);
   expect(answers.pillars).toHaveLength(5);
   answers.pillars!.forEach((p) => expect(p.length).toBeLessThanOrEqual(60));
+});
+
+describe('with a backend that takes the switches on their own', () => {
+  const known = (over: Partial<BrainView> = {}): BrainView => ({ answers: saved, learnFromPosts: true, aiPaused: false, ...over });
+
+  it('the learning switch goes alone, so nothing is rebuilt', async () => {
+    const { brain, api } = setup({ server: known(), ai: false });
+    brain.signedIn('u1');
+    await brain.settled();
+    brain.save({ learn: false });
+    await brain.settled();
+    expect(api.patch).toHaveBeenCalledWith({ learnFromPosts: false });
+    expect(api.put).not.toHaveBeenCalled();
+    expect(brain.get().edited).toEqual([]);
+  });
+
+  it('switching AI off, and on again, reaches the account', async () => {
+    const { brain, api, allowed } = setup({ server: known() });
+    brain.signedIn('u1');
+    await brain.settled();
+    expect(api.patch).not.toHaveBeenCalled();
+    Object.assign(allowed, { ai: false, declined: true });
+    brain.aiChoiceChanged();
+    await brain.settled();
+    expect(api.patch).toHaveBeenLastCalledWith({ aiPaused: true });
+    Object.assign(allowed, { ai: true, declined: false });
+    brain.aiChoiceChanged();
+    await brain.settled();
+    expect(api.patch).toHaveBeenLastCalledWith({ aiPaused: false });
+  });
+
+  it('not asked yet is not a no', async () => {
+    const { brain, api } = setup({ server: known(), ai: false });
+    brain.signedIn('u1');
+    await brain.settled();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
+  it('a failure there does not hold back anything else, and is tried at the next start', async () => {
+    const s = setup({ server: known({ aiPaused: true }) });
+    s.api.patch.mockRejectedValueOnce(new Error('503'));
+    s.brain.signedIn('u1');
+    await s.brain.settled();
+    expect(s.brain.get().niches).toEqual(['food']);
+    const restarted = s.make();
+    restarted.signedIn('u1');
+    await restarted.settled();
+    expect(s.api.patch).toHaveBeenCalledTimes(2);
+  });
 });

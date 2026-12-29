@@ -27,6 +27,6 @@ export const api = {
     fetchJson<T>(authFetch, path, { ...options, method: 'PUT', body }),
   patch: <T>(path: string, body: unknown, options?: Omit<AuthFetchOptions, 'method' | 'body'>) =>
     fetchJson<T>(authFetch, path, { ...options, method: 'PATCH', body }),
-  delete: <T>(path: string, options?: Omit<AuthFetchOptions, 'method' | 'body'>) =>
+  delete: <T>(path: string, options?: Omit<AuthFetchOptions, 'method'>) =>
     fetchJson<T>(authFetch, path, { ...options, method: 'DELETE' }),
 };
