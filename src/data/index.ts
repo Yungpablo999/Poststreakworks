@@ -30,6 +30,9 @@ export interface CheckInStreak {
   countedToday?: boolean;
 }
 
+/** The day a check-in counts for, as the backend dates it (YYYY-MM-DD, Africa/Lagos) */
+const lagosDate = (now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(now);
+
 const mondayFirstIndex = (date: Date) => (date.getDay() + 6) % 7;
 
 function initialCheckInStreak(persona: Persona): CheckInStreak {
@@ -97,6 +100,8 @@ export function checkInToday(persona: Persona): CheckInStreak {
     react('checkIn');
     return realView!;
   }
+  // Tapped before the real days have loaded: keep the tick when they arrive
+  localCheckInDay = lagosDate(new Date());
   const week = [...current.week];
   week[current.todayIndex] = true;
   checkInStore[persona] = { ...current, week, checkedInToday: true, currentDays: current.currentDays + 1 };
@@ -111,6 +116,11 @@ export function undoCheckInToday(): void {
   for (const persona of Object.keys(checkInStore) as Persona[]) delete checkInStore[persona];
   rebuildRealView();
   checkInListeners.forEach((listener) => listener());
+}
+
+/** A demo-mode tap was never saved: it must not show as done once someone signs in */
+export function forgetUnsavedTap(): void {
+  if (!real) localCheckInDay = null;
 }
 
 export function subscribeToCheckIns(listener: () => void): () => void {
@@ -400,7 +410,8 @@ export function getCalendarMonth(persona: Persona, year: number, month: number):
     const isToday = diff === 0;
     const isPast = diff < 0;
 
-    const checkedIn = isToday ? streak.checkedInToday : isPast && (realDays ? realDays.has(dayKey(date)) : (persona === 'returning' || hasRealCheckInStreak()) && -diff <= priorRun);
+    // The phone's today can be a day behind the backend's (late evening west of Lagos): show either
+    const checkedIn = isToday ? streak.checkedInToday || !!realDays?.has(dayKey(date)) : isPast && (realDays ? realDays.has(dayKey(date)) : (persona === 'returning' || hasRealCheckInStreak()) && -diff <= priorRun);
 
     const posts: CalendarPost[] = [];
     if (persona === 'returning') {

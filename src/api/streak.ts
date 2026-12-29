@@ -1,7 +1,7 @@
 import { api } from './authFetch';
 import { getSupabase } from '../auth/supabase';
-import { checkInToday, getCheckInStreak, hasRealCheckInStreak, setRealCheckInStreak, undoCheckInToday, type CheckInStreak, type Persona } from '../data';
-import { checkInView, mapStreakRow, STREAK_COLUMNS, type StreakRow, type StreakSnapshot } from './streakMapping';
+import { checkInToday, getCheckInStreak, hasRealCheckInStreak, setRealCheckInStreak, undoCheckInToday, forgetUnsavedTap, type CheckInStreak, type Persona } from '../data';
+import { checkInView, mapStreakRow, STREAK_COLUMNS, watDate, type StreakRow, type StreakSnapshot } from './streakMapping';
 
 export * from './streakMapping';
 
@@ -96,9 +96,12 @@ export function refreshStreak(): Promise<void> {
   return inFlight;
 }
 
+/** True once the day has changed since the streak was loaded: yesterday's tick must not hide today's button */
+export const isStreakFromAnotherDay = (now: Date = new Date()): boolean => state.snapshot !== null && state.snapshot.today !== watDate(now);
+
 /** Refreshes unless it was loaded in the last `maxAgeMs` (screens call this on mount) */
 export function refreshStreakIfStale(maxAgeMs = 60_000): Promise<void> {
-  if (state.loaded && !state.error && Date.now() - lastLoadedAt < maxAgeMs) return Promise.resolve();
+  if (state.loaded && !state.error && !isStreakFromAnotherDay() && Date.now() - lastLoadedAt < maxAgeMs) return Promise.resolve();
   return refreshStreak();
 }
 
@@ -122,26 +125,34 @@ export const CHECK_IN_NOT_SAVED = "That check-in didn't save. Check your connect
 const RETRY_AFTER_MS = 1500;
 
 /** Saves today's check-in, trying twice. If it still fails the tick comes off, so it never looks saved when it isn't. */
-async function saveCheckIn(): Promise<void> {
+async function saveCheckIn(): Promise<CheckInSyncResult> {
   const mine = run;
   if (!hasRealCheckInStreak()) {
     const { data } = await getSupabase().auth.getSession();
-    if (!data.session) return; // demo mode: nothing to save it to
+    if (!data.session) {
+      forgetUnsavedTap();
+      return { ok: true };
+    } // demo mode: nothing to save it to
   }
   let result = await sendCheckIn();
   if (!result.ok) {
     await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS));
-    if (mine !== run) return;
+    if (mine !== run) return result;
     result = await sendCheckIn();
   }
-  if (mine !== run) return;
+  if (mine !== run) return result;
   if (result.ok) {
     if (!hasRealCheckInStreak()) void refreshStreak();
-    return;
+    return result;
   }
   undoCheckInToday();
   setState({ checkInError: CHECK_IN_NOT_SAVED });
+  return { ok: false, error: CHECK_IN_NOT_SAVED };
 }
+
+/** The save behind the last tap, so whoever offered the tap can wait for it */
+let saving: Promise<CheckInSyncResult> = Promise.resolve({ ok: true });
+export const checkInSaved = () => saving;
 
 /**
  * The check-in tap: the local cheer first (instant), then the backend record for a signed-in creator.
@@ -152,7 +163,7 @@ export function checkInAndSync(persona: Persona): CheckInStreak {
   const result = checkInToday(persona);
   if (!alreadyDone) {
     setState({ checkInError: null });
-    void saveCheckIn().catch(() => {});
+    saving = saveCheckIn().catch(() => ({ ok: false as const, error: CHECK_IN_NOT_SAVED }));
   }
   return result;
 }
