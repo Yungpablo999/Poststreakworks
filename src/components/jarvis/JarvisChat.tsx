@@ -133,7 +133,7 @@ function Chat({ docked, top }: { docked: boolean; top: number }) {
   }, [messages.length, messages[messages.length - 1]?.text.length, thinking]);
 
   const send = (q = text) => {
-    if (!q.trim()) return;
+    if (!q.trim() || thinking) return; // keep what they typed until Jarvis is free
     ask(q);
     setText('');
   };

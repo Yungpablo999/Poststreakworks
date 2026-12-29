@@ -1,6 +1,9 @@
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../../mascot/mascot', () => ({ express: jest.fn(), react: jest.fn() }));
-jest.mock('../../api/streak', () => ({ checkInAndSync: jest.fn(), refreshStreak: jest.fn() }));
+const mockCheckInSaved = jest.fn();
+jest.mock('../../api/streak', () => ({ checkInAndSync: jest.fn(), refreshStreak: jest.fn(), checkInSaved: () => mockCheckInSaved() }));
+const mockQueue: { posts: unknown[] } = { posts: [] };
+jest.mock('../../api/queue', () => ({ ...jest.requireActual('../../api/queueMapping'), getQueueState: () => mockQueue, refreshQueue: async () => {} }));
 const mockSave = jest.fn();
 const mockRefresh = jest.fn();
 jest.mock('../../hooks/useDrafts', () => ({ draftsStore: { save: (...a: unknown[]) => mockSave(...a), refresh: () => mockRefresh() } }));
@@ -116,6 +119,18 @@ describe('jobs that really happen', () => {
     expect(state().tasks[task.id]).toBe('done');
     expect(state().taskErrors[task.id]).toBeUndefined();
   });
+  it('a check-in from the chat says done only when it saved', async () => {
+    const task = chat.tasksFor('check me in', 'Sure')[0];
+    mockCheckInSaved.mockResolvedValueOnce({ ok: false, error: "Didn't save." });
+    chat.runTask(task);
+    await flush();
+    expect(state().tasks[task.id]).toBe('idle');
+    expect(state().taskErrors[task.id]).toBe("Didn't save.");
+    mockCheckInSaved.mockResolvedValueOnce({ ok: true });
+    chat.runTask(task);
+    await flush();
+    expect(state().tasks[task.id]).toBe('done');
+  });
   it('saving goes to the real drafts', async () => {
     mockSave.mockResolvedValue({ ok: true });
     chat.runTask(chat.cardTasks(POST, 'k')[1]);
@@ -144,6 +159,42 @@ describe('saved chats', () => {
     await flush();
     expect(mockChats.open).not.toHaveBeenCalled();
     expect(state().messages.at(-1)!.text).toBe('Answer');
+  });
+  it('a question sent while the last chat itself loads stays on screen', async () => {
+    let open!: (v: unknown) => void;
+    mockChats.list.mockResolvedValue([row('c1')]);
+    mockChats.open.mockReturnValue(new Promise((r) => (open = r)));
+    askMock.mockResolvedValue('Answer');
+    chat.openJarvis();
+    await flush();
+    chat.ask('mine');
+    open(saved);
+    await flush();
+    expect(state().messages.map((m) => m.text).slice(1)).toEqual(['mine', 'Answer']);
+    expect(state().chatId).toBeNull();
+    expect(state().history.loading).toBe(false);
+  });
+  it('a post already scheduled from a reopened chat cannot be scheduled again', async () => {
+    mockQueue.posts = [{ status: 'scheduled', platform: 'linkedin', title: 'Hello', at: Date.parse('2099-01-02T18:00:00.000Z') }];
+    mockChats.open.mockResolvedValue({ chat: row('c1'), messages: [{ id: 'm2', role: 'assistant', content: '', cards: [PLAN], created_at: '' }] });
+    await chat.openSavedChat('c1');
+    await flush();
+    expect(state().tasks['m2-0-go']).toBe('done');
+    chat.runTask(chat.cardTasks(PLAN, 'm2-0')[0]);
+    expect(mockSchedule).not.toHaveBeenCalled();
+    mockQueue.posts = [];
+  });
+  it('an older backend without saved chats says so, once, without a retry loop', async () => {
+    mockChats.list.mockRejectedValue(Object.assign(new Error('404'), { status: 404 }));
+    chat.toggleHistory(true);
+    await flush();
+    expect(state().history.error).toMatch(/aren't available yet/);
+  });
+  it('trying again after a failed answer carries on in the same saved chat', async () => {
+    askMock.mockRejectedValueOnce(Object.assign(new Error('502'), { status: 502, body: { chatId: 'c9' } }));
+    chat.ask('hello');
+    await flush();
+    expect(state().chatId).toBe('c9');
   });
   it('signing out forgets everything', async () => {
     mockChats.list.mockResolvedValue([row('c1')]);

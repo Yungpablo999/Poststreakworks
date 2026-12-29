@@ -93,6 +93,7 @@ import { useWidgetLink } from './src/widget/useWidgetLink';
 import { JarvisChatPanel, JarvisLauncher } from './src/components/jarvis/JarvisChat';
 import { GhostTour } from './src/components/tour/GhostTour';
 import { setTourNavigator, startTour } from './src/tour/tour';
+import { draftsStore } from './src/hooks/useDrafts';
 import { closeJarvis, forgetJarvis, setGhostHands, setJarvisContext, type GhostPlace } from './src/jarvis/chat';
 import { IS_WEB_APP, useBreakpoint, useWebSidebar } from './src/hooks/useBreakpoint';
 import { MobileWebBar } from './src/components/web/MobileWebBar';
@@ -616,6 +617,7 @@ export default function App() {
       appliedIdentity.current = null;
       resetStreak();
       forgetJarvis();
+      draftsStore.reset(); // Jarvis can fill it before any screen has
       setUserProfile((prev) => ({
         ...prev,
         name: '',

@@ -8,7 +8,7 @@
 
 import { useSyncExternalStore } from 'react';
 import * as Clipboard from 'expo-clipboard';
-import { checkInAndSync, refreshStreak } from '../api/streak';
+import { checkInAndSync, checkInSaved, refreshStreak } from '../api/streak';
 import { saveDraft, type FeedIdea, type Persona } from '../data';
 import { AI_MESSAGES, askJarvis, describeAiError, isSignedOutError, type AgentTurn } from '../api/ai';
 import { express, react } from '../mascot/mascot';
@@ -209,7 +209,7 @@ export function ask(raw: string) {
   })
     .then((reply) => {
       const topic = topicOf(q);
-      if (topic) lastTopic = topic;
+      if (topic && mine === run) lastTopic = topic;
       text = reply;
       // Cards carry their own buttons; the guessed ones are for a plain-text answer
       show({ ...(cards.length > 0 ? {} : { tasks: tasksFor(q, reply) }), chips: chipsFor(q) }, true);
@@ -218,7 +218,10 @@ export function ask(raw: string) {
       if (mine !== run) return;
       const problem = isSignedOutError(e) ? AI_MESSAGES.signedOut : describeAiError(e);
       // The saved chat was deleted (on another phone, say): the next message starts a new one
-      if ((e as { status?: number } | null)?.status === 404) set({ chatId: null });
+      if (statusOf(e) === 404) set({ chatId: null });
+      // The answer failed but the question is saved: "Try again" belongs in the same chat
+      const kept = ((e as { body?: { chatId?: unknown } | null } | null)?.body)?.chatId;
+      if (typeof kept === 'string') set({ chatId: kept });
       // Keep what streamed in before the failure; the error goes in its own message
       started = false;
       const keep = state.messages.filter((m) => !(m.id === replyId && !m.text.trim() && !m.cards?.length));
@@ -250,6 +253,8 @@ export function forgetJarvis() {
 // ─── Saved chats ────────────────────────────────────────────────────────────
 let resumed = false;
 const HISTORY_ERROR = "Couldn't load your chats. Try again.";
+const HISTORY_NOT_YET = "Saved chats aren't available yet.";
+const statusOf = (e: unknown) => (e as { status?: number } | null)?.status;
 
 const fromSaved = (m: SavedMessage): ChatMessage => ({ id: m.id, from: m.role === 'user' ? 'me' : 'jarvis', text: m.content, ...(m.cards?.length ? { cards: m.cards.filter(isKnownCard) } : {}) });
 
@@ -260,9 +265,11 @@ async function loadChats(): Promise<SavedChat[] | null> {
     const chats = await jarvisChatsApi.list();
     if (mine === run) set({ history: { ...state.history, chats, loading: false } });
     return chats;
-  } catch {
-    if (mine === run) set({ history: { ...state.history, loading: false, error: HISTORY_ERROR } });
-    return null;
+  } catch (e) {
+    // A backend without saved chats yet: nothing to try again
+    const notYet = statusOf(e) === 404 || statusOf(e) === 503;
+    if (mine === run) set({ history: { ...state.history, loading: false, error: notYet ? HISTORY_NOT_YET : HISTORY_ERROR } });
+    return notYet ? [] : null;
   }
 }
 
@@ -284,22 +291,40 @@ export function toggleHistory(open = !state.history.open) {
 export async function openSavedChat(id: string): Promise<void> {
   const mine = ++run;
   set({ thinking: false, working: null, history: { ...state.history, loading: true, error: null } });
+  const before = state.messages;
   try {
     const { messages } = await jarvisChatsApi.open(id);
     if (mine !== run) return;
+    if (state.messages !== before) {
+      // The creator sent something while this loaded: their question stays on screen
+      set({ history: { ...state.history, loading: false } });
+      return;
+    }
     lastTopic = null;
     lastQuestion = null;
     set({ chatId: id, messages: [INTRO, ...messages.map(fromSaved)], tasks: {}, taskErrors: {}, history: { ...state.history, open: false, loading: false } });
+    void markScheduled();
   } catch {
     if (mine === run) set({ history: { ...state.history, loading: false, error: HISTORY_ERROR } });
   }
+}
+
+/** A schedule card in a reopened chat whose post is already in the queue shows as done, not as a live button */
+async function markScheduled(): Promise<void> {
+  const cards = state.messages.flatMap((m) => (m.cards ?? []).flatMap((c, i) => (c.kind === 'schedule' ? [{ id: `${m.id}-${i}-go`, c }] : [])));
+  if (cards.length === 0) return;
+  const { getQueueState, refreshQueue, titleFromContent } = require('../api/queue') as typeof import('../api/queue');
+  await refreshQueue();
+  const { posts } = getQueueState();
+  const done = cards.filter(({ c }) => posts.some((p) => (p.status === 'scheduled' || p.status === 'posted') && p.platform === c.platform && p.at === Date.parse(c.scheduledAt) && p.title === titleFromContent(c.text)));
+  if (done.length > 0) set({ tasks: { ...state.tasks, ...Object.fromEntries(done.map(({ id }) => [id, 'done' as const])) } });
 }
 
 export async function deleteSavedChat(id: string): Promise<void> {
   try {
     await jarvisChatsApi.remove(id);
   } catch (e) {
-    if ((e as { status?: number } | null)?.status !== 404) {
+    if (statusOf(e) !== 404) {
       set({ history: { ...state.history, error: "Couldn't delete that chat. Try again." } });
       return;
     }
@@ -318,16 +343,15 @@ export function runTask(task: GhostTask, opts: { closeAfter?: boolean } = {}) {
   const { [task.id]: _old, ...taskErrors } = state.taskErrors;
   set({ tasks: { ...state.tasks, [task.id]: 'working' }, taskErrors });
   express('working', 'On it!', 1400);
-  const mine = run;
-  if (task.job.kind === 'saveText' || task.job.kind === 'schedule') {
+  if (task.job.kind === 'saveText' || task.job.kind === 'schedule' || task.job.kind === 'checkIn') {
     // These really happen on the backend: "done" only once it says so
     void runSaved(task.job).then((problem) => {
-      if (mine !== run) return;
+      if (!(task.id in state.tasks)) return; // that chat is no longer on screen
       set({
         tasks: { ...state.tasks, [task.id]: problem ? 'idle' : 'done' },
         ...(problem ? { taskErrors: { ...state.taskErrors, [task.id]: problem } } : {}),
       });
-      if (!problem) react('saved');
+      if (!problem && task.job.kind !== 'checkIn') react('saved');
     });
     return;
   }
@@ -341,9 +365,6 @@ export function runTask(task: GhostTask, opts: { closeAfter?: boolean } = {}) {
       case 'copy':
         Clipboard.setStringAsync(j.text).catch(() => {});
         react('copied');
-        break;
-      case 'checkIn':
-        checkInAndSync(ctx.persona); // the mascot cheers from inside; a check-in is not a post day
         break;
       case 'compose':
         express('excited', 'Let’s make it!', 2200, true);
@@ -366,8 +387,13 @@ export function runTask(task: GhostTask, opts: { closeAfter?: boolean } = {}) {
 }
 
 /** Resolves to what went wrong, or null when it worked */
-async function runSaved(job: Extract<GhostJob, { kind: 'saveText' | 'schedule' }>): Promise<string | null> {
+async function runSaved(job: Extract<GhostJob, { kind: 'saveText' | 'schedule' | 'checkIn' }>): Promise<string | null> {
   try {
+    if (job.kind === 'checkIn') {
+      checkInAndSync(ctx.persona); // the mascot cheers from inside; a check-in is not a post day
+      const saved = await checkInSaved();
+      return saved.ok ? null : saved.error;
+    }
     if (job.kind === 'saveText') {
       const { draftsStore } = require('../hooks/useDrafts') as typeof import('../hooks/useDrafts');
       const saved = await draftsStore.save({ content: job.text, platforms: job.platforms ?? [] });
