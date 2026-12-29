@@ -22,16 +22,20 @@ import { GlassCard } from '../components/glass/GlassCard';
 import { FitLines } from '../components/ui/FitLines';
 import { AppButton } from '../components/ui/AppButton';
 import { JarvisOrb } from '../components/JarvisOrb';
-import { ScriptTimeline, PartCard, ReadThrough, secondsFor, type PartKey } from '../components/script/ScriptBlocks';
+import { ScriptTimeline, PartCard, ReadThrough, ShotList, secondsFor, type PartKey } from '../components/script/ScriptBlocks';
 import { ComposerToast } from '../components/composer/ComposerBlocks';
-import { saveDraft } from '../data';
+import { ChipRow } from '../components/ideas/IdeasBlocks';
 import { ds } from '../theme/colors';
 import { isHiddenScreen } from '../config/features';
 import { AI_MESSAGES, platformIdFor } from '../api/ai';
-import { describeScriptError, rewriteScriptPart, writeScript, type Script, type ScriptPart } from '../api/aiScript';
+import { SCRIPT_LENGTHS, defaultLength, describeScriptError, draftFormat, nearestLength, rewriteScriptPart, scriptDraft, scriptToText, writeScript, type Script, type SavedScript, type ScriptPart, type Shot } from '../api/aiScript';
+import { describeDraftError, draftsApi } from '../api/drafts';
+import { draftsStore } from '../hooks/useDrafts';
 
 interface ScriptScreenProps {
   ideaTitle?: string;
+  /** A script opened from drafts: shown as saved, and saving updates that draft */
+  saved?: SavedScript & { draftId: string };
   format?: string;
   onBack: () => void;
   onLogout?: () => void;
@@ -47,25 +51,17 @@ interface ScriptScreenProps {
   onOpenVoiceStudio?: (script: string, title: string) => void;
 }
 
-export const getFormatDurationLabel = (format?: string, title?: string): string => {
+/** What a carousel or a text post is measured in; null for a video, which has a length the creator picks */
+export const notAVideo = (format?: string): string | null => {
   const f = (format || '').toLowerCase();
-  const t = (title || '').toLowerCase();
-
-  if (f.includes('carousel') || t.includes('carousel') || t.includes('slide') || f === 'carousel') {
-    return '6–8 slides · Carousel';
-  }
-  if (f.includes('long') || f.includes('youtube') || t.includes('tutorial') || t.includes('deep dive') || f === 'long_video') {
-    return '3–5 min · Long-form';
-  }
-  if (f.includes('text') || f.includes('thread') || t.includes('thread') || t.includes('essay') || f === 'text') {
-    return 'Text-first · Thread';
-  }
-  // Default to short video / reel / tiktok
-  return '30–45 sec · Short-form';
+  if (f.includes('carousel')) return '6–8 slides · Carousel';
+  if (f.includes('text') || f.includes('thread')) return 'Text-first · Thread';
+  return null;
 };
 
 export const ScriptScreen: React.FC<ScriptScreenProps> = ({
   ideaTitle = '',
+  saved,
   format,
   onBack,
   onLogout,
@@ -83,10 +79,15 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
   const platform = platformIdFor(format);
 
   // The script Jarvis writes for this idea (hook, body, ask). The key lesson is the creator's own line.
-  const [selectedHook, setSelectedHook] = useState('');
-  const [bodyText, setBodyText] = useState('');
-  const [takeawayText, setTakeawayText] = useState('');
-  const [selectedCtaText, setSelectedCtaText] = useState('');
+  const [selectedHook, setSelectedHook] = useState(saved?.hook ?? '');
+  const [bodyText, setBodyText] = useState(saved?.body ?? '');
+  const [takeawayText, setTakeawayText] = useState(saved?.lesson ?? '');
+  const [selectedCtaText, setSelectedCtaText] = useState(saved?.cta ?? '');
+  const [shots, setShots] = useState<Shot[]>(saved?.shots ?? []);
+  // The length picked, and the length the script on screen was written for
+  const savedLength = saved ? nearestLength(secondsFor([saved.hook, saved.body, saved.lesson, saved.cta].join(' '))) : null;
+  const [length, setLength] = useState(() => savedLength ?? defaultLength(format));
+  const [writtenFor, setWrittenFor] = useState<number | null>(savedLength);
   const [showProfileModal, setShowProfileModal] = useState(false);
 
   const [toast, setToast] = useState<string | null>(null);
@@ -96,7 +97,9 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
   };
 
   // What Jarvis is working on: the whole script ('all') or one part. Driven by the request, not a timer.
-  const [busy, setBusy] = useState<'all' | ScriptPart | null>(ideaTitle.trim() ? 'all' : null);
+  const [busy, setBusy] = useState<'all' | ScriptPart | null>(ideaTitle.trim() && !saved ? 'all' : null);
+  // Saving again updates the same draft
+  const savedDraftId = useRef<string | null>(saved?.draftId ?? null);
   // An answer that arrives after a newer request was made is dropped
   const latest = useRef(0);
 
@@ -104,15 +107,18 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
     setSelectedHook(s.hook);
     setBodyText(s.body);
     setSelectedCtaText(s.cta);
+    setShots(s.shots ?? []);
   };
 
   const writeWholeScript = () => {
     const mine = ++latest.current;
+    const seconds = length;
     setBusy('all');
-    writeScript(ideaTitle, platform)
+    writeScript(ideaTitle, { platform, seconds })
       .then((s) => {
         if (mine !== latest.current) return;
         applyScript(s);
+        setWrittenFor(seconds);
         if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       })
       .catch((e) => {
@@ -125,10 +131,12 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
 
   // Jarvis writes the script when the screen opens (and again for a new idea)
   useEffect(() => {
+    if (saved && ideaTitle === saved.title) return;
     if (!ideaTitle.trim()) {
       showToast(AI_MESSAGES.noTopic);
       return;
     }
+    savedDraftId.current = null; // a new idea is a new draft
     writeWholeScript();
     // showToast and writeWholeScript only read the latest idea; the request starts when the idea changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -188,12 +196,29 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
   };
 
   const [justSaved, setJustSaved] = useState(false);
-  const saveScriptDraft = () => {
-    saveDraft({ id: `script-${ideaTitle}`, title: ideaTitle, kind: 'script', format: 'Script' });
-    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setJustSaved(true);
-    showToast('Saved to drafts. Find it on Create.');
-    setTimeout(() => setJustSaved(false), 2200);
+  const [saving, setSaving] = useState(false);
+  const wholeScript = () => scriptToText({ hook: selectedHook, body: bodyText, lesson: takeawayText, cta: selectedCtaText, shots });
+  const saveScriptDraft = async () => {
+    if (saving || busy) return;
+    if (!bodyText.trim()) {
+      showToast('There is no script to save yet.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const input = { content: scriptDraft(ideaTitle, { hook: selectedHook, body: bodyText, lesson: takeawayText, cta: selectedCtaText, shots }), format: draftFormat(format) };
+      const draft = savedDraftId.current ? await draftsApi.update(savedDraftId.current, input) : await draftsApi.create(input);
+      savedDraftId.current = draft.id;
+      void draftsStore.refresh();
+      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setJustSaved(true);
+      showToast('Saved to drafts. Find it on Create.');
+      setTimeout(() => setJustSaved(false), 2200);
+    } catch (e) {
+      showToast(describeDraftError(e));
+    } finally {
+      setSaving(false);
+    }
   };
   const partRefs = useRef<{ [k: string]: View | null }>({});
   const scrollRef = useRef<ScrollView>(null);
@@ -208,14 +233,8 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
   };
 
   const copyScript = async () => {
-    const text = [
-      `HOOK:\n${selectedHook}`,
-      `BODY:\n${bodyText}`,
-      ...(takeawayText.trim() ? [`KEY LESSON:\n${takeawayText.trim()}`] : []),
-      `ASK VIEWERS:\n${selectedCtaText}`,
-    ].join('\n\n');
     try {
-      await Clipboard.setStringAsync(text);
+      await Clipboard.setStringAsync(wholeScript());
       showToast('Script copied. Paste it into your notes or teleprompter.');
     } catch {
       showToast('Couldn’t copy. Try again.');
@@ -279,9 +298,28 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
                   <Text style={styles.ideaEyebrow}>YOUR IDEA</Text>
                 </View>
                 <Text style={styles.ideaTitle}>“{ideaTitle}”</Text>
-                <View style={styles.durationChip}>
-                  <Text style={styles.durationText}>{getFormatDurationLabel(format, ideaTitle)}</Text>
-                </View>
+                {notAVideo(format) ? (
+                  <View style={styles.durationChip}>
+                    <Text style={styles.durationText}>{notAVideo(format)}</Text>
+                  </View>
+                ) : (
+                  <View style={styles.lengths}>
+                    <ChipRow
+                      label="How long is the video?"
+                      items={SCRIPT_LENGTHS.map((l) => ({ id: String(l.seconds), label: l.label }))}
+                      selected={[String(length)]}
+                      onToggle={(id) => setLength(Number(id))}
+                    />
+                    {writtenFor !== null && writtenFor !== length && (
+                      <AppButton
+                        title={`Write it for ${SCRIPT_LENGTHS.find((l) => l.seconds === length)?.label ?? 'this length'}`}
+                        variant="glass"
+                        disabled={busy !== null}
+                        onPress={writeWholeScript}
+                      />
+                    )}
+                  </View>
+                )}
               </GlassCard>
             </Reanimated.View>
 
@@ -341,6 +379,13 @@ export const ScriptScreen: React.FC<ScriptScreenProps> = ({
                 viewRef={(v) => (partRefs.current.cta = v)}
               />
             </View>
+
+            {/* WHAT TO FILM */}
+            {shots.length > 0 && (
+              <View style={styles.section}>
+                <ShotList shots={shots} />
+              </View>
+            )}
 
             {/* READ-THROUGH */}
             <View style={styles.section}>
@@ -438,6 +483,7 @@ const styles = StyleSheet.create({
   ideaEyebrow: { flex: 1, fontSize: 11, fontWeight: '800', letterSpacing: 1, color: ds.purple },
   durationChip: { alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 10, height: 26, justifyContent: 'center', borderRadius: 999, backgroundColor: ds.lavender },
   durationText: { fontSize: 11.5, fontWeight: '800', color: ds.purple },
+  lengths: { marginTop: 14, gap: 12 },
   ideaTitle: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: ds.ink, letterSpacing: -0.4, marginTop: 10 },
   section: { marginTop: 16 },
   partsStack: { gap: 14, marginTop: 16 },

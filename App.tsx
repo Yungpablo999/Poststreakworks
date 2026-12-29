@@ -244,6 +244,8 @@ export default function App() {
   const [composerFilmStyle, setComposerFilmStyle] = useState<FilmStyle | undefined>(undefined);
   // A post sent from Growth into the Repurpose video studio
   const [studioVideo, setStudioVideo] = useState<StudioVideo | undefined>(undefined);
+  // A script opened from drafts
+  const [openedScript, setOpenedScript] = useState<React.ComponentProps<typeof ScriptScreen>['saved']>(undefined);
   // A script sent from Script into Voice Studio
   const [voiceScript, setVoiceScript] = useState<string | undefined>(undefined);
   const [composerIdeaGoal, setComposerIdeaGoal] = useState<{ goal?: IdeaGoal; hook?: string; caption?: string; tags?: string[] } | null>(null);
@@ -1177,6 +1179,7 @@ export default function App() {
               onOpenCreateIdea={() => navigateTo('create')}
               onOpenScript={(title) => {
                 setSelectedIdeaTitle(title);
+                setOpenedScript(undefined);
                 navigateTo('script');
               }}
               onOpenIdeaAngle={() => navigateTo('content-angle')}
@@ -1211,15 +1214,17 @@ export default function App() {
                 if (title) setSelectedIdeaTitle(title);
                 navigateTo('idea-detail');
               }}
-              onOpenPostComposer={(title, platform) => {
+              onOpenPostComposer={(title, platform, caption) => {
                 if (title) setComposerIdeaTitle(title);
-                setComposerIdeaGoal(null);
+                // A saved draft opens with everything that was written
+                setComposerIdeaGoal(caption ? { caption } : null);
                 setComposerIdeaPlatform(undefined); setComposerFilmStyle(undefined);
                 navigateTo('composer');
               }}
               onOpenIdeaAngle={() => navigateTo('content-angle')}
-              onOpenScript={(title) => {
+              onOpenScript={(title, saved) => {
                 if (title) setSelectedIdeaTitle(title);
+                setOpenedScript(saved);
                 navigateTo('script');
               }}
               onOpenCaption={(title) => {
@@ -1448,6 +1453,7 @@ export default function App() {
                 navigateTo('voice-studio');
               }}
               ideaTitle={selectedIdeaTitle}
+              saved={openedScript?.title === selectedIdeaTitle ? openedScript : undefined}
               format={composerIdeaFormat}
               onBack={() => navigateTo(previousScreen ? previousScreen : 'create')}
               onLogout={handleLogout}
@@ -1599,6 +1605,7 @@ export default function App() {
             }}
             onOpenScript={(prefillTitle) => {
               if (prefillTitle) setSelectedIdeaTitle(prefillTitle);
+              setOpenedScript(undefined);
               navigateTo('script');
             }}
             onOpenContentAngle={() => navigateTo('content-angle')}
@@ -1637,6 +1644,7 @@ export default function App() {
             }}
             onOpenScript={(prefillTitle) => {
               if (prefillTitle) setSelectedIdeaTitle(prefillTitle);
+              setOpenedScript(undefined);
               navigateTo('script');
             }}
             onOpenContentAngle={() => navigateTo('content-angle')}

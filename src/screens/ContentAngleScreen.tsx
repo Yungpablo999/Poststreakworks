@@ -116,6 +116,7 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
         title: a.title,
         hook: a.hook,
         why: a.angle,
+        ...(a.trend ? { trend: a.trend } : {}),
         format: GOAL_FORMAT[g],
         bestTime: '',
       })),
