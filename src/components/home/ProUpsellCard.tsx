@@ -11,9 +11,8 @@ import { ds, goldTokens } from '../../theme/colors';
 // (Pro), as a faint glow, the tick marks and the button.
 
 const BENEFITS = [
-  'Voiceovers in your own voice',
-  'Unlimited repurposing',
-  'Deeper growth insights',
+  'More AI every week',
+  'Refresh what Jarvis knows about you',
 ];
 
 export function ProUpsellCard({

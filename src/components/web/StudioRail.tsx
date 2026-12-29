@@ -33,7 +33,7 @@ function WhatYouGet() {
   return (
     <GlassCard strong radius={22} padding={16}>
       <Text style={styles.title}>What each platform gets</Text>
-      <Text style={styles.muted}>Switch any version’s format after it’s made.</Text>
+      <Text style={styles.muted}>Pick a format, then edit every word before you use it.</Text>
       <View style={styles.list}>
         {Object.entries(PLATFORM_FORMATS).map(([id, formats], i) => (
           <Animated.View key={id} entering={FadeInUp.delay(i * 60).duration(380).easing(ease)} style={styles.platRow}>
@@ -181,14 +181,14 @@ function Minutes({ tier }: { tier: 'free' | 'pro' }) {
 
 const STUDIO_TIPS: Record<StudioKind, string[]> = {
   repurpose: [
-    'Paste a link to someone else’s post and I’ll give you new ideas in the same style. I never copy it.',
+    'Paste a link to an article and I’ll turn it into posts for each platform.',
     'A carousel version is great for saves; a short video is great for reach.',
     'Your own video works best: I watch it and keep what made it work.',
   ],
   hook: [
     'Dance and trend videos open with the move itself. The text on screen does the hook.',
     'Save a few hooks now and you’ll have them ready on a busy day.',
-    'Openings with a mistake kept people watching longest for many creators.',
+    'Say the problem in the first line, in the words your viewer would use.',
   ],
   voice: [
     'Record somewhere quiet and read naturally. One minute is enough.',

@@ -316,7 +316,7 @@ export const QuestsScreen: React.FC<QuestsScreenProps> = ({
           <Reanimated.View entering={FadeInUp.delay(500).duration(550)} style={styles.section}>
             <ProUpsellCard
               title="Get more with Jarvis Pro"
-              benefits={['A daily brief from Jarvis', 'Unlimited repurposing', 'Voice Studio']}
+              benefits={['A daily brief from Jarvis', 'More AI every week', 'Voice Studio']}
               buttonTitle="Explore Pro"
               onUpgrade={handleExplorePro}
             />

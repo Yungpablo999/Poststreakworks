@@ -50,6 +50,7 @@ import { track } from './src/config/analytics';
 import { resumePendingFinalizeOnWeb, runWebFinalizeReturnOnce, webResultMessage } from './src/api/connect';
 import { platformsStore } from './src/hooks/usePlatforms';
 import { refreshStreak, resetStreak } from './src/api/streak';
+import { cancelFilmReminders } from './src/config/reminders';
 import { PlanPreviewScreen } from './src/screens/PlanPreviewScreen';
 import type { FilmStyle, IdeaGoal, StudioVideo } from './src/data';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -235,6 +236,8 @@ export default function App() {
   const justSignedUp = React.useRef(
     Platform.OS === 'web' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tour') === '1'
   );
+  // Text to repurpose: only what the creator brought, never a sample (one tap would charge for it)
+  const [repurposeText, setRepurposeText] = useState('');
   const [selectedIdeaTitle, setSelectedIdeaTitle] = useState('One thing I wish I knew before I started creating');
   const [composerIdeaTitle, setComposerIdeaTitle] = useState('One thing I wish I knew before I started creating');
   // Goal picked on the Ideas page shapes the composer's caption
@@ -653,6 +656,7 @@ export default function App() {
     if (!session) {
       setAgeGate(false);
       appliedIdentity.current = null;
+      void cancelFilmReminders();
       resetStreak();
       forgetJarvis();
       draftsStore.reset(); // Jarvis can fill it before any screen has
@@ -1232,7 +1236,7 @@ export default function App() {
                 navigateTo('caption');
               }}
               onOpenRepurpose={(title?: string) => {
-                if (title) setSelectedIdeaTitle(title);
+                setRepurposeText(title ?? '');
                 setStudioVideo(undefined);
                 navigateTo('repurpose');
               }}
@@ -1504,7 +1508,7 @@ export default function App() {
             <RepurposeScreen
               tier={userProfile?.tier === 'pro' || userProfile?.tier === 'founding' ? 'pro' : 'free'}
               onSwitchToFree={() => requestTier('free')}
-              ideaTitle={selectedIdeaTitle}
+              ideaTitle={repurposeText}
               userProfile={userProfile}
               userPersona={userPersona}
               onTogglePersona={handleTogglePersona}
@@ -1591,6 +1595,7 @@ export default function App() {
             tier={userProfile?.tier === 'pro' || userProfile?.tier === 'founding' ? 'pro' : 'free'}
             onBack={() => navigateTo(previousScreen ? previousScreen : 'growth')}
             onOpenRepurpose={() => {
+              setRepurposeText('');
               setStudioVideo(undefined);
               navigateTo('repurpose');
             }}

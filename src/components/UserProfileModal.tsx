@@ -955,7 +955,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
           </View>
           <View style={styles.flex}>
             <Text style={styles.setTitle}>{isPro ? 'Pro' : 'Free'}</Text>
-            <Text style={styles.setBody}>{isPro ? 'Unlimited ideas, repurposing and Voice Studio' : 'Everything you need to start posting'}</Text>
+            <Text style={styles.setBody}>{isPro ? 'More AI every week' : 'Everything you need to start posting'}</Text>
           </View>
         </View>
       </GlassCard>

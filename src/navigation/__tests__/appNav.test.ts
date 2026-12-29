@@ -10,7 +10,7 @@ const HIDDEN = [
 ];
 const REAL = [
   'dashboard', 'create', 'schedule', 'composer', 'content-angle', 'script', 'caption',
-  'repurpose', 'hook-studio', 'autopilot', 'platforms', 'plan', 'signin', 'signup', 'niche', 'verify-code',
+  'repurpose', 'hook-studio', 'platforms', 'plan', 'signin', 'signup', 'niche', 'verify-code',
 ];
 
 describe('the store build is free-only, with sample data off', () => {

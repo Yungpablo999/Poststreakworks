@@ -71,11 +71,19 @@ export const DEMO_SCREENS = [
 /** Screens that only sell Pro. Hidden while payments are off (v1 is free-only). */
 export const PURCHASE_SCREENS = ['jarvis-pro'] as const;
 
-/** Whether a screen is out of the app: sample data while that is off, the Pro page while payments are off */
+/**
+ * Real, but held back until the backend that makes it work every day is live. Take a screen out of this list in
+ * the app update that follows that release.
+ *  - autopilot: needs backend PR 169 (runs every day; "Review first" posts appear in Drafts)
+ */
+export const HELD_SCREENS: readonly string[] = ['autopilot'];
+
+/** Whether a screen is out of the app: held back, sample data while that is off, the Pro page while payments are off */
 export const isHiddenScreen = (
   screen: string,
   demoEnabled: boolean = DEMO_SCREENS_ENABLED,
   paymentsEnabled: boolean = PAYMENTS_ENABLED,
 ): boolean =>
+  HELD_SCREENS.includes(screen) ||
   (!demoEnabled && (DEMO_SCREENS as readonly string[]).includes(screen)) ||
   (!paymentsEnabled && (PURCHASE_SCREENS as readonly string[]).includes(screen));

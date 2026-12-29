@@ -59,14 +59,14 @@ const BRIEF = [
 
 const COMPARE: { feature: string; free: string; pro: string }[] = [
   { feature: 'Jarvis guidance', free: 'A weekly plan', pro: 'A daily brief made for you' },
-  { feature: 'Repurpose', free: '1 a week', pro: 'Unlimited' },
-  { feature: 'Script and caption rewrites', free: 'A few per post', pro: 'Unlimited' },
+  { feature: 'Repurpose', free: '1 a week', pro: 'More every week' },
+  { feature: 'Script and caption rewrites', free: 'A few per post', pro: 'More every week' },
   { feature: 'Voice Studio', free: 'Not included', pro: 'Voiceovers in your own voice' },
   { feature: 'Audience details', free: 'Totals and platforms', pro: 'Ages, places and online times' },
   { feature: 'Posting', free: 'Get posts ready', pro: 'Post for you at the best time' },
 ];
 
-const PLAN = ['Daily brief from Jarvis', 'Unlimited repurposing and rewrites', 'Voice Studio', 'Deeper audience insights', 'Auto-posting at your best times'];
+const PLAN = ['Daily brief from Jarvis', 'More AI every week', 'Voice Studio', 'Deeper audience insights', 'Auto-posting at your best times'];
 
 const FAQ = [
   {

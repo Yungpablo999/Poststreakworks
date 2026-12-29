@@ -64,6 +64,7 @@ import {
   type ComposerFormat,
 } from '../config/platforms';
 import { useDrafts } from '../hooks/useDrafts';
+import { scheduleFilmReminder } from '../config/reminders';
 import { nicheBrief, profileNiches, useIdeaBuffer } from '../hooks/useIdeaBuffer';
 import { describeIdeasError } from '../api/aiIdeas';
 import { usePlatforms } from '../hooks/usePlatforms';
@@ -763,11 +764,27 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
       return;
     }
     if (publishMode === 'schedule' && isNativeFilm) {
-      // Reminder to film: local, nothing is posted
+      // Nothing is posted: the plan is saved as a draft, and the phone reminds them when it can
+      if (savingDraft.current) return;
+      savingDraft.current = true;
+      const now = new Date();
+      const at = scheduledAt ?? new Date(now.getFullYear(), now.getMonth(), now.getDate(), 19, 30);
+      const saved = await saveDraftToBackend({ content: caption, platforms: selectedPlatforms, format: selectedFormat });
+      if (!saved.ok) {
+        savingDraft.current = false;
+        showToastNotice(saved.message);
+        return;
+      }
+      const reminded = await scheduleFilmReminder(at, currentIdea ?? '');
+      savingDraft.current = false;
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setCelebrationTitle('Reminder set!');
-      setCelebrationSubtitle(`We'll nudge you at ${scheduledTime} with your hook, shots and caption ready.`);
-      setCelebrationSpeech('Your plan is saved. Film it when the time comes.');
+      setCelebrationTitle(reminded ? 'Reminder set!' : 'Saved to your drafts');
+      setCelebrationSubtitle(
+        reminded
+          ? `We'll nudge you at ${scheduledTime}. Your caption is in your drafts.`
+          : 'No reminder this time: it needs a time ahead of now, and notifications on for PostStreak on your phone.',
+      );
+      setCelebrationSpeech('Your plan is saved. Film it when you’re ready.');
       setShowCelebrationModal(true);
       return;
     }
@@ -1677,7 +1694,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
             setScheduledAt(at);
             setPublishMode('schedule');
             setShowScheduleSheet(false);
-            showToastNotice(`${isNativeFilm ? 'Reminder set for' : 'Scheduled for'} ${label}`);
+            showToastNotice(`Time picked: ${label}`);
           }}
         />
 
