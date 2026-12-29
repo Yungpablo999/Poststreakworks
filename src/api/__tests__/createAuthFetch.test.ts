@@ -128,7 +128,13 @@ describe('createAuthFetch', () => {
 
   it('refuses methods the backend CORS does not allow', async () => {
     const { authFetch } = setup();
-    await expect(authFetch('/x', { method: 'PUT' as never })).rejects.toThrow(/not allowed by the backend/);
+    await expect(authFetch('/x', { method: 'HEAD' as never })).rejects.toThrow(/not allowed by the backend/);
+  });
+
+  it('sends PUT (the Creator Brain answers)', async () => {
+    const { authFetch, fetchImpl } = setup();
+    await authFetch('/api/brain/answers', { method: 'PUT', body: { a: 1 } });
+    expect(fetchImpl.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: '{"a":1}' });
   });
 
   it('fails loudly when the base URL is not configured', async () => {

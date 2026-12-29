@@ -7,14 +7,15 @@ import { Text, TextInput } from '../ui/AppText';
 import { AppButton } from '../ui/AppButton';
 import { ds } from '../../theme/colors';
 import { captureMessage } from '../../monitoring/sentry';
+import { isReport, reportAiContent } from '../../api/report';
 import { useStripPad } from '../glass/dialog';
 import { CopyButton } from './CopyButton';
 
 // Copy, thumbs up and thumbs down on anything the AI wrote (hooks, scripts, captions,
 // Jarvis replies). Copy is on unless the screen already has its own copy button. Thumbs down opens "What went wrong?", which is also how
 // people report harmful AI results (app stores expect AI apps to offer this).
-// Until our own review queue exists, feedback goes to the team's Sentry inbox
-// (tagged "ai_feedback", with no personal details).
+// Harmful, wrong or copied content is a report: it goes to the team's review list (src/api/report.ts).
+// Matters of taste go to the team's Sentry inbox (tagged "ai_feedback", with no personal details).
 
 export type AiSurface = 'hook' | 'script' | 'caption' | 'jarvis' | 'idea' | 'other';
 type Vote = 'up' | 'down' | null;
@@ -71,6 +72,8 @@ export function ReportAIButton({
   const [reason, setReason] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
@@ -107,13 +110,26 @@ export function ReportAIButton({
       setReason(null);
       setNote('');
       setSent(false);
+      setFailed(false);
     }, 250);
   };
 
-  const submit = () => {
-    if (!reason) return;
-    const harmful = reason === 'harmful';
-    send(harmful ? 'AI output reported' : 'AI result rated not helpful', harmful ? 'warning' : 'info', { surface, vote: 'down', reason }, { snippet, note: note.trim().slice(0, 500) });
+  const submit = async () => {
+    if (!reason || sending) return;
+    if (isReport(reason)) {
+      setSending(true);
+      setFailed(false);
+      try {
+        await reportAiContent({ surface, reason, content, note });
+      } catch {
+        setFailed(true);
+        return;
+      } finally {
+        setSending(false);
+      }
+    } else {
+      send('AI result rated not helpful', 'info', { surface, vote: 'down', reason }, { snippet, note: note.trim().slice(0, 500) });
+    }
     buzz('success');
     setSent(true);
   };
@@ -158,16 +174,16 @@ export function ReportAIButton({
                 <View>
                   <Text style={styles.title}>Thanks for telling us</Text>
                   <Text style={styles.sub}>
-                    {reason === 'harmful'
+                    {reason && isReport(reason)
                       ? "We'll review it. Reports like this keep PostStreak safe for everyone."
-                      : 'Jarvis learns from this, so your next results fit you better.'}
+                      : 'It helps us make Jarvis better.'}
                   </Text>
                   <AppButton title="Done" onPress={close} />
                 </View>
               ) : (
                 <View>
                   <Text style={styles.title}>What went wrong?</Text>
-                  <Text style={styles.sub}>Your answer helps Jarvis get it right next time.</Text>
+                  <Text style={styles.sub}>Tell us what was off with this one.</Text>
                   {REASONS.map((r) => {
                     const on = reason === r.id;
                     return (
@@ -198,7 +214,8 @@ export function ReportAIButton({
                     style={styles.input}
                     maxLength={500}
                   />
-                  <AppButton title="Send feedback" onPress={submit} disabled={!reason} />
+                  {failed ? <Text style={styles.failed} accessibilityLiveRegion="polite">That didn't send. Check your connection and try again.</Text> : null}
+                  <AppButton title="Send feedback" onPress={submit} disabled={!reason || sending} />
                   <Pressable onPress={close} hitSlop={8} style={styles.cancel}>
                     <Text style={styles.cancelText}>Skip</Text>
                   </Pressable>
@@ -235,6 +252,7 @@ const styles = StyleSheet.create({
   reasonText: { fontSize: 14, fontWeight: '700', color: ds.ink },
   reasonHint: { fontSize: 12, fontWeight: '600', color: ds.text3, marginTop: 1 },
   input: { minHeight: 64, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(120, 110, 160, 0.18)', padding: 12, marginTop: 6, marginBottom: 12, fontSize: 14, color: ds.ink, textAlignVertical: 'top' },
+  failed: { fontSize: 13, fontWeight: '600', color: '#B91C1C', marginBottom: 10 },
   cancel: { alignSelf: 'center', marginTop: 12 },
   cancelText: { fontSize: 14, fontWeight: '700', color: ds.text3 },
 });

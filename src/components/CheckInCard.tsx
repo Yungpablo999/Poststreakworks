@@ -107,7 +107,7 @@ function TodayDot({ filled, fire }: { filled: boolean; fire: number }) {
 }
 
 export function CheckInCard({ persona, title = 'Daily check-in', onOpenCalendar }: CheckInCardProps) {
-  const { streak, checkIn } = useCheckInStreak(persona);
+  const { streak, checkIn, checkInError } = useCheckInStreak(persona);
   const checkedIn = streak.checkedInToday;
   const [fire, setFire] = React.useState(0);
 
@@ -190,7 +190,7 @@ export function CheckInCard({ persona, title = 'Daily check-in', onOpenCalendar 
       </Pressable>
 
       <Animated.View key={checkedIn ? 'done' : 'todo'} entering={FadeIn.duration(350)}>
-        <Text style={styles.body}>{message}</Text>
+        <Text style={styles.body} accessibilityLiveRegion="polite">{!checkedIn && checkInError ? checkInError : message}</Text>
       </Animated.View>
 
       {checkedIn ? (

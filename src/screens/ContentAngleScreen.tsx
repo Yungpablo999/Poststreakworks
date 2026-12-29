@@ -12,9 +12,10 @@ import { GlassBackdrop } from '../components/glass/GlassBackdrop';
 import { FitLines } from '../components/ui/FitLines';
 import { ChipRow, TopPickCard, IdeaRow, IdeaRowSkeleton, NewIdeasCard, SavedRow, TopicIdeasCard, UnlimitedIdeasCard } from '../components/ideas/IdeasBlocks';
 import { ComposerToast } from '../components/composer/ComposerBlocks';
-import { IDEA_GOALS, NICHE_LABELS, normalizeNiches, type FeedIdea, type IdeaGoal } from '../data';
+import { NICHES, nicheLabel } from '../config/niches';
+import { IDEA_GOALS, type FeedIdea, type IdeaGoal } from '../data';
 import { describeIdeasError, generateIdeas, type AiIdea } from '../api/aiIdeas';
-import { nicheBrief } from '../hooks/useIdeaBuffer';
+import { nicheBrief, profileNiches } from '../hooks/useIdeaBuffer';
 import { ds } from '../theme/colors';
 import { sFont } from '../utils/responsive';
 
@@ -89,10 +90,7 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
   };
 
   // ── Ideas: the creator's niches (from onboarding / profile) + one goal, written by Jarvis ──
-  const [niches, setNiches] = useState<string[]>(() => {
-    const n = normalizeNiches(userProfile?.niches);
-    return n.length ? n : ['lifestyle'];
-  });
+  const [niches, setNiches] = useState<string[]>(() => profileNiches(userProfile?.niches));
   const [goal, setGoal] = useState<IdeaGoal>('followers');
   const [editNiches, setEditNiches] = useState(false);
   const isPro = tier === 'pro';
@@ -286,7 +284,7 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
             {/* Niches come from onboarding; one line, with Change if they want other ideas */}
             <View style={styles.nicheLine}>
               <Text style={styles.nicheText} numberOfLines={1}>
-                Ideas for <Text style={styles.nicheBold}>{niches.map((n) => NICHE_LABELS[n]).join(' · ')}</Text>
+                Ideas for <Text style={styles.nicheBold}>{niches.map(nicheLabel).join(' · ')}</Text>
               </Text>
               <Pressable onPress={() => setEditNiches((v) => !v)} hitSlop={8} accessibilityRole="button">
                 <Text style={styles.link}>{editNiches ? 'Done' : 'Change'}</Text>
@@ -296,7 +294,7 @@ export const ContentAngleScreen: React.FC<ContentAngleScreenProps> = ({
               <Reanimated.View entering={FadeInUp.duration(220)} exiting={FadeOut.duration(150)}>
                 <ChipRow
                   label="Pick your niches"
-                  items={Object.keys(NICHE_LABELS).map((id) => ({ id, label: NICHE_LABELS[id] }))}
+                  items={Array.from(new Set([...NICHES.map((n) => n.id), ...profileNiches(userProfile?.niches)])).map((id) => ({ id, label: nicheLabel(id) }))}
                   selected={niches}
                   onToggle={toggleNicheId}
                 />

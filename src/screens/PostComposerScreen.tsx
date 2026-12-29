@@ -1,3 +1,5 @@
+import { describeAiError, editCaption, type CaptionEdit } from '../api/ai';
+import { AiConsentDeclinedError } from '../api/aiFetch';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   StyleSheet,
@@ -351,9 +353,8 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   const [hasThumbnail, setHasThumbnail] = useState(false);
 
   // Caption & Tone State
-  const [caption, setCaption] = useState(
-    'I used to wait until everything was perfect before posting. That slowed me down more than anything. Consistency got easier when I started posting small lessons instead of waiting for perfect ideas.'
-  );
+  // Starts empty: only the creator, or something they asked Jarvis for, ever fills it
+  const [caption, setCaption] = useState('');
   const [captionTone, setCaptionTone] = useState<'Helpful' | 'Viral' | 'Story'>('Helpful');
   const [captionCta, setCaptionCta] = useState<'Ask Question' | 'Save Post' | 'Share Thoughts'>('Ask Question');
   const [aiEditsLeft, setAiEditsLeft] = useState(3);
@@ -362,11 +363,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
 
   // Hashtag ideas: optional suggestions only. None is posted unless the creator taps it, which
   // writes it into the caption text (platform rules: no preset or promotional text on their post).
-  const [tags, setTags] = useState<string[]>([
-    '#CreatorTips',
-    '#ContentCreation',
-    '#Consistency',
-  ]);
+  const [tags, setTags] = useState<string[]>([]);
   const [newTagInput, setNewTagInput] = useState('');
   const [showAddTagInput, setShowAddTagInput] = useState(false);
 
@@ -426,49 +423,8 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   const contentH = useRef(0);
   const viewportH = useRef(0);
 
-  // Sync prop changes for frictionless idea adoption
   useEffect(() => {
-    if (ideaTitle) {
-      setCurrentIdea(ideaTitle);
-      const lower = ideaTitle.toLowerCase();
-      if (
-        lower.includes('story') ||
-        lower.includes('lesson') ||
-        lower.includes('wish i knew') ||
-        lower.includes('mistake') ||
-        lower.includes('storyteller') ||
-        lower.includes('started creating')
-      ) {
-        setCaption(
-          'When I first started creating content, I delayed posting for months waiting for everything to be perfect.\n\nWhen I finally hit record on my phone and shared one honest lesson, my 3rd video hit 50k views.\n\nKey takeaway: Storytelling and consistency beat high production every time.\n\nWhat is one lesson you learned the hard way? Drop it below 👇'
-        );
-        setCaptionTone('Story');
-        setCaptionCta('Ask Question');
-        setTags(['#CreatorJourney', '#Storytelling', '#LessonsLearned']);
-        setSelectedFormat('short_video');
-      } else if (lower.includes('habits')) {
-        setCaption(
-          '3 simple creator habits that helped me post 5x faster:\n1. Batch recording my talking points\n2. Reusing proven hooks\n3. Focusing on 1 key takeaway per post.\n\nWhich of these are you trying next?'
-        );
-        setCaptionTone('Helpful');
-        setCaptionCta('Ask Question');
-        setTags(['#CreatorTips', '#Habits', '#Consistency']);
-      } else if (lower.includes('planning')) {
-        setCaption(
-          'My simple 3-step content planning routine that saves me 4+ hours every week:\n1. Brainstorm 5 pain points\n2. Outline in bullet points\n3. Schedule for peak engagement windows.\n\nSave this for your next planning session!'
-        );
-        setCaptionTone('Helpful');
-        setCaptionCta('Save Post');
-        setTags(['#ContentPlanning', '#CreatorWorkflow', '#GetSaves']);
-      } else if (lower.includes('viral') || lower.includes('hook')) {
-        setCaption(
-          'Stop scrolling if you want to grow as a creator this month.\n\nThe #1 shift that changed my reach wasn’t the algorithm—it was hooking the viewer in the first 2 seconds.\n\nSave this framework for your next post!'
-        );
-        setCaptionTone('Viral');
-        setCaptionCta('Save Post');
-        setTags(['#ViralHooks', '#CreatorGrowth', '#ContentTips']);
-      }
-    }
+    if (ideaTitle) setCurrentIdea(ideaTitle);
   }, [ideaTitle]);
 
   // Idea picked on the Ideas page with a goal: write the caption for that goal
@@ -477,7 +433,8 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     if (!ideaGoal) return;
     if (ideaGoal.caption) {
       setCaption(ideaGoal.caption);
-      if (ideaGoal.tags?.length) setTags(ideaGoal.tags);
+      // Also when there are none: the sample hashtags must not go out with a real caption
+      setTags(ideaGoal.tags ?? []);
       return;
     }
     if (!ideaGoal.goal || !ideaTitle) return;
@@ -582,36 +539,27 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     setSelectedPlatforms([...selectedPlatforms, id]);
   };
 
-  // AI Prompt actions
-  const handleAiAction = (type: 'rewrite' | 'shorter' | 'cta') => {
-    if (aiEditsLeft <= 0) return;
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  // Rewrite, Shorten and Ask viewers: Jarvis edits the creator's own caption (POST /api/ai/compose)
+  const handleAiAction = async (edit: CaptionEdit) => {
+    if (aiEditsLeft <= 0 || isAiProcessing) return;
+    const before = caption;
+    if (!before.trim()) {
+      showToastNotice('Write a caption first');
+      return;
     }
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsAiProcessing(true);
-    setAiEditsLeft((prev) => Math.max(0, prev - 1));
-
-    setTimeout(() => {
+    try {
+      const edited = await editCaption(before, edit, selectedPlatforms.length === 1 ? selectedPlatforms[0] : undefined);
+      setAiEditsLeft((prev) => Math.max(0, prev - 1));
+      // Typed on in the meantime: their words win
+      setCaption((now) => (now === before ? edited : now));
+      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (e) {
+      if (!(e instanceof AiConsentDeclinedError)) showToastNotice(describeAiError(e));
+    } finally {
       setIsAiProcessing(false);
-      if (type === 'rewrite') {
-        setCaption(
-          'Stop waiting for the "perfect idea" to post. The creators winning right now focus on volume + micro-lessons. Consistency always compounds.'
-        );
-      } else if (type === 'shorter') {
-        setCaption(
-          'Done > Perfect. Posting small lessons consistently built my entire creator momentum. Keep going.'
-        );
-      } else if (type === 'cta') {
-        setCaption((prev) =>
-          prev.includes('What is one lesson')
-            ? prev
-            : prev + '\n\n👇 What is one lesson you learned this week? Share below!'
-        );
-      }
-      if (Platform.OS !== 'web') {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
-    }, 450);
+    }
   };
 
   // Intelligent, platform- and format-aware tag resolution
@@ -792,6 +740,9 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
       } else if (!isMediaReady) {
         showToastNotice('Add your media before scheduling');
         navigateToSection('media');
+      } else if (blank) {
+        showToastNotice(`Fill in ${blank} in your caption first`);
+        navigateToSection('caption');
       } else if (!isCaptionReady) {
         showToastNotice('Add a post caption (minimum 10 characters)');
         navigateToSection('caption');
@@ -968,7 +919,9 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   // Weighted Readiness Calculation (100% total)
   // Platforms: 25%, Media: 30%, Caption: 20%, Schedule: 15%, Content Format: 10%
   const isFormatReady = Boolean(selectedFormat);
-  const isCaptionReady = caption.trim().length >= 10;
+  // Jarvis leaves blanks like [your number] for facts only the creator knows: never post one
+  const blank = caption.match(/\[(?:your|insert|add)\b[^\]\n]{0,60}\]/i)?.[0];
+  const isCaptionReady = caption.trim().length >= 10 && !blank;
   const isNativeFilm = selectedFormat === 'short_video' && filmMethod === 'native';
   const isPlatformsReady =
     selectedPlatforms.some((p) => isNativeFilm || isConnected(p)) && !(tiktokActive && tiktok.problem) && !youtubeProblem;
@@ -1436,9 +1389,9 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
               />
             </View>
             <View style={styles.aiRow}>
-              <AiAction label="Rewrite" onPress={() => handleAiAction('rewrite')} disabled={isAiProcessing || aiEditsLeft === 0} />
-              <AiAction label="Shorten" onPress={() => handleAiAction('shorter')} disabled={isAiProcessing || aiEditsLeft === 0} />
-              <AiAction label="Ask viewers" onPress={() => handleAiAction('cta')} disabled={isAiProcessing || aiEditsLeft === 0} />
+              <AiAction label="Rewrite" onPress={() => void handleAiAction('rewrite')} disabled={isAiProcessing || aiEditsLeft === 0} />
+              <AiAction label="Shorten" onPress={() => void handleAiAction('shorter')} disabled={isAiProcessing || aiEditsLeft === 0} />
+              <AiAction label="Ask viewers" onPress={() => void handleAiAction('question')} disabled={isAiProcessing || aiEditsLeft === 0} />
             </View>
           </View>
           <Text style={styles.note}>

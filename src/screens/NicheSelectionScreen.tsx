@@ -27,6 +27,7 @@ import { NicheTile } from '../components/onboarding/NicheTile';
 import { JarvisOrb } from '../components/JarvisOrb';
 import type { NicheIconType } from '../components/onboarding/NicheIcon';
 import { ds } from '../theme/colors';
+import { MAX_NICHES, NICHES } from '../config/niches';
 import { useStripPad } from '../components/glass/dialog';
 
 interface NicheItem {
@@ -59,21 +60,26 @@ const DEFAULT_NICHES: NicheItem[] = [
   { id: 'music', title: 'Music & Dance', subtitle: 'Performance and rhythm', iconType: 'music' },
 ];
 
-const MAX_NICHES = 3;
+
+// A creator's own niche: its id is their own words, so that is what the rest of the app gets
+const ownNiche = (title: string): NicheItem => ({ id: title, title, subtitle: 'Your own niche', iconType: 'custom' });
 
 interface NicheSelectionScreenProps {
   /** Leave out to hide the back button (the web app's first screens) */
   onBack?: () => void;
+  /** Niche ids; a creator's own niche comes in their own words */
   onContinue: (selectedNiches: string[]) => void;
+  /** Already picked (going back a step, or changing them later) */
+  initial?: string[];
 }
 
-export const NicheSelectionScreen: React.FC<NicheSelectionScreenProps> = ({ onBack, onContinue }) => {
+export const NicheSelectionScreen: React.FC<NicheSelectionScreenProps> = ({ onBack, onContinue, initial = [] }) => {
   // Pop-ups stay clear of a side camera strip (iPhone Duo outer screen)
   const stripPad = useStripPad();
   const webFrame = useWebFrame();
   const wideFrame = useWideFrame();
-  const [selectedNiches, setSelectedNiches] = useState<string[]>([]);
-  const [customNiches, setCustomNiches] = useState<NicheItem[]>([]);
+  const [selectedNiches, setSelectedNiches] = useState<string[]>(() => initial.slice(0, MAX_NICHES));
+  const [customNiches, setCustomNiches] = useState<NicheItem[]>(() => initial.filter((n) => !NICHES.some((x) => x.id === n)).map(ownNiche));
   const [showCustomSheet, setShowCustomSheet] = useState(false);
   const [customInput, setCustomInput] = useState('');
   const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -135,9 +141,12 @@ export const NicheSelectionScreen: React.FC<NicheSelectionScreenProps> = ({ onBa
   const handleAddCustomNiche = () => {
     const trimmed = customInput.trim();
     if (!trimmed) return;
-    const newItem: NicheItem = { id: `custom_${Date.now()}`, title: trimmed, subtitle: 'Your own niche', iconType: 'custom' };
-    setCustomNiches([...customNiches, newItem]);
-    if (selectedNiches.length < MAX_NICHES) {
+    // Typing one that is already there picks that one
+    const newItem = allNiches.find((n) => n.title.toLowerCase() === trimmed.toLowerCase()) ?? ownNiche(trimmed);
+    if (!allNiches.includes(newItem)) setCustomNiches([...customNiches, newItem]);
+    if (selectedNiches.includes(newItem.id)) {
+      bumpCounter();
+    } else if (selectedNiches.length < MAX_NICHES) {
       setSelectedNiches([...selectedNiches, newItem.id]);
       bumpCounter();
     } else {

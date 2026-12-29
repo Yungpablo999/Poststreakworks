@@ -133,9 +133,7 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
   const [currentIdea, setCurrentIdea] = useState(
     ideaTitle || '3 creator mistakes I stopped making this year'
   );
-  const [captionText, setCaptionText] = useState(
-    'Stop waiting for the "perfect" idea. Consistency and honest lessons outperform polished perfection every single time.\n\nSave this for when you feel stuck. 🚀\n\n#CreatorTips #ContentStrategy #GrowthHacks'
-  );
+  const [captionText, setCaptionText] = useState('');
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(
     initialPlatform ? [initialPlatform] : []
   );
@@ -213,28 +211,7 @@ export const ProPostComposerScreen: React.FC<ProPostComposerScreenProps> = ({
   }, [flameFloatY]);
 
   useEffect(() => {
-    if (ideaTitle) {
-      setCurrentIdea(ideaTitle);
-      const lower = ideaTitle.toLowerCase();
-      if (
-        lower.includes('story') ||
-        lower.includes('lesson') ||
-        lower.includes('wish i knew') ||
-        lower.includes('mistake') ||
-        lower.includes('storyteller') ||
-        lower.includes('started creating')
-      ) {
-        setCaptionText(
-          'When I first started creating content, I delayed posting for months waiting for everything to be perfect.\n\nWhen I finally hit record on my phone and shared one honest lesson, my 3rd video hit 50k views.\n\nKey lesson: Storytelling and consistency beat high production every time.\n\nWhat is one lesson you learned the hard way? Drop it below 👇'
-        );
-        setSelectedCategoryChip('Personal Lesson');
-      } else if (lower.includes('habits')) {
-        setCaptionText(
-          '3 simple creator habits that helped me post 5x faster:\n1. Batch recording talking points\n2. Reusing high-retention hooks\n3. Focusing on 1 key takeaway per post.\n\nWhich of these are you trying next? 🚀\n\n#CreatorTips #Habits #Consistency'
-        );
-        setSelectedCategoryChip('Creator Habit');
-      }
-    }
+    if (ideaTitle) setCurrentIdea(ideaTitle);
   }, [ideaTitle]);
 
   useEffect(() => {

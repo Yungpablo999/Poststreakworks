@@ -23,6 +23,16 @@ const subscribe = (l: () => void) => {
 };
 const get = () => state;
 
+/** Called when the creator taps yes or no to AI, not when a saved choice is loaded */
+let onAiChosen: ((allowed: boolean) => void) | null = null;
+export function setAiChosenHandler(fn: typeof onAiChosen) {
+  onAiChosen = fn;
+}
+
+/** For code outside React */
+export const subscribeConsent = subscribe;
+export const aiConsentGranted = () => state.ai === 'granted';
+
 export function useConsent() {
   return useSyncExternalStore(subscribe, get, get);
 }
@@ -68,12 +78,20 @@ export function answerAIConsent(ok: boolean, analytics: boolean) {
   const w = waiting;
   waiting = [];
   w.forEach((r) => r(ok));
+  onAiChosen?.(ok);
+}
+
+/** The creator signed out: the next person on this device is asked for themselves */
+export function forgetAIConsent() {
+  set({ ai: 'unknown' });
+  save();
 }
 
 /** Privacy settings toggles */
 export function setAIConsent(ok: boolean) {
   set({ ai: ok ? 'granted' : 'declined' });
   save();
+  onAiChosen?.(ok);
 }
 export function setAnalyticsConsent(ok: boolean) {
   set({ analytics: ok });

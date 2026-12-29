@@ -199,6 +199,9 @@ describe('Composer: caption posted exactly as written', () => {
     const r = await openComposer();
     await pick(r, 'linkedin');
     await setCaption(r, 'Short lesson about consistency.');
+    // Nothing is suggested until they ask
+    expect(r.root.findAll((n) => typeof n.props.tag === 'string' && typeof n.props.onAdd === 'function')).toHaveLength(0);
+    await press(button(r, 'Suggest'));
     expect(visibleText(r)).not.toMatch(/#PostStreak/);
     const suggestion = r.root.findAll((n) => typeof n.props.tag === 'string' && typeof n.props.onAdd === 'function')[0];
     expect(suggestion).toBeDefined();

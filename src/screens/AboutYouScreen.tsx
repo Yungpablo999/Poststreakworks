@@ -184,6 +184,7 @@ export const AboutYouScreen: React.FC<AboutYouScreenProps> = ({ niches, onBack, 
               accessibilityLabel="A little more about you"
             />
             <Text style={styles.subtitle}>Three quick taps. Jarvis uses them so every idea, script and caption sounds like you.</Text>
+            <Text style={styles.learnNote}>Jarvis also learns from your posts, to get closer to your style. You can switch that off in Settings.</Text>
           </Animated.View>
 
           {/* Topics */}
@@ -307,6 +308,7 @@ const styles = StyleSheet.create({
   title: { fontWeight: '800', letterSpacing: -0.6, color: ds.ink },
   titleAccent: { color: ds.purple },
   subtitle: { fontSize: 15, lineHeight: 22, color: ds.text2, marginTop: 10, textAlign: 'center' },
+  learnNote: { fontSize: 13, lineHeight: 19, color: ds.text3, marginTop: 8, textAlign: 'center' },
   section: { marginTop: 26 },
   sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 },
   sectionTitle: { fontSize: 17, fontWeight: '800', color: ds.ink, letterSpacing: -0.2, marginBottom: 12 },
