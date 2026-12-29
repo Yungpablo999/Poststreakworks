@@ -5,6 +5,8 @@ import React from 'react';
 // UserProfileModal still win over these.
 export interface AccountActions {
   onLogout?: () => void;
+  /** Opens the questions Jarvis learns the creator from (niches, topics, goal, voice) */
+  onTeachJarvis?: () => void;
   /** Permanently deletes the account; resolves to an error message, or null when it worked */
   onDeleteAccount?: (typed: string) => Promise<string | null>;
 }

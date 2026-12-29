@@ -27,7 +27,8 @@ import { ReportAIButton } from '../ai/ReportAIButton';
 import { Markdown, MarkdownInline } from '../ai/Markdown';
 import { JarvisCardView } from './JarvisCards';
 import { JarvisHistory } from './JarvisHistory';
-import { ask, closeJarvis, ideaTasks, openJarvis, replyText, resetJarvis, runTask, toggleHistory, useJarvisChat, type ChatMessage, type GhostTask, type TaskStatus } from '../../jarvis/chat';
+import { ask, closeJarvis, ideaTasks, openJarvis, replyText, resetJarvis, runTask, toggleHistory, useJarvisChat, type ChatMessage, type GhostTask, type TaskStatus, openTeachJarvis } from '../../jarvis/chat';
+import { creatorBrain, useCreatorBrain } from '../../config/creatorBrain';
 
 // Chat with Jarvis from anywhere. Jarvis answers; when there's something to
 // do (start a post, save a draft, open a page, check in) the answer has
@@ -174,6 +175,7 @@ function Chat({ docked, top }: { docked: boolean; top: number }) {
         {messages.map((m, i) => (
           <Message key={m.id} m={m} last={i === messages.length - 1} onAsk={send} closeAfter={!docked} />
         ))}
+        {messages.length === 1 && !thinking && <TeachCard />}
         {thinking && <Typing tool={working} />}
       </ScrollView>
       )}
@@ -203,6 +205,19 @@ function Chat({ docked, top }: { docked: boolean; top: number }) {
         </Pressable>
       </View>
     </KeyboardAvoidingView>
+  );
+}
+
+// For a creator Jarvis knows nothing about (they joined before the app kept their answers)
+function TeachCard() {
+  useCreatorBrain();
+  if (!creatorBrain.needsSetup()) return null;
+  return (
+    <Pressable onPress={openTeachJarvis} accessibilityRole="button" accessibilityLabel="Teach Jarvis about you" style={({ pressed }) => [styles.ideaCard, pointer, pressed && { opacity: 0.8 }]}>
+      <Text style={styles.ideaTitle}>Teach me about you</Text>
+      <Text style={styles.ideaHook}>Tell me what you make and how you sound, so my ideas fit you. It takes a minute.</Text>
+      <Text style={styles.teachGo}>Start</Text>
+    </Pressable>
   );
 }
 
@@ -472,6 +487,7 @@ const styles = StyleSheet.create({
   ideaCard: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: 'rgba(91, 62, 232, 0.16)', gap: 4 },
   ideaFormat: { fontSize: 12, fontWeight: '800', color: ds.purple, textTransform: 'uppercase', letterSpacing: 0.6 },
   ideaTitle: { fontSize: 16, fontWeight: '800', color: ds.ink, letterSpacing: -0.2 },
+  teachGo: { fontSize: 14, fontWeight: '800', color: ds.purple, marginTop: 6 },
   ideaHook: { fontSize: 14, lineHeight: 19, color: ds.text2 },
 
   tasks: { gap: 8, marginTop: 6 },

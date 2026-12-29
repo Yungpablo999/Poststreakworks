@@ -23,6 +23,10 @@ const subscribe = (l: () => void) => {
 };
 const get = () => state;
 
+/** For code outside React */
+export const subscribeConsent = subscribe;
+export const aiConsentGranted = () => state.ai === 'granted';
+
 export function useConsent() {
   return useSyncExternalStore(subscribe, get, get);
 }

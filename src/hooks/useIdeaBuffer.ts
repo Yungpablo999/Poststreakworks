@@ -20,9 +20,9 @@ export function nicheBrief(niches: string[], goal: IdeaGoal): string {
   return labels.length ? `${labels.join(', ')} (${GOAL_BRIEF[goal]})` : '';
 }
 
-/** The creator's niches from their profile, the same way the Ideas screen reads them (Lifestyle if none) */
+/** The creator's niches from their profile, their own words included (Lifestyle if none) */
 export function profileNiches(niches?: string[]): string[] {
-  const n = normalizeNiches(niches ?? []);
+  const n = Array.from(new Set((niches ?? []).map((raw) => normalizeNiches([raw])[0] ?? raw.trim()).filter(Boolean)));
   return n.length ? n : ['lifestyle'];
 }
 

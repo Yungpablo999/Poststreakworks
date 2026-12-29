@@ -29,6 +29,8 @@ import { setAIConsent, useConsent as useAIConsent } from '../config/consent';
 import { isDeleteConfirmed } from '../api/account';
 import { openLegalPage } from '../compliance/legal';
 import { AccountActionsContext } from './accountActions';
+import { MAX_NICHES, NICHES, nicheId, nicheLabel } from '../config/niches';
+import { saveCreatorBrain, useCreatorBrain } from '../config/creatorBrain';
 import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED, STAGE_2_ENABLED } from '../config/features';
 import { consentStore, useConsent } from '../consent/consentStore';
 import { usePlatforms } from '../hooks/usePlatforms';
@@ -84,7 +86,7 @@ export const NEW_CREATOR_PROFILE: UserProfileData = {
   xp: 0,
   postsCount: 0,
   connectedPlatforms: [],
-  niches: ['Lifestyle', 'Tech & AI', 'Storytelling'],
+  niches: [],
 };
 
 export const formatCompactStat = (val: number | undefined | null): string => {
@@ -103,18 +105,6 @@ export const CREATOR_AVATARS = [
   { id: 'marcus', name: 'Marcus Vance', source: require('../../assets/images/marcus-avatar.jpg'), tag: 'FITNESS' },
   { id: 'tomi', name: 'Tomiwa Kuti', source: require('../../assets/images/tomi-avatar.jpg'), tag: 'COMEDY' },
   { id: 'zainab', name: 'Zainab Bello', source: require('../../assets/images/zainab-avatar.jpg'), tag: 'BEAUTY' },
-];
-
-export const ALL_NICHES = [
-  'Lifestyle',
-  'Tech & AI',
-  'Comedy & Relatable',
-  'Storytelling',
-  'Fitness & Health',
-  'Business & Wealth',
-  'Travel & Vlogs',
-  'Fashion & Beauty',
-  'Education',
 ];
 
 const ACCOUNTS: { id: PlatformLogoType; name: string }[] = [
@@ -283,7 +273,7 @@ function TopicChip({ label, on, onPress }: { label: string; on: boolean; onPress
   }, [on, p]);
   const fill = useAnimatedStyle(() => ({ opacity: p.value }));
   return (
-    <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={({ pressed }) => [styles.chip, pointer, pressed && { transform: [{ scale: 0.96 }] }]}>
+    <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked: on }} style={({ pressed }) => [styles.chip, pointer, pressed && { transform: [{ scale: 0.96 }] }]}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.chipOn, fill]} />
       {on ? (
         <Animated.View entering={FadeIn.duration(180)}>
@@ -482,7 +472,6 @@ export interface UserProfileModalProps {
   onSaveProfile?: (updatedProfile: UserProfileData) => void;
 }
 
-const DEFAULT_NICHES = ['Lifestyle', 'Tech & AI', 'Storytelling'];
 
 const toTab = (t?: UserProfileModalProps['initialSubTab']): Tab => {
   if (t === 'socials' || t === 'accounts') return 'accounts';
@@ -509,7 +498,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   const [bio, setBio] = useState('');
   const [avatarId, setAvatarId] = useState<string | null>(null);
   const [customUri, setCustomUri] = useState<string | null>(null);
-  const [niches, setNiches] = useState<string[]>(DEFAULT_NICHES);
+  const [niches, setNiches] = useState<string[]>([]);
+  const savedNiches = (initialProfile?.niches ?? []).map(nicheId);
+  const learn = useCreatorBrain().learn ?? true; // on until the creator switches it off
   const [connected, setConnected] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [confirmOut, setConfirmOut] = useState(false);
@@ -535,7 +526,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     setBio(initialProfile?.bio ?? '');
     setAvatarId(initialProfile?.avatarId ?? null);
     setCustomUri(initialProfile?.customAvatarUri ?? null);
-    setNiches(initialProfile?.niches?.length ? initialProfile.niches : DEFAULT_NICHES);
+    setNiches(savedNiches);
     setConnected(initialProfile?.connectedPlatforms ?? []);
     setConfirmOut(false);
     setToast(null);
@@ -608,6 +599,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     ...overrides,
   });
 
+  const nichesChanged = niches.join('|') !== savedNiches.join('|');
   const dirty =
     name.trim() !== (initialProfile?.name ?? '') ||
     cleanHandle(handle) !== (initialProfile?.handle ?? '') ||
@@ -615,11 +607,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     bio.trim() !== (initialProfile?.bio ?? '') ||
     (avatarId ?? null) !== (initialProfile?.avatarId ?? null) ||
     (customUri ?? null) !== (initialProfile?.customAvatarUri ?? null) ||
-    niches.join('|') !== (initialProfile?.niches?.length ? initialProfile.niches : DEFAULT_NICHES).join('|');
+    nichesChanged;
 
   const save = () => {
     if (dirty) {
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (nichesChanged) saveCreatorBrain({ niches });
       onSaveProfile?.(build());
     }
     onClose();
@@ -672,11 +665,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     tick();
     if (niches.includes(n)) {
       if (niches.length === 1) {
-        showToast('Keep at least one topic');
+        showToast('Keep at least one');
         return;
       }
       setNiches(niches.filter((x) => x !== n));
-    } else setNiches([...niches, n]);
+    } else if (niches.length >= MAX_NICHES) showToast(`Pick up to ${MAX_NICHES}`);
+    else setNiches([...niches, n]);
   };
 
   const signOut = () => {
@@ -808,13 +802,28 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
         </View>
       </Field>
 
-      <Text style={styles.section}>Your topics</Text>
-      <Text style={styles.sectionSub}>Jarvis uses these to suggest ideas.</Text>
+      <Text style={styles.section}>Your niches</Text>
+      <Text style={styles.sectionSub}>Jarvis uses these to suggest ideas. Pick up to {MAX_NICHES}.</Text>
       <View style={styles.chips}>
-        {ALL_NICHES.map((n) => (
-          <TopicChip key={n} label={n} on={niches.includes(n)} onPress={() => toggleNiche(n)} />
+        {Array.from(new Set([...NICHES.map((n) => n.id), ...savedNiches])).map((n) => (
+          <TopicChip key={n} label={nicheLabel(n)} on={niches.includes(n)} onPress={() => toggleNiche(n)} />
         ))}
       </View>
+      {accountActions.onTeachJarvis ? (
+        <Pressable
+          onPress={() => {
+            tick();
+            onClose();
+            accountActions.onTeachJarvis?.();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Teach Jarvis about you"
+          hitSlop={8}
+          style={({ pressed }) => [styles.teach, pointer, pressed && { opacity: 0.7 }]}
+        >
+          <Text style={styles.teachText}>Teach Jarvis about you: topics, goal and voice</Text>
+        </Pressable>
+      ) : null}
     </>
   );
 
@@ -910,6 +919,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
           body="Send the content you choose to our AI partners to write, voice and edit"
           value={aiConsent.ai === 'granted'}
           onChange={(v) => setAIConsent(v)}
+        />
+        <View style={styles.setLine} />
+        <SettingRow
+          title="Learn from my posts"
+          body="Jarvis studies your posts to sound more like you. Switch it off and it forgets what it learned from them"
+          value={learn}
+          onChange={(v) => saveCreatorBrain({ learn: v })}
         />
         <View style={styles.setLine} />
         <SettingRow
@@ -1065,6 +1081,8 @@ const styles = StyleSheet.create({
   statLine: { width: 1, height: 24, backgroundColor: ds.lavender },
 
   section: { fontSize: 15, fontWeight: '800', color: ds.ink, marginTop: 20, marginBottom: 8 },
+  teach: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 8 },
+  teachText: { fontSize: 14, fontWeight: '700', color: ds.purple },
   sectionSub: { fontSize: 12.5, fontWeight: '600', color: ds.text3, marginTop: -4, marginBottom: 10 },
   cardTitle: { fontSize: 16, fontWeight: '800', color: ds.ink, marginBottom: 6 },
 

@@ -29,7 +29,9 @@ export type GhostPlace =
   | 'quests'
   | 'challenge'
   | 'jarvis-pro'
-  | 'accounts';
+  | 'accounts'
+  /** The questions Jarvis learns the creator from */
+  | 'teach';
 
 export type GhostJob =
   | { kind: 'compose'; title: string; caption?: string; tags?: string[]; platform?: string }
@@ -131,6 +133,12 @@ export function setJarvisContext(next: typeof ctx) {
 let hands: { open: (place: GhostPlace) => void; compose: (title: string, ready?: { caption?: string; tags?: string[]; platform?: string }) => void } | null = null;
 export function setGhostHands(h: typeof hands) {
   hands = h;
+}
+
+/** "Teach me about you": closes the chat and opens the questions */
+export function openTeachJarvis() {
+  closeJarvis();
+  hands?.open('teach');
 }
 
 // ─── Asking ─────────────────────────────────────────────────────────────────
@@ -461,6 +469,7 @@ const PLACE_NAME: Record<GhostPlace, string> = {
   challenge: 'this week’s challenge',
   'jarvis-pro': 'Pro',
   accounts: 'your accounts',
+  teach: 'the questions about you',
 };
 
 const openTask = (place: GhostPlace, label?: string): GhostTask => ({

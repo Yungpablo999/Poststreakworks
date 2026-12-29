@@ -1,3 +1,4 @@
+import { NICHES } from '../config/niches';
 import { react } from '../mascot/mascot';
 import { FREE_REPURPOSES_PER_WEEK } from '../config/features';
 
@@ -645,16 +646,7 @@ export const IDEA_GOALS: { id: IdeaGoal; label: string }[] = [
   { id: 'often', label: 'Post more often' },
 ];
 
-export const NICHE_LABELS: Record<string, string> = {
-  lifestyle: 'Lifestyle',
-  comedy: 'Comedy',
-  education: 'Education',
-  beauty: 'Beauty & Fashion',
-  food: 'Food',
-  fitness: 'Fitness',
-  tech: 'Tech & Business',
-  music: 'Music & Dance',
-};
+export const NICHE_LABELS: Record<string, string> = Object.fromEntries(NICHES.map((n) => [n.id, n.title]));
 
 const WHY_BY_GOAL: Record<IdeaGoal, string> = {
   followers: 'Relatable ideas get shared, which puts you in front of new people.',
