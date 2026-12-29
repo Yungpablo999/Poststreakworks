@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createBrainSync, type BrainView, type CreatorBrain } from '../brain/brainSync';
-import { aiConsentDeclined, aiConsentGranted, forgetAIConsent, subscribeConsent } from './consent';
+import { aiConsentGranted, forgetAIConsent, setAiChosenHandler, subscribeConsent } from './consent';
 
 // Creator Brain: what the AI needs to sound like each creator (niches, topics, goal, voice).
 // The backend adds it to every AI answer: ideas, scripts, captions, hooks and Jarvis.
@@ -32,19 +32,18 @@ export const creatorBrain = createBrainSync({
   },
   storage: { read: () => AsyncStorage.getItem(KEY), write: (value) => AsyncStorage.setItem(KEY, value) },
   aiAllowed: aiConsentGranted,
-  aiDeclined: aiConsentDeclined,
   english: deviceEnglish,
   onForget: forgetAIConsent,
 });
 
-// Answers waiting for a yes to AI go as soon as it is given, and the backend hears about a no
-const choice = () => (aiConsentGranted() ? 'yes' : aiConsentDeclined() ? 'no' : 'not asked');
-let last = choice();
+// The creator's own yes or no goes to the backend; answers waiting for a yes go with it
+setAiChosenHandler((allowed) => creatorBrain.aiChosen(allowed));
+// A saved yes that finishes loading after the first look only lets waiting answers go
+let agreed = aiConsentGranted();
 subscribeConsent(() => {
-  const now = choice();
-  if (now === last) return;
-  last = now;
-  if (now !== 'not asked') creatorBrain.aiChoiceChanged();
+  const now = aiConsentGranted();
+  if (now && !agreed) creatorBrain.sync();
+  agreed = now;
 });
 
 export function useCreatorBrain() {

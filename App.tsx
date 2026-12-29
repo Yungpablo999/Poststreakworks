@@ -621,8 +621,10 @@ export default function App() {
 
   const handleLogout = () => {
     // End the Supabase session (if any) on this device; mock sign-ins have none
-    signOut().catch((err) => console.warn('[auth] sign-out:', err));
-    creatorBrain.signedOut();
+    void creatorBrain.finishAiChoice().then(() => {
+      creatorBrain.signedOut();
+      signOut().catch((err) => console.warn('[auth] sign-out:', err));
+    });
     applySession(null); // clear the profile right away
     navigateTo(Platform.OS === 'web' ? 'signin' : 'welcome');
   };

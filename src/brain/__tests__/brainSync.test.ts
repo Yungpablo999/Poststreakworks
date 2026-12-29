@@ -6,7 +6,7 @@ const view = (answers: ServerAnswers | null = null, learnFromPosts = true): Brai
 function setup(opts: { saved?: unknown; server?: BrainView; ai?: boolean } = {}) {
   const disk: { value: string | null } = { value: opts.saved ? JSON.stringify(opts.saved) : null };
   const server = { view: opts.server ?? view() };
-  const allowed = { ai: opts.ai ?? true, declined: false };
+  const allowed = { ai: opts.ai ?? true };
   const onForget = jest.fn();
   const api = {
     get: jest.fn<Promise<BrainView>, []>(async () => server.view),
@@ -24,7 +24,6 @@ function setup(opts: { saved?: unknown; server?: BrainView; ai?: boolean } = {})
       api,
       storage: { read: async () => disk.value, write: async (v) => void (disk.value = v) },
       aiAllowed: () => allowed.ai,
-      aiDeclined: () => allowed.declined,
       english: () => 'uk',
       onForget,
     });
@@ -365,12 +364,12 @@ describe('with a backend that takes the switches on their own', () => {
     brain.signedIn('u1');
     await brain.settled();
     expect(api.patch).not.toHaveBeenCalled();
-    Object.assign(allowed, { ai: false, declined: true });
-    brain.aiChoiceChanged();
+    allowed.ai = false;
+    brain.aiChosen(false);
     await brain.settled();
     expect(api.patch).toHaveBeenLastCalledWith({ aiPaused: true });
-    Object.assign(allowed, { ai: true, declined: false });
-    brain.aiChoiceChanged();
+    allowed.ai = true;
+    brain.aiChosen(true);
     await brain.settled();
     expect(api.patch).toHaveBeenLastCalledWith({ aiPaused: false });
   });
@@ -383,14 +382,47 @@ describe('with a backend that takes the switches on their own', () => {
   });
 
   it('a failure there does not hold back anything else, and is tried at the next start', async () => {
-    const s = setup({ server: known({ aiPaused: true }) });
+    const s = setup({ server: known() });
     s.api.patch.mockRejectedValueOnce(new Error('503'));
     s.brain.signedIn('u1');
+    s.brain.aiChosen(false);
     await s.brain.settled();
     expect(s.brain.get().niches).toEqual(['food']);
     const restarted = s.make();
     restarted.signedIn('u1');
     await restarted.settled();
     expect(s.api.patch).toHaveBeenCalledTimes(2);
+    expect(restarted.get().aiPaused).toBeNull();
+  });
+
+  it('what this device remembers never undoes a choice made on another one', async () => {
+    for (const ai of [true, false]) {
+      const { brain, api } = setup({ server: known({ aiPaused: ai }), ai });
+      brain.signedIn('u1');
+      await brain.settled();
+      expect(api.patch).not.toHaveBeenCalled();
+    }
+  });
+
+  it('after a no, switching learning off never makes the backend build anything', async () => {
+    const { brain, api } = setup({ server: known({ aiPaused: true }), ai: false });
+    brain.signedIn('u1');
+    await brain.settled();
+    brain.save({ niches: ['music'] });
+    brain.save({ learn: false });
+    await brain.settled();
+    expect(api.put).not.toHaveBeenCalled();
+    expect(api.patch).toHaveBeenCalledWith({ learnFromPosts: false });
+    expect(brain.get().edited).toEqual(['niches']);
+  });
+
+  it('a no given just before signing out still arrives', async () => {
+    const { brain, api } = setup({ server: known() });
+    brain.signedIn('u1');
+    await brain.settled();
+    brain.aiChosen(false);
+    await brain.finishAiChoice();
+    brain.signedOut();
+    expect(api.patch).toHaveBeenCalledWith({ aiPaused: true });
   });
 });

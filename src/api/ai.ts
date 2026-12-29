@@ -133,6 +133,17 @@ export async function composePost(topic: string, platform?: string, deps: AiDeps
   return content;
 }
 
+export type CaptionEdit = 'rewrite' | 'shorter' | 'question';
+
+/** Works on the caption the creator already has. Rejects unless the backend really edited it. */
+export async function editCaption(current: string, edit: CaptionEdit, platform?: string, deps: AiDeps = defaults()): Promise<string> {
+  const res = await deps.authFetch('/api/ai/compose', { method: 'POST', body: { edit, current: current.trim(), platform: platform || GENERAL_PLATFORM } });
+  const data = (await readJson(res)) as { content?: unknown; edited?: unknown } | null;
+  const content = typeof data?.content === 'string' ? data.content.trim() : '';
+  if (data?.edited !== true || !content) throw new AiEmptyError();
+  return content;
+}
+
 /** What the writers ask for: the idea plus the goal and tones, as one topic line the route can use */
 export function captionBrief(topic: string, opts: { goal?: string; tones?: string[]; instruction?: string } = {}): string {
   const parts = [topic.trim()];

@@ -22,6 +22,7 @@ export async function reportAiContent(r: { surface: ReportSurface; reason: Repor
   } catch (e) {
     // A backend without the review list yet: the team's inbox, as before
     if (!(e instanceof ApiError) || (e.status !== 404 && e.status !== 503)) throw e;
-    await captureMessage(`AI output reported\nsnippet: ${excerpt.slice(0, 500)}\nnote: ${note}`, 'warning', { ai_feedback: 'true', surface: r.surface, vote: 'down', reason: r.reason });
+    const sent = await captureMessage(`AI output reported\nsnippet: ${excerpt.slice(0, 500)}\nnote: ${note}`, 'warning', { ai_feedback: 'true', surface: r.surface, vote: 'down', reason: r.reason });
+    if (!sent) throw e;
   }
 }

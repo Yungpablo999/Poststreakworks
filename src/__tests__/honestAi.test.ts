@@ -13,6 +13,8 @@ jest.mock('react-native-reanimated', () => ({
   ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
 }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null], loadAsync: async () => undefined, isLoaded: () => true }));
+const mockEdit = jest.fn();
+jest.mock('../api/ai', () => ({ ...jest.requireActual('../api/ai'), editCaption: (...a: unknown[]) => mockEdit(...a) }));
 const mockReport = jest.fn();
 jest.mock('../api/report', () => ({ ...jest.requireActual('../api/report'), reportAiContent: (...a: unknown[]) => mockReport(...a) }));
 const mockMemory = { list: jest.fn(), forget: jest.fn(), forgetAll: jest.fn() };
@@ -60,10 +62,31 @@ describe('the composer', () => {
     }
   });
 
+  it('Rewrite, Shorten and Ask viewers work on the creator’s own words, and leave them alone when it fails', async () => {
+    const { PostComposerScreen } = require('../screens/PostComposerScreen');
+    const r = await mount(React.createElement(PostComposerScreen, { userProfile: FREE_CREATOR, onBack: () => {}, ideaGoal: { caption: 'My own caption here.' } }));
+    await settle();
+    const field = () => r.root.findAll((n) => typeof n.props.onChangeText === 'function' && typeof n.type !== 'string' && n.props.multiline)[0].props.value as string;
+    const tap = async (label: string) => {
+      await act(async () => r.root.findAll((n) => n.props.label === label && typeof n.props.onPress === 'function')[0].props.onPress());
+      await settle();
+    };
+    mockEdit.mockRejectedValueOnce(new Error('offline'));
+    await tap('Rewrite');
+    expect(field()).toBe('My own caption here.');
+    mockEdit.mockResolvedValueOnce('My caption, shorter.');
+    await tap('Shorten');
+    expect(mockEdit).toHaveBeenLastCalledWith('My own caption here.', 'shorter', undefined);
+    expect(field()).toBe('My caption, shorter.');
+    mockEdit.mockResolvedValueOnce('My caption, shorter. Yours?');
+    await tap('Ask viewers');
+    expect(mockEdit).toHaveBeenLastCalledWith('My caption, shorter.', 'question', undefined);
+  });
+
   it('no screen carries the invented success story', () => {
     for (const f of ['PostComposerScreen.tsx', 'ProPostComposerScreen.tsx']) {
       const src = readFileSync(join(__dirname, '..', 'screens', f), 'utf8');
-      expect(src).not.toMatch(/50k views|post 5x faster|saves me 4\+ hours|I used to wait until everything was perfect/);
+      expect(src).not.toMatch(/50k views|post 5x faster|saves me 4\+ hours|built my entire creator momentum|perfect idea" to post|I used to wait until everything was perfect/);
     }
   });
 });

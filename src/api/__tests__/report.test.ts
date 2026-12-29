@@ -23,8 +23,12 @@ it('knows a report from a matter of taste', () => {
 
 it('still reaches the team before the backend has the route', async () => {
   mockPost.mockRejectedValue(new ApiError(404, null));
+  mockCapture.mockResolvedValueOnce(true);
   await reportAiContent({ surface: 'hook', reason: 'harmful', content: 'x', note: '' });
   expect(mockCapture).toHaveBeenCalledTimes(1);
+  // Nowhere to go at all: never a "thanks"
+  mockCapture.mockResolvedValueOnce(false);
+  await expect(reportAiContent({ surface: 'hook', reason: 'harmful', content: 'x', note: '' })).rejects.toThrow();
 });
 
 it('fails when it did not go anywhere', async () => {

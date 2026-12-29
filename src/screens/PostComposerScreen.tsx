@@ -1,3 +1,5 @@
+import { describeAiError, editCaption, type CaptionEdit } from '../api/ai';
+import { AiConsentDeclinedError } from '../api/aiFetch';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   StyleSheet,
@@ -537,36 +539,27 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     setSelectedPlatforms([...selectedPlatforms, id]);
   };
 
-  // AI Prompt actions
-  const handleAiAction = (type: 'rewrite' | 'shorter' | 'cta') => {
-    if (aiEditsLeft <= 0) return;
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  // Rewrite, Shorten and Ask viewers: Jarvis edits the creator's own caption (POST /api/ai/compose)
+  const handleAiAction = async (edit: CaptionEdit) => {
+    if (aiEditsLeft <= 0 || isAiProcessing) return;
+    const before = caption;
+    if (!before.trim()) {
+      showToastNotice('Write a caption first');
+      return;
     }
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsAiProcessing(true);
-    setAiEditsLeft((prev) => Math.max(0, prev - 1));
-
-    setTimeout(() => {
+    try {
+      const edited = await editCaption(before, edit, selectedPlatforms.length === 1 ? selectedPlatforms[0] : undefined);
+      setAiEditsLeft((prev) => Math.max(0, prev - 1));
+      // Typed on in the meantime: their words win
+      setCaption((now) => (now === before ? edited : now));
+      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (e) {
+      if (!(e instanceof AiConsentDeclinedError)) showToastNotice(describeAiError(e));
+    } finally {
       setIsAiProcessing(false);
-      if (type === 'rewrite') {
-        setCaption(
-          'Stop waiting for the "perfect idea" to post. The creators winning right now focus on volume + micro-lessons. Consistency always compounds.'
-        );
-      } else if (type === 'shorter') {
-        setCaption(
-          'Done > Perfect. Posting small lessons consistently built my entire creator momentum. Keep going.'
-        );
-      } else if (type === 'cta') {
-        setCaption((prev) =>
-          prev.includes('What is one lesson')
-            ? prev
-            : prev + '\n\n👇 What is one lesson you learned this week? Share below!'
-        );
-      }
-      if (Platform.OS !== 'web') {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
-    }, 450);
+    }
   };
 
   // Intelligent, platform- and format-aware tag resolution
@@ -747,6 +740,9 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
       } else if (!isMediaReady) {
         showToastNotice('Add your media before scheduling');
         navigateToSection('media');
+      } else if (blank) {
+        showToastNotice(`Fill in ${blank} in your caption first`);
+        navigateToSection('caption');
       } else if (!isCaptionReady) {
         showToastNotice('Add a post caption (minimum 10 characters)');
         navigateToSection('caption');
@@ -923,7 +919,9 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
   // Weighted Readiness Calculation (100% total)
   // Platforms: 25%, Media: 30%, Caption: 20%, Schedule: 15%, Content Format: 10%
   const isFormatReady = Boolean(selectedFormat);
-  const isCaptionReady = caption.trim().length >= 10;
+  // Jarvis leaves blanks like [your number] for facts only the creator knows: never post one
+  const blank = caption.match(/\[(?:your|insert|add)\b[^\]\n]{0,60}\]/i)?.[0];
+  const isCaptionReady = caption.trim().length >= 10 && !blank;
   const isNativeFilm = selectedFormat === 'short_video' && filmMethod === 'native';
   const isPlatformsReady =
     selectedPlatforms.some((p) => isNativeFilm || isConnected(p)) && !(tiktokActive && tiktok.problem) && !youtubeProblem;
@@ -1391,9 +1389,9 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
               />
             </View>
             <View style={styles.aiRow}>
-              <AiAction label="Rewrite" onPress={() => handleAiAction('rewrite')} disabled={isAiProcessing || aiEditsLeft === 0} />
-              <AiAction label="Shorten" onPress={() => handleAiAction('shorter')} disabled={isAiProcessing || aiEditsLeft === 0} />
-              <AiAction label="Ask viewers" onPress={() => handleAiAction('cta')} disabled={isAiProcessing || aiEditsLeft === 0} />
+              <AiAction label="Rewrite" onPress={() => void handleAiAction('rewrite')} disabled={isAiProcessing || aiEditsLeft === 0} />
+              <AiAction label="Shorten" onPress={() => void handleAiAction('shorter')} disabled={isAiProcessing || aiEditsLeft === 0} />
+              <AiAction label="Ask viewers" onPress={() => void handleAiAction('question')} disabled={isAiProcessing || aiEditsLeft === 0} />
             </View>
           </View>
           <Text style={styles.note}>
