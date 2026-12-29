@@ -26,6 +26,7 @@ import { FloatingTabBar, TabType } from '../components/FloatingTabBar';
 import { UserProfileModal, UserProfileData } from '../components/UserProfileModal';
 import { AnimatedCompletionModal } from '../components/AnimatedCompletionModal';
 import { FreeAppHeader } from '../components/FreeAppHeader';
+import { UsageRing } from '../components/usage/UsageRing';
 import { UserPersona } from '../components/HeaderDualModePills';
 import { sFont, sPadding, moderateScale, isNarrowScreen } from '../utils/responsive';
 import Reanimated, { FadeInUp } from 'react-native-reanimated';
@@ -521,7 +522,8 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           bounces={true}
         >
           {/* HEADLINE — same two-line structure on every screen size */}
-          <Reanimated.View entering={FadeInUp.duration(500)} style={styles.headline}>
+          <Reanimated.View entering={FadeInUp.duration(500)} style={[styles.headline, styles.headlineRow]}>
+            <View style={styles.headlineWords}>
             <FitLines
               lines={['Create your', <Text key="n" style={styles.headlineAccent}>next post</Text>]}
               textStyle={styles.headlineText}
@@ -529,6 +531,8 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
               align="left"
               accessibilityLabel="Create your next post"
             />
+            </View>
+            <UsageRing />
           </Reanimated.View>
 
           {/* Desktop: idea and tools on the left, the rest beside them */}
@@ -1408,6 +1412,8 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
   },
+  headlineRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headlineWords: { flex: 1 },
   headline: { marginTop: 4, marginBottom: 16 },
   headlineText: { fontWeight: '800', letterSpacing: -0.8, color: ds.ink },
   headlineAccent: { color: ds.purple },

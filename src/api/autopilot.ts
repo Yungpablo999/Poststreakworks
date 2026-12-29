@@ -106,7 +106,7 @@ export const AUTOPILOT_MESSAGES = {
   signedOut: 'Your session has expired. Sign in again.',
   tooFast: 'Too many tries. Wait a minute and try again.',
   capReached: "You've used today's AI allowance. It resets at midnight.",
-  creditsUsed: "You've used this month's AI credits. They reset on the 1st.",
+  creditsUsed: "You've used all the AI in your plan for now. Tap the usage ring on Create to see when it resets.",
   unavailable: "Couldn't check your AI allowance. Try again in a moment.",
   network: "Couldn't reach PostStreak. Check your connection and try again.",
   generic: "Couldn't do that. Try again in a moment.",

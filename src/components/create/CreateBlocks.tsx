@@ -264,7 +264,7 @@ export function UnlimitedChip() {
       <Svg width={10} height={10} viewBox="0 0 24 24" fill="none">
         <Path d="M20 6L9 17l-5-5" stroke={goldTokens.dark} strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
-      <Text style={styles.unlimitedText}>Unlimited with Pro</Text>
+      <Text style={styles.unlimitedText}>More with Pro</Text>
     </View>
   );
 }
