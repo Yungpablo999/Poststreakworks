@@ -26,6 +26,7 @@ jest.mock('expo-notifications', () => ({
   AndroidImportance: { DEFAULT: 3 },
 }));
 
+import { isHiddenScreen } from '../config/features';
 import { disableReminder, enableReminder, scheduleFilmReminder } from '../config/reminders';
 
 describe('a film reminder is only promised when the phone will really send it', () => {
@@ -80,6 +81,16 @@ describe('nothing on screen claims what the app does not know or do', () => {
   });
   it('the sample Pro brief stays hidden with the other sample content', () => {
     expect(src('components/home/HomeReturning.tsx')).toMatch(/pro && DEMO_SCREENS_ENABLED && \(/);
+  });
+});
+
+describe('autopilot is held back until its backend is live', () => {
+  it('nothing leads to it, and opening it by name lands on Home', () => {
+    expect(isHiddenScreen('autopilot')).toBe(true);
+    expect(src('screens/CreateScreen.tsx')).toMatch(/onOpenAutopilot && !isHiddenScreen\('autopilot'\)/);
+  });
+  it('posts already waiting for an OK can still be approved or discarded', () => {
+    expect(src('screens/DashboardScreen.tsx')).toMatch(/AwaitingApprovalSection/);
   });
 });
 

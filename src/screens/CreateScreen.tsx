@@ -650,7 +650,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
                 }
               />
             )}
-            {onOpenAutopilot && (
+            {onOpenAutopilot && !isHiddenScreen('autopilot') && (
               <GlassRow
                 title="Autopilot"
                 subtitle="Pick topics and let Jarvis write your posts"
