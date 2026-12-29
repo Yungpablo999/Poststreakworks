@@ -368,6 +368,16 @@ describe('schedulePost', () => {
   });
 });
 
+describe('a post the platform is still processing', () => {
+  it('keeps the server\'s processing flag on the outcome', async () => {
+    const post = jest.fn(async () => ({ postId: 'p1', processing: true })) as never;
+    const r = await publishNow({ content: 'hi', platforms: ['tiktok'], media: video, tiktok }, makeDeps({ post }).deps);
+    expect(r.outcomes[0]).toMatchObject({ platform: 'tiktok', ok: true, processing: true });
+    const plain = await publishNow({ content: 'hi', platforms: ['linkedin'] }, makeDeps().deps);
+    expect(plain.outcomes[0]).not.toHaveProperty('processing');
+  });
+});
+
 describe('reloading the Schedule list', () => {
   it('asks for a reload once after a post or schedule goes through, never when nothing did', async () => {
     const changed = jest.fn();
