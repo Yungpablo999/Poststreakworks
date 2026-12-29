@@ -20,11 +20,15 @@ jest.setTimeout(120000);
 jest.useFakeTimers({ advanceTimers: true, doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'] });
 afterAll(() => jest.clearAllTimers());
 
+jest.mock('../compliance/subscriptions', () => ({ ...jest.requireActual('../compliance/subscriptions'), openManageSubscription: jest.fn(async () => undefined) }));
+
 const { AccountActionsContext } = require('../components/accountActions');
 const { UserProfileModal } = require('../components/UserProfileModal');
 const { openLegalPage } = require('../compliance/legal') as { openLegalPage: jest.Mock };
 
-type Actions = { onLogout?: () => void; onDeleteAccount?: (typed: string) => Promise<string | null> };
+const { openManageSubscription } = require('../compliance/subscriptions') as { openManageSubscription: jest.Mock };
+
+type Actions = { onLogout?: () => void; refreshPlan?: () => void; onDeleteAccount?: (typed: string) => Promise<string | null> };
 const withActions = (actions: Actions, child: React.ReactElement) =>
   React.createElement(AccountActionsContext.Provider, { value: actions }, child);
 
@@ -143,6 +147,55 @@ describe('Settings: Delete account', () => {
   it('is hidden when there is no way to delete (signed out)', async () => {
     const r = await mount(sheet({}));
     expect(visibleText(r)).not.toContain('Delete account');
+    act(() => r.unmount());
+  });
+});
+
+describe('Settings: Delete account with a store subscription', () => {
+  const SUBSCRIBER = { ...FREE_CREATOR, tier: 'pro', paidTier: 'autopilot', storePlan: true };
+
+  it('says plainly that deleting does not cancel it, and links to the store', async () => {
+    const refreshPlan = jest.fn();
+    const r = await mount(sheet({ onDeleteAccount: async () => null, refreshPlan }, { initialProfile: SUBSCRIBER }));
+    await press(byTestId(r, 'delete-account'));
+    expect(refreshPlan).toHaveBeenCalled(); // looks again, in case the plan changed since the app opened
+    const text = visibleText(r);
+    expect(text).toMatch(/does not cancel your subscription/);
+    expect(text).toMatch(/keep being charged until you cancel it/);
+    await press(byLabel(r, 'Manage in the App Store'));
+    expect(openManageSubscription).toHaveBeenCalledWith('ios');
+    act(() => r.unmount());
+  });
+  it('does not stand in the way of deleting', async () => {
+    const onDeleteAccount = jest.fn(async () => null);
+    const r = await mount(sheet({ onDeleteAccount }, { initialProfile: SUBSCRIBER }));
+    await press(byTestId(r, 'delete-account'));
+    await type(r, 'DELETE');
+    await press(byTestId(r, 'delete-account-confirm'));
+    expect(onDeleteAccount).toHaveBeenCalledWith('DELETE');
+    act(() => r.unmount());
+  });
+  it('says nothing of the kind to a creator without one', async () => {
+    const r = await mount(sheet({ onDeleteAccount: async () => null }, { initialProfile: { ...FREE_CREATOR, tier: 'pro' } }));
+    await press(byTestId(r, 'delete-account'));
+    expect(visibleText(r)).not.toMatch(/subscription/);
+    act(() => r.unmount());
+  });
+});
+
+describe('Settings: Your plan', () => {
+  it('shows a paid plan by its name, with the store’s page to manage it', async () => {
+    const r = await mount(sheet({}, { initialProfile: { ...FREE_CREATOR, tier: 'pro', paidTier: 'autopilot', storePlan: true } }));
+    const text = visibleText(r);
+    expect(text).toContain('Autopilot');
+    expect(text).toContain('AUTOPILOT');
+    expect(text).not.toMatch(/Unlimited|Voice Studio/);
+    expect(byTestId(r, 'manage-subscription')).toBeDefined();
+    act(() => r.unmount());
+  });
+  it('shows a free creator no plan, price or subscription while payments are off', async () => {
+    const r = await mount(sheet({}));
+    expect(visibleText(r)).not.toMatch(/Your plan|Plans|subscription/);
     act(() => r.unmount());
   });
 });

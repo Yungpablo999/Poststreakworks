@@ -39,7 +39,7 @@ import { UserProfileModal, UserProfileData } from '../components/UserProfileModa
 import { BrandToast } from '../components/BrandToast';
 import { sFont, sPadding, moderateScale, isNarrowScreen } from '../utils/responsive';
 import { HeaderDualModePills, UserPersona } from '../components/HeaderDualModePills';
-import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED } from '../config/features';
+import { DEMO_SCREENS_ENABLED, UPGRADE_CARDS } from '../config/features';
 import { NotificationsSheet, useUnreadNotifications } from '../components/notifications/NotificationsSheet';
 import { useStripPad } from '../components/glass/dialog';
 import { firstNameOf } from '../auth/profile';
@@ -1084,9 +1084,13 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
           {/* 9. UNLOCK JARVIS PRO (gold = Pro only; members don't see it). Only while payments are
               on (v1 is free-only). On desktop the side menu offers Pro, so it isn't repeated here. */}
-          {PAYMENTS_ENABLED && tier !== 'pro' && !onDesktop && (
+          {UPGRADE_CARDS && tier !== 'pro' && !onDesktop && (
           <Reanimated.View entering={FadeInUp.delay(360).duration(550)} style={styles.proUpsell}>
-            <ProUpsellCard onUpgrade={() => (onOpenJarvisPro ? onOpenJarvisPro() : openProModal())} />
+            <ProUpsellCard
+              title="Do more with a plan"
+              benefits={['More AI credits every month', 'Ghost autopilot on Autopilot and Studio']}
+              buttonTitle="See plans"
+              onUpgrade={() => (onOpenJarvisPro ? onOpenJarvisPro() : openProModal())} />
           </Reanimated.View>
           )}
         </ScrollView>

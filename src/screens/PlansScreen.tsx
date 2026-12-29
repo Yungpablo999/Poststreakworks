@@ -13,7 +13,9 @@ import { BrandToast } from '../components/BrandToast';
 import { usePageWidth } from '../hooks/useBreakpoint';
 import type { UserProfileData } from '../components/UserProfileModal';
 import {
+  PAID_PLANS,
   PURCHASE_MESSAGES,
+  isCurrentOption,
   loadPlans,
   monthsSavedYearly,
   purchase,
@@ -22,25 +24,29 @@ import {
   type PaidPlan,
   type Plan,
   type PlanOption,
+  type StorePlan,
+  type StoreSubscription,
 } from '../api/purchases';
+import { PLAN_NAMES } from '../config/plan';
+import { openLegalPage } from '../compliance/legal';
+import { STORE_NAMES, openManageSubscription, type Store } from '../compliance/subscriptions';
 import { ds, goldTokens } from '../theme/colors';
 
 // Plans: Creator, Autopilot, Studio, monthly or yearly. Prices come from the store (RevenueCat
-// offering), never from this file. Shown only in test mode for now (PAYMENTS_TEST).
+// offering), never from this file. Only builds with PLANS_PAGE on (src/config/features.ts) show it.
 
-export const PLAN_COPY: Record<PaidPlan, { name: string; line: string; perks: string[] }> = {
+// Perks must match what the server does: credits are TIER_MONTHLY_CREDITS in the backend's
+// src/lib/revenuecat.ts, and autopilot is limited to these plans by its AUTOPILOT_PLAN_LIMIT_ENFORCED.
+export const PLAN_COPY: Record<PaidPlan, { line: string; perks: string[] }> = {
   creator: {
-    name: 'Creator',
     line: 'For posting every day',
-    perks: ['600 AI credits a month', 'All six platforms', 'Unlimited scheduling'],
+    perks: ['600 AI credits a month', 'Post and schedule to all six platforms'],
   },
   autopilot: {
-    name: 'Autopilot',
-    line: 'Ghost posts for you',
+    line: 'Ghost writes posts for you to approve',
     perks: ['Everything in Creator', '2,000 AI credits a month', 'Ghost autopilot'],
   },
   studio: {
-    name: 'Studio',
     line: 'For high-volume creators',
     perks: ['Everything in Autopilot', '6,000 AI credits a month'],
   },
@@ -48,11 +54,27 @@ export const PLAN_COPY: Record<PaidPlan, { name: string; line: string; perks: st
 
 const FEATURED: PaidPlan = 'autopilot';
 
+const LAPSE: Record<BillingPeriod, string> = { monthly: 'a month', yearly: 'a year' };
+
+/** The store that sold a subscription, when it is one with a page to manage it */
+const soldBy = (subscription: StoreSubscription): Store | null => {
+  if (subscription.store === 'TEST_STORE') return PHONE_STORE;
+  if (subscription.store === 'PLAY_STORE') return 'android';
+  return subscription.store.endsWith('APP_STORE') ? 'ios' : null;
+};
+const PHONE_STORE: Store = Platform.OS === 'android' ? 'android' : 'ios';
+const STORE = STORE_NAMES[PHONE_STORE];
+
+const longDate = (iso: string): string =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
 export interface PlansScreenProps {
   onBack?: () => void;
   userProfile?: UserProfileData;
-  /** Called after a purchase or restore changes the plan */
-  onPlanChanged?: (plan: Plan) => void;
+  /** After the store sold or restored a plan: shows it, and resolves to whether the server agrees yet */
+  confirmPlan?: (plan: PaidPlan) => Promise<boolean>;
+  /** Reads the plan from the server again */
+  refreshPlan?: () => void;
   /** Test mode: purchases are simulated (RevenueCat Test Store) */
   testMode?: boolean;
 }
@@ -71,14 +93,19 @@ function Tick() {
   );
 }
 
-export const PlansScreen: React.FC<PlansScreenProps> = ({ onBack, userProfile, onPlanChanged, testMode = false }) => {
+export const PlansScreen: React.FC<PlansScreenProps> = ({ onBack, userProfile, confirmPlan, refreshPlan, testMode = false }) => {
   const pageWidth = usePageWidth();
   const [period, setPeriod] = useState<BillingPeriod>('yearly');
   const [options, setOptions] = useState<PlanOption[] | null>(null);
-  const [current, setCurrent] = useState<Plan>('free');
+  // What the store says; the server's plan (userProfile) fills in when the store knows of none
+  const [storePlan, setStorePlan] = useState<StorePlan>({ plan: 'free', subscription: null });
+  const { subscription } = storePlan;
+  const current: Plan = storePlan.plan !== 'free' ? storePlan.plan : userProfile?.paidTier ?? 'free';
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<PaidPlan | 'restore' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // Stays on screen until the next tap: what went wrong, or what the creator is waiting for
+  const [notice, setNotice] = useState<string | null>(null);
 
   const say = useCallback((message: string) => {
     setToast(message);
@@ -90,7 +117,7 @@ export const PlansScreen: React.FC<PlansScreenProps> = ({ onBack, userProfile, o
     try {
       const result = await loadPlans();
       setOptions(result.options);
-      setCurrent(result.current);
+      setStorePlan({ plan: result.current, subscription: result.subscription });
     } catch {
       setError(PURCHASE_MESSAGES.notReady);
     }
@@ -106,44 +133,76 @@ export const PlansScreen: React.FC<PlansScreenProps> = ({ onBack, userProfile, o
     return map;
   }, [options]);
 
-  // The yearly saving, from the store prices (the same for every plan when priced alike)
+  // The yearly saving every plan has, from the store prices
   const savedMonths = useMemo(() => {
-    const m = byPlan.get('creator_monthly');
-    const y = byPlan.get('creator_yearly');
-    return m && y ? monthsSavedYearly(m.price, y.price) : 0;
+    const saved = PAID_PLANS.flatMap((plan) => {
+      const m = byPlan.get(`${plan}_monthly`);
+      const y = byPlan.get(`${plan}_yearly`);
+      return m && y ? [monthsSavedYearly(m.price, y.price)] : [];
+    });
+    return saved.length > 0 ? Math.min(...saved) : 0;
   }, [byPlan]);
+  const saving = savedMonths > 0 ? `${savedMonths} ${savedMonths === 1 ? 'month' : 'months'} free` : null;
+
+  /** The store has given a plan: show it now, then wait for the server, which decides */
+  const settle = async (plan: PaidPlan) => {
+    if (!confirmPlan) return;
+    setNotice('Switching on your plan…');
+    const agreed = await confirmPlan(plan);
+    setNotice(agreed ? null : "Your plan is being switched on. This can take a few minutes, and you don't need to buy it again.");
+  };
 
   const buy = async (option: PlanOption) => {
     if (busy) return;
     tick();
+    setNotice(null);
     setBusy(option.plan);
     const result = await purchase(option);
     setBusy(null);
-    if (result.status === 'purchased') {
-      if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setCurrent(result.plan);
-      onPlanChanged?.(result.plan);
-      say(`You're on ${result.plan === 'free' ? 'the free plan' : PLAN_COPY[result.plan].name}.`);
-    } else if (result.status === 'failed') {
-      say(result.message);
+    if (result.status === 'cancelled') return;
+    if (result.status !== 'purchased') {
+      setNotice(result.message);
+      return;
     }
+    if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setStorePlan({ plan: result.plan, subscription: result.subscription });
+    // Moving down starts when the paid period ends, so the store still gives the plan they have
+    const samePlan = result.plan === option.plan;
+    const now = (options ?? []).find((o) => isCurrentOption(o, result.subscription));
+    if (result.plan !== 'free' && (!samePlan || (now && now.period !== option.period))) {
+      const change = PLAN_NAMES[option.plan] + (samePlan ? ` ${option.period}` : '');
+      const stay = PLAN_NAMES[result.plan] + (samePlan && now ? ` ${now.period}` : '');
+      setNotice(`${STORE} has your change to ${change}. You stay on ${stay} until the change starts.`);
+      return;
+    }
+    say(`You're on ${PLAN_NAMES[option.plan]}.`);
+    await settle(option.plan);
   };
 
   const restorePurchases = async () => {
     if (busy) return;
     tick();
+    setNotice(null);
     setBusy('restore');
     try {
-      const plan = await restore();
-      setCurrent(plan);
-      onPlanChanged?.(plan);
-      say(plan === 'free' ? PURCHASE_MESSAGES.restoredNone : `Restored: you're on ${PLAN_COPY[plan].name}.`);
-    } catch {
-      say(PURCHASE_MESSAGES.notReady);
-    } finally {
+      const restored = await restore();
+      setStorePlan(restored);
       setBusy(null);
+      if (restored.plan === 'free') {
+        refreshPlan?.();
+        setNotice(PURCHASE_MESSAGES.restoredNone);
+        return;
+      }
+      say(`Restored: you're on ${PLAN_NAMES[restored.plan]}.`);
+      await settle(restored.plan);
+    } catch (e) {
+      setBusy(null);
+      setNotice(e instanceof Error ? e.message : PURCHASE_MESSAGES.restoreFailed);
     }
   };
+
+  const manageStore = subscription ? soldBy(subscription) : userProfile?.storePlan ? PHONE_STORE : null;
+  const giftedPro = current === 'free' && (userProfile?.tier === 'pro' || userProfile?.tier === 'founding');
 
   const enter = (d: number) => FadeInUp.delay(d).duration(450).easing(Easing.out(Easing.cubic));
 
@@ -152,12 +211,45 @@ export const PlansScreen: React.FC<PlansScreenProps> = ({ onBack, userProfile, o
       <GlassBackdrop />
       <SafeAreaView style={styles.flex} edges={['top']}>
         <FreeAppHeader backgroundColor="transparent" onBack={onBack} userProfile={userProfile} />
+        {notice ? (
+          <View style={[styles.noticeRow, pageWidth]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+            <View style={styles.notice}>
+              <Text style={styles.noticeText}>{notice}</Text>
+            </View>
+          </View>
+        ) : null}
         <ScrollView contentContainerStyle={[styles.scroll, pageWidth]} showsVerticalScrollIndicator={false}>
           <Animated.View entering={enter(0)}>
             <Text style={styles.title} accessibilityRole="header">
               Choose your plan
             </Text>
-            <Text style={styles.sub}>Start free, and upgrade when PostStreak is doing real work for you.</Text>
+            <Text style={styles.sub}>
+              {current === 'free' ? 'Start free, and upgrade when PostStreak is doing real work for you.' : `You're on ${PLAN_NAMES[current]}.`}
+              {subscription?.endsAt ? ` ${subscription.willRenew ? 'Renews' : 'Ends'} on ${longDate(subscription.endsAt)}.` : ''}
+            </Text>
+            {subscription ? (
+              <Text style={styles.sub}>
+                {subscription.elsewhere
+                  ? PURCHASE_MESSAGES.elsewhere
+                  : `To change plan, choose another below. ${STORE} makes the change and shows you the price before you confirm.`}
+              </Text>
+            ) : null}
+            {giftedPro ? (
+              <Text style={styles.sub}>You already have Pro on this account. You can keep using it without buying a plan here.</Text>
+            ) : null}
+            {manageStore ? (
+              <Pressable
+                onPress={() => {
+                  tick();
+                  void openManageSubscription(manageStore);
+                }}
+                accessibilityRole="link"
+                accessibilityLabel="Manage subscription"
+                style={styles.manage}
+              >
+                <Text style={styles.link}>Manage subscription</Text>
+              </Pressable>
+            ) : null}
             {testMode ? (
               <View style={styles.testNote} accessibilityRole="text">
                 <Text style={styles.testNoteText}>Test mode: purchases are simulated and no money is taken.</Text>
@@ -176,12 +268,13 @@ export const PlansScreen: React.FC<PlansScreenProps> = ({ onBack, userProfile, o
                     setPeriod(p);
                   }}
                   accessibilityRole="radio"
+                  accessibilityLabel={p === 'monthly' ? 'Monthly' : saving ? `Yearly, ${saving}` : 'Yearly'}
                   accessibilityState={{ selected: on }}
                   style={[styles.toggleItem, on && styles.toggleOn]}
                 >
                   <Text style={[styles.toggleText, on && styles.toggleTextOn]}>{p === 'monthly' ? 'Monthly' : 'Yearly'}</Text>
-                  {p === 'yearly' && savedMonths > 0 ? (
-                    <Text style={[styles.save, on && styles.saveOn]}>{savedMonths} months free</Text>
+                  {p === 'yearly' && saving ? (
+                    <Text style={[styles.save, on && styles.saveOn]}>{saving}</Text>
                   ) : null}
                 </Pressable>
               );
@@ -202,33 +295,38 @@ export const PlansScreen: React.FC<PlansScreenProps> = ({ onBack, userProfile, o
           ) : null}
 
           {(options ?? []).length > 0
-            ? (['creator', 'autopilot', 'studio'] as const).map((plan, i) => {
+            ? PAID_PLANS.map((plan, i) => {
                 const option = byPlan.get(`${plan}_${period}`);
                 if (!option) return null;
                 const copy = PLAN_COPY[plan];
                 const featured = plan === FEATURED;
-                const isCurrent = current === plan;
+                const mine = current === plan;
+                // The same plan for the other period is a change the creator can make
+                const knowsPeriod = (options ?? []).some((o) => isCurrentOption(o, subscription));
+                const isCurrent = mine && (!knowsPeriod || isCurrentOption(option, subscription));
+                const action = isCurrent ? 'Your current plan' : subscription ? 'Switch to' : 'Choose';
+                const price = `${option.priceString} ${LAPSE[period]}`;
                 return (
                   <Animated.View key={plan} entering={enter(140 + i * 70)}>
                     <GlassCard strong radius={26} padding={20} style={[styles.card, featured && styles.featured]}>
                       <View style={styles.cardHead}>
                         <View style={styles.flex}>
-                          <Text style={styles.planName}>{copy.name}</Text>
+                          <Text style={styles.planName}>{PLAN_NAMES[plan]}</Text>
                           <Text style={styles.planLine}>{copy.line}</Text>
                         </View>
-                        {isCurrent ? (
+                        {mine ? (
                           <View style={styles.currentChip}>
                             <Text style={styles.currentChipText}>YOUR PLAN</Text>
                           </View>
                         ) : featured ? (
                           <View style={styles.featuredChip}>
-                            <Text style={styles.featuredChipText}>MOST POPULAR</Text>
+                            <Text style={styles.featuredChipText}>OUR PICK</Text>
                           </View>
                         ) : null}
                       </View>
                       <View style={styles.priceRow}>
                         <Text style={styles.price}>{option.priceString}</Text>
-                        <Text style={styles.per}>{period === 'monthly' ? 'a month' : 'a year'}</Text>
+                        <Text style={styles.per}>{LAPSE[period]}</Text>
                       </View>
                       <View style={styles.perks}>
                         {copy.perks.map((perk) => (
@@ -239,12 +337,12 @@ export const PlansScreen: React.FC<PlansScreenProps> = ({ onBack, userProfile, o
                         ))}
                       </View>
                       <AppButton
-                        title={isCurrent ? 'Your current plan' : busy === plan ? 'Opening…' : `Choose ${copy.name}`}
+                        title={isCurrent ? action : busy === plan ? 'Opening…' : mine ? `Switch to ${period}` : `${action} ${PLAN_NAMES[plan]}`}
                         variant={featured ? 'primary' : 'outline'}
                         size="lg"
-                        disabled={isCurrent || busy !== null}
+                        disabled={isCurrent || busy !== null || !!subscription?.elsewhere}
                         onPress={() => void buy(option)}
-                        accessibilityLabel={`Choose ${copy.name}, ${option.priceString} ${period === 'monthly' ? 'a month' : 'a year'}`}
+                        accessibilityLabel={`${action}${isCurrent ? ',' : ''} ${PLAN_NAMES[plan]}, ${price}`}
                       />
                     </GlassCard>
                   </Animated.View>
@@ -256,14 +354,23 @@ export const PlansScreen: React.FC<PlansScreenProps> = ({ onBack, userProfile, o
             onPress={() => void restorePurchases()}
             disabled={busy !== null}
             accessibilityRole="button"
+            accessibilityLabel="Restore purchases"
             style={styles.restore}
           >
-            <Text style={styles.restoreText}>{busy === 'restore' ? 'Restoring…' : 'Restore purchases'}</Text>
+            <Text style={styles.link}>{busy === 'restore' ? 'Restoring…' : 'Restore purchases'}</Text>
           </Pressable>
           <Text style={styles.legal}>
-            Plans renew automatically until you cancel. Cancel any time in your {Platform.OS === 'android' ? 'Google Play' : 'App Store'} subscriptions,
-            and you keep your plan until the end of the period you paid for.
+            Each plan is a subscription for one month or one year. It renews automatically at the price shown until you cancel. Cancel any time in your {STORE}{' '}
+            subscriptions{PHONE_STORE === 'ios' ? ', at least a day before it renews' : ' before it renews'}, and you keep your plan until the end of the period you paid for.
           </Text>
+          <View style={styles.legalLinks}>
+            <Pressable onPress={() => void openLegalPage('terms')} accessibilityRole="link" accessibilityLabel="Terms of Service" style={styles.legalLink}>
+              <Text style={styles.link}>Terms of Service</Text>
+            </Pressable>
+            <Pressable onPress={() => void openLegalPage('privacy')} accessibilityRole="link" accessibilityLabel="Privacy Policy" style={styles.legalLink}>
+              <Text style={styles.link}>Privacy Policy</Text>
+            </Pressable>
+          </View>
         </ScrollView>
       </SafeAreaView>
       <BrandToast message={toast} />
@@ -280,6 +387,11 @@ const styles = StyleSheet.create({
   sub: { fontSize: 15, lineHeight: 22, color: ds.text2, marginTop: 8 },
   testNote: { marginTop: 14, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: ds.lavenderSoft, borderWidth: 1, borderColor: ds.lavender },
   testNoteText: { fontSize: 13, lineHeight: 18, color: ds.purple, fontWeight: '600' },
+
+  noticeRow: { paddingHorizontal: 20, paddingBottom: 10, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  notice: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: ds.surface, borderWidth: 1, borderColor: ds.lavender },
+  noticeText: { fontSize: 14, lineHeight: 20, fontWeight: '600', color: ds.ink },
+  manage: { alignSelf: 'flex-start', paddingVertical: 12 },
 
   toggle: { flexDirection: 'row', marginTop: 20, marginBottom: 6, padding: 4, borderRadius: 999, backgroundColor: ds.cream, alignSelf: 'flex-start' },
   toggleItem: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: 38, borderRadius: 999 },
@@ -308,6 +420,8 @@ const styles = StyleSheet.create({
 
   errorText: { fontSize: 15, lineHeight: 22, color: ds.ink, marginBottom: 14 },
   restore: { alignSelf: 'center', paddingVertical: 14, marginTop: 10 },
-  restoreText: { fontSize: 15, fontWeight: '700', color: ds.purple },
+  link: { fontSize: 15, fontWeight: '700', color: ds.purple },
   legal: { fontSize: 12, lineHeight: 18, color: ds.text3, textAlign: 'center', marginTop: 2 },
+  legalLinks: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 20, marginTop: 4 },
+  legalLink: { paddingVertical: 12 },
 });

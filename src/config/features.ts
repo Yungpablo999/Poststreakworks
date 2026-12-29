@@ -1,3 +1,5 @@
+import { PURCHASE_KEY, type PurchaseKey } from './purchaseKey';
+
 // Product stage flags. Stage 2 features stay in the codebase but are hidden
 // until launch — wrap any Stage 2 UI in `STAGE_2_ENABLED && (...)` instead of deleting it.
 //
@@ -24,31 +26,40 @@ export const isStage1Platform = (id: string): id is Stage1Platform =>
  */
 export const TIKTOK_PUBLIC_POSTING = false;
 // v1 ships free-only (App Store and Google Play): no purchase, upgrade or pricing UI anywhere.
-// While this is false the Pro page is hidden and every upgrade card, Pro tag, Pro-only row and
-// payment notice is left out; nothing is credited. Prices are never written in the app: when
-// in-app purchase is wired, they come from the store.
-// TODO(payments): wire in-app purchase (store prices) before turning this on.
+// While this is false the plans page is hidden and every upgrade card, Pro tag, Pro-only row and
+// payment notice is left out; nothing is credited. Prices are never written in the app: they come
+// from the store.
+// Turning on real purchases is this one line, and it is the business lead's decision. A phone build
+// also needs its RevenueCat key (src/config/purchaseKey.ts); without one there is still no plans page.
 export const PAYMENTS_ENABLED = false;
 
-/**
- * Test-mode plans: the Plans page with RevenueCat's Test Store (fake purchases, no money), in
- * development builds that have EXPO_PUBLIC_REVENUECAT_TEST_KEY. Never on in TestFlight or the
- * stores: release builds aren't __DEV__, and a Test Store key would crash them anyway.
- */
-export const PAYMENTS_TEST: boolean =
-  typeof __DEV__ !== 'undefined' && __DEV__ && !!process.env.EXPO_PUBLIC_REVENUECAT_TEST_KEY;
+/** Development builds with RevenueCat's Test Store key: the plans page with simulated purchases */
+export const PAYMENTS_TEST: boolean = PURCHASE_KEY?.test === true;
 
-// Beta: while payments are off, every creator can post now and schedule. The Pro gate stays in
-// code behind PAYMENTS_ENABLED, so flipping the flag brings it back with no other change.
+/** Whether this build has a plans page: a key it can use, and payments on (or test mode) */
+export const plansPageOn = (paymentsEnabled: boolean, key: PurchaseKey | null): boolean =>
+  key !== null && (key.test || paymentsEnabled);
+
+export const PLANS_PAGE: boolean = plansPageOn(PAYMENTS_ENABLED, PURCHASE_KEY);
+
+/** Cards and buttons that offer a plan: only where there is a page to buy one on (never on the web) */
+export const UPGRADE_CARDS: boolean = PAYMENTS_ENABLED && PLANS_PAGE;
+
 export const isProTier = (tier?: string | null): boolean => tier === 'pro' || tier === 'founding';
 
-/** Whether this creator may post for real and schedule (everyone during the beta) */
-export const canAutoPost = (isPro: boolean, paymentsEnabled: boolean = PAYMENTS_ENABLED): boolean =>
-  isPro || !paymentsEnabled;
+/**
+ * Whether posting and scheduling need a paid plan. The backend lets every creator do both, so the
+ * app must not say otherwise; turning payments on does not change it.
+ */
+export const AUTO_POST_NEEDS_PLAN = false;
 
-/** Whether to show the "auto-posting is part of Pro" upsell copy (never during the beta) */
-export const showAutoPostUpsell = (isPro: boolean, paymentsEnabled: boolean = PAYMENTS_ENABLED): boolean =>
-  paymentsEnabled && !isPro;
+/** Whether this creator may post for real and schedule */
+export const canAutoPost = (isPro: boolean, needsPlan: boolean = AUTO_POST_NEEDS_PLAN): boolean =>
+  isPro || !needsPlan;
+
+/** Whether to show the "auto-posting is part of Pro" upsell copy */
+export const showAutoPostUpsell = (isPro: boolean, needsPlan: boolean = AUTO_POST_NEEDS_PLAN): boolean =>
+  needsPlan && !isPro;
 
 // Sample data (not the creator's real numbers): the screens below, plus the cards and switches that
 // only exist to demo them (Free/Pro and New/Returning preview switches, sample saved ideas, the
@@ -83,7 +94,7 @@ export const PURCHASE_SCREENS = ['jarvis-pro'] as const;
 export const isHiddenScreen = (
   screen: string,
   demoEnabled: boolean = DEMO_SCREENS_ENABLED,
-  paymentsEnabled: boolean = PAYMENTS_ENABLED || PAYMENTS_TEST,
+  paymentsEnabled: boolean = PLANS_PAGE,
 ): boolean =>
   (!demoEnabled && (DEMO_SCREENS as readonly string[]).includes(screen)) ||
   (!paymentsEnabled && (PURCHASE_SCREENS as readonly string[]).includes(screen));

@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { getSupabase } from './supabase';
 import { resetQueue } from '../api/queue';
 import { resetStreak } from '../api/streak';
+import { forgetCreator } from '../api/purchases';
 
 // Small helpers over the Supabase session for App.tsx.
 
@@ -19,7 +20,11 @@ export function onAuthChange(fn: (session: Session | null) => void): () => void 
 
 /** Signs out on this device only (Supabase's default would end every session). */
 export async function signOut(): Promise<void> {
-  await getSupabase().auth.signOut({ scope: 'local' });
+  try {
+    await getSupabase().auth.signOut({ scope: 'local' });
+  } finally {
+    void forgetCreator(); // the next person must not see or restore this creator's subscription
+  }
   resetQueue(); // the next person to sign in must not see this creator's posts
   resetStreak(); // ...or this creator's streak
 }

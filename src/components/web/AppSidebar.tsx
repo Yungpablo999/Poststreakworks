@@ -13,7 +13,8 @@ import type { UserProfileData } from '../UserProfileModal';
 import { ds, goldTokens } from '../../theme/colors';
 import { SIDEBAR_W } from '../../hooks/useBreakpoint';
 import { DESIGN_MODE } from '../../config/designMode';
-import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED } from '../../config/features';
+import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED, PLANS_PAGE, UPGRADE_CARDS } from '../../config/features';
+import { planLabel } from '../../config/plan';
 import { SIDEBAR_MAIN_IDS, SIDEBAR_STUDIO_IDS, visibleSidebar, type SidebarId } from '../../navigation/appNav';
 
 // Desktop side menu (the web app on big screens). Replaces the bottom tab
@@ -204,15 +205,15 @@ export function AppSidebar({
           <NavGroup items={STUDIOS} active={active} onNavigate={onNavigate} />
         </TourTarget>
 
-        {PAYMENTS_ENABLED && !isPro && onOpenPro ? (
+        {UPGRADE_CARDS && !isPro && onOpenPro ? (
           <Pressable onPress={onOpenPro} accessibilityRole="button" style={({ pressed }) => [styles.proCard, pointer, pressed && { transform: [{ scale: 0.98 }] }]}>
             <View style={styles.proCardHead}>
               <JarvisOrb size={30} mood="happy" />
-              <Text style={styles.proCardTitle}>Jarvis Pro</Text>
+              <Text style={styles.proCardTitle}>Plans</Text>
             </View>
-            <Text style={styles.proCardBody}>Unlimited ideas, Repurpose and Voice Studio.</Text>
+            <Text style={styles.proCardBody}>More AI credits every month, and Ghost autopilot.</Text>
             <View style={styles.proBtn}>
-              <Text style={styles.proBtnText}>See Pro</Text>
+              <Text style={styles.proBtnText}>See plans</Text>
             </View>
           </Pressable>
         ) : null}
@@ -255,9 +256,9 @@ export function AppSidebar({
           </Text>
         </View>
         {/* A plan badge only for Pro members: v1 is free-only, so there is no plan to show */}
-        {isPro || PAYMENTS_ENABLED ? (
+        {isPro || PLANS_PAGE ? (
           <View style={[styles.plan, isPro && styles.planPro]}>
-            <Text style={[styles.planText, isPro && styles.planTextPro]}>{isPro ? 'PRO' : 'FREE'}</Text>
+            <Text style={[styles.planText, isPro && styles.planTextPro]}>{planLabel(profile).toUpperCase()}</Text>
           </View>
         ) : null}
       </Pressable>
