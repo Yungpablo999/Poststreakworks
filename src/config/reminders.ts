@@ -98,8 +98,16 @@ async function askPermission() {
   return asked.granted;
 }
 
+// Film reminders (scheduleFilmReminder) carry this prefix, so changing the daily nudge leaves them alone
+const FILM_PREFIX = 'film-';
+
+async function cancelDaily() {
+  const all = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(all.filter((n) => !n.identifier.startsWith(FILM_PREFIX)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+}
+
 async function schedule(hour: number, minute: number) {
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  await cancelDaily();
   await Notifications.scheduleNotificationAsync({
     content: {
       title: 'Ready for today’s check-in?',
@@ -135,11 +143,42 @@ export async function enableReminder(hour: number, minute: number) {
 export async function disableReminder() {
   set({ enabled: false });
   save();
-  if (remindersSupported) await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+  if (remindersSupported) await cancelDaily().catch(() => {});
 }
 
 /** "No thanks" to the offer after check-in: don't ask again */
 export function dismissReminderOffer() {
   set({ dismissed: true });
   save();
+}
+
+/**
+ * One nudge to film a planned video, at the time the creator picked. False when this device can't remind them
+ * (the web, or notifications refused), so the screen never says a reminder is set when it isn't.
+ */
+export async function scheduleFilmReminder(at: Date, idea: string): Promise<boolean> {
+  if (!remindersSupported || at.getTime() <= Date.now()) return false;
+  try {
+    if (!(await askPermission())) return false;
+    await Notifications.scheduleNotificationAsync({
+      // Two videos planned for the same minute each keep their own reminder
+      identifier: `${FILM_PREFIX}${at.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
+      content: { title: 'Time to film', body: idea.trim() ? `You planned to film “${idea.trim().slice(0, 90)}”.` : 'You planned to film a video now.' },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, ...(Platform.OS === 'android' ? { channelId: CHANNEL } : {}) },
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Signing out: the next person on this phone must not get the last creator's film reminders */
+export async function cancelFilmReminders(): Promise<void> {
+  if (!remindersSupported) return;
+  try {
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(all.filter((n) => n.identifier.startsWith(FILM_PREFIX)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+  } catch {
+    // Nothing to cancel, or the phone would not say: signing out goes on
+  }
 }

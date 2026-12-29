@@ -8,6 +8,7 @@ import { View, StyleSheet } from 'react-native';
 import Animated, { Easing, FadeInUp } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Text } from '../ui/AppText';
+import { DEMO_SCREENS_ENABLED } from '../../config/features';
 import { AppButton } from '../ui/AppButton';
 import { FitLines } from '../ui/FitLines';
 import { GlassCard } from '../glass/GlassCard';
@@ -37,7 +38,7 @@ interface HomeReturningProps {
   onOpenVoiceStudio?: () => void;
 }
 
-// ─── Pro: today's brief from Jarvis (tick the steps off) ────────────────────
+// ─── Pro: today's brief from Jarvis (sample content: hidden until a real brief exists) ────────────────────
 const BRIEF = [
   { id: 'hook', title: 'Open with a mistake', body: 'Your mistake-style openings kept people watching longest last week.', action: 'Write the hook' },
   { id: 'film', title: 'Film one short video', body: 'About 30 seconds, talking to camera. TikTok first.', action: 'Plan it' },
@@ -176,7 +177,7 @@ export function HomeReturning({ firstName, onPlanPost, onOpenSchedule, onOpenGro
   return (
     <View style={styles.stack}>
       {/* Desktop: the main card on the left, the rest beside it */}
-      <ResponsiveColumns fullFirst split={pro ? 2 : 1} gap={14}>
+      <ResponsiveColumns fullFirst split={pro && DEMO_SCREENS_ENABLED ? 2 : 1} gap={14}>
       {/* 1. Welcome back + the one next step */}
       <Animated.View entering={enter(0)}>
         <GlassCard strong radius={26} padding={20}>
@@ -225,7 +226,7 @@ export function HomeReturning({ firstName, onPlanPost, onOpenSchedule, onOpenGro
       </Animated.View>
 
       {/* Pro: today's brief from Jarvis */}
-      {pro && (
+      {pro && DEMO_SCREENS_ENABLED && (
         <Animated.View entering={enter(80)}>
           <DailyBrief onHook={() => onOpenHookStudio?.()} onPlan={onPlanPost} />
         </Animated.View>
