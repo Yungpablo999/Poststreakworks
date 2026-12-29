@@ -60,6 +60,8 @@ import { ChallengeDetailScreen } from './src/screens/ChallengeDetailScreen';
 import { CreateScreen } from './src/screens/CreateScreen';
 import { ScheduleScreen } from './src/screens/ScheduleScreen';
 import { JarvisProScreen } from './src/screens/JarvisProScreen';
+import { PlansScreen } from './src/screens/PlansScreen';
+import { PAYMENTS_TEST } from './src/config/features';
 import { GrowthScreen } from './src/screens/GrowthScreen';
 import { IdeaDetailScreen } from './src/screens/IdeaDetailScreen';
 import { PostComposerScreen } from './src/screens/PostComposerScreen';
@@ -1249,7 +1251,18 @@ export default function App() {
           )
         )}
 
-        {currentScreen === 'jarvis-pro' && (
+        {/* Test mode: the real Plans page (RevenueCat Test Store); otherwise the Pro page as before */}
+        {currentScreen === 'jarvis-pro' && PAYMENTS_TEST && (
+          <PlansScreen
+            testMode
+            onBack={() => navigateTo(previousScreen ? previousScreen : 'dashboard')}
+            userProfile={userProfile}
+            // The app's tier is free or pro for now: any paid plan counts as pro on this phone
+            onPlanChanged={(plan) => setUserProfile(prev => ({ ...prev, tier: plan === 'free' ? 'free' : 'pro' }))}
+          />
+        )}
+
+        {currentScreen === 'jarvis-pro' && !PAYMENTS_TEST && (
           <JarvisProScreen
             onBack={() => navigateTo(previousScreen ? previousScreen : 'growth')}
             onUpgraded={() => {
@@ -1634,7 +1647,13 @@ export default function App() {
     <GestureHandlerRootView style={styles.fill}>
     <TabRailHostContext.Provider value={railHost}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-    <AccountActionsContext.Provider value={{ onLogout: handleLogout, onDeleteAccount: handleDeleteAccount }}>
+    <AccountActionsContext.Provider
+      value={{
+        onLogout: handleLogout,
+        onDeleteAccount: handleDeleteAccount,
+        ...(PAYMENTS_TEST ? { onOpenPlans: () => navigateTo('jarvis-pro') } : {}),
+      }}
+    >
       <View style={styles.container} onStartShouldSetResponderCapture={() => { if (Platform.OS !== 'web') mascotActivity(); return false; }}>
         <StatusBar style={isDark() ? 'light' : 'dark'} />
         <BrandToast message={connectNotice ?? planNotice ?? landingToast} />
