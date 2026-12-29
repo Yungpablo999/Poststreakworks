@@ -15,7 +15,7 @@ jest.mock('../authFetch', () => ({
 jest.mock('../../mascot/mascot', () => ({ react: jest.fn() }));
 
 import { getCheckInStreak, checkInToday, hasRealCheckInStreak } from '../../data';
-import { checkInAndSync, getStreakState, sendCheckIn, refreshStreak, refreshStreakIfStale, resetStreak, watDate } from '../streak';
+import { checkInAndSync, checkInSaved, getStreakState, isStreakFromAnotherDay, sendCheckIn, refreshStreak, refreshStreakIfStale, resetStreak, watDate } from '../streak';
 
 function mockRow(data: unknown, error: { message: string } | null = null) {
   mockMaybeSingle.mockResolvedValue({ data, error });
@@ -199,6 +199,33 @@ describe('check-ins are kept', () => {
     checkInAndSync('new');
     await flush();
     expect(mockPost).toHaveBeenCalledWith('/api/checkin', {});
+  });
+
+  it('a tap while the first load is on its way keeps its tick, even when that load read the days before it', async () => {
+    let row!: (v: unknown) => void;
+    mockRow(null);
+    mockMaybeSingle.mockReturnValue(new Promise((r) => (row = r)));
+    mockPost.mockResolvedValue({ success: true });
+    const loading = refreshStreak();
+    checkInAndSync('new');
+    row({ data: null, error: null });
+    await loading;
+    expect(getCheckInStreak('new').checkedInToday).toBe(true);
+  });
+
+  it('yesterday\'s tick is not today\'s: the days are read again after midnight', async () => {
+    mockRow(null);
+    await refreshStreak();
+    expect(isStreakFromAnotherDay()).toBe(false);
+    expect(isStreakFromAnotherDay(new Date(Date.now() + 86400000))).toBe(true);
+  });
+
+  it('whoever offered the tap can learn whether it saved', async () => {
+    mockRow(null);
+    await refreshStreak();
+    mockPost.mockResolvedValue({ success: true });
+    checkInAndSync('new');
+    expect(await checkInSaved()).toEqual({ ok: true });
   });
 
   it('tries again once, then takes the tick back and says so', async () => {
