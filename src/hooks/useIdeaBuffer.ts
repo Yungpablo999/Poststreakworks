@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { generateIdeas, type AiIdea } from '../api/aiIdeas';
-import { NICHE_LABELS, normalizeNiches, type IdeaGoal } from '../data';
+import { nicheId } from '../config/niches';
+import { NICHE_LABELS, type IdeaGoal } from '../data';
 
 // Real ideas from Jarvis (POST /api/ai/ideas) for the small idea spots around the app:
 // the composer's "Another" button, the desktop "Ask Jarvis" card and the Home ideas row.
@@ -22,7 +23,7 @@ export function nicheBrief(niches: string[], goal: IdeaGoal): string {
 
 /** The creator's niches from their profile, their own words included (Lifestyle if none) */
 export function profileNiches(niches?: string[]): string[] {
-  const n = Array.from(new Set((niches ?? []).map((raw) => normalizeNiches([raw])[0] ?? raw.trim()).filter(Boolean)));
+  const n = Array.from(new Set((niches ?? []).map(nicheId).filter(Boolean)));
   return n.length ? n : ['lifestyle'];
 }
 

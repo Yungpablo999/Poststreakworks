@@ -62,7 +62,8 @@ it('ideas use the creator’s own niche', () => {
   const { nicheBrief, profileNiches } = require('../hooks/useIdeaBuffer');
   expect(nicheBrief(profileNiches(['food', 'Plant care']), 'often')).toMatch(/^Food, Plant care \(/);
   expect(profileNiches([])).toEqual(['lifestyle']);
-  expect(profileNiches(['Tech & AI'])).toEqual(['tech']);
+  expect(profileNiches(['Tech & Business'])).toEqual(['tech']);
+  expect(profileNiches(['Life coaching', 'Food photography'])).toEqual(['Life coaching', 'Food photography']);
 });
 
 it('a new creator’s profile has no made-up niches', () => {
@@ -89,7 +90,22 @@ describe('the profile sheet', () => {
     const name = r.root.findAll((n) => typeof n.props.onChangeText === 'function' && n.props.accessibilityLabel === 'Name')[0];
     await act(async () => name.props.onChangeText('Sam R'));
     await pressSave(r);
-    expect(creatorBrain.get()).toMatchObject({ niches: [], pending: 'none' });
+    expect(creatorBrain.get()).toMatchObject({ niches: [], edited: [], fresh: false });
+  });
+
+  it('niches that load after it opened are not wiped by saving something else', async () => {
+    let load: (niches: string[]) => void = () => {};
+    const Page = () => {
+      const [niches, setNiches] = React.useState<string[]>([]);
+      load = setNiches;
+      return sheet({ initialProfile: { ...FREE_CREATOR, niches } });
+    };
+    const r = await mount(React.createElement(Page));
+    await act(async () => load(['food']));
+    const name = r.root.findAll((n) => typeof n.props.onChangeText === 'function' && n.props.accessibilityLabel === 'Name')[0];
+    await act(async () => name.props.onChangeText('Sam R'));
+    await pressSave(r);
+    expect(creatorBrain.get().edited).toEqual([]);
   });
 
   it('opens the questions about goal and voice', async () => {
@@ -133,7 +149,10 @@ describe('App.tsx', () => {
   it('sends the answers after sign-in, and clears them on sign-out', () => {
     const start = app.indexOf('const applySession');
     const body = app.slice(start, app.indexOf('React.useEffect', start));
-    expect(body.slice(0, body.indexOf('return;'))).toContain('creatorBrain.signedOut()');
+    // An app opened offline also starts with no session: only a real sign-out clears the answers
+    expect(body.slice(0, body.indexOf('return;'))).not.toContain('creatorBrain.signedOut()');
+    expect(app).toMatch(/if \(event === 'SIGNED_OUT'\) creatorBrain\.signedOut\(\);/);
+    expect(app.slice(app.indexOf('const handleLogout'), app.indexOf('const handleDeleteAccount'))).toContain('creatorBrain.signedOut()');
     // before the "same person" early return, so a change that failed is tried again
     const at = body.indexOf('creatorBrain.signedIn(session.user.id)');
     expect(at).toBeGreaterThan(0);
@@ -142,6 +161,10 @@ describe('App.tsx', () => {
   it('a signed-in creator answering the questions goes back Home, never to sign-up', () => {
     expect(app).toMatch(/onContinue=\{teaching \? finishTeaching : handleAboutContinue\}/);
     expect(app).toMatch(/case 'niche':\s*if \(teaching\) return 'dashboard';/);
+  });
+  it('shows them no sign-up step and no "Sign in" link on the web', () => {
+    expect(app).toMatch(/const authStep = teaching \? null : /);
+    expect(app).toMatch(/switchAction=\{teaching \? undefined : /);
   });
   it('says in sign-up that Jarvis learns from posts, and where to stop it', () => {
     expect(readFileSync(join(__dirname, '..', 'screens', 'AboutYouScreen.tsx'), 'utf8')).toMatch(/learns from your posts[^<]*Settings/);

@@ -74,6 +74,12 @@ export function answerAIConsent(ok: boolean, analytics: boolean) {
   w.forEach((r) => r(ok));
 }
 
+/** The creator signed out: the next person on this device is asked for themselves */
+export function forgetAIConsent() {
+  set({ ai: 'unknown' });
+  save();
+}
+
 /** Privacy settings toggles */
 export function setAIConsent(ok: boolean) {
   set({ ai: ok ? 'granted' : 'declined' });

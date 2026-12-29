@@ -7,6 +7,7 @@ function setup(opts: { saved?: unknown; server?: BrainView; ai?: boolean } = {})
   const disk: { value: string | null } = { value: opts.saved ? JSON.stringify(opts.saved) : null };
   const server = { view: opts.server ?? view() };
   const allowed = { ai: opts.ai ?? true };
+  const onForget = jest.fn();
   const api = {
     get: jest.fn<Promise<BrainView>, []>(async () => server.view),
     put: jest.fn<Promise<unknown>, [Parameters<BrainApi['put']>[0]]>(async (body) => {
@@ -20,8 +21,9 @@ function setup(opts: { saved?: unknown; server?: BrainView; ai?: boolean } = {})
       storage: { read: async () => disk.value, write: async (v) => void (disk.value = v) },
       aiAllowed: () => allowed.ai,
       english: () => 'uk',
+      onForget,
     });
-  return { disk, server, allowed, api, make, brain: make() };
+  return { disk, server, allowed, api, make, onForget, brain: make() };
 }
 const onboarding = { niches: ['tech', 'Plant care'], topics: ['Side hustles'], goal: 'grow' as const, voices: ['bold' as const, 'funny' as const] };
 const saved: ServerAnswers = { niches: ['Food'], pillars: ['Baking'], goal: 'Post more often', tone: 'Calm', english: 'us', audience: 'New parents', samples: ['My post'] };
@@ -105,7 +107,7 @@ describe('one creator never gets another one’s answers', () => {
   });
 
   it('a different account on the same device starts empty even without a sign-out', async () => {
-    const { brain, api } = setup({ saved: { ...onboarding, owner: 'u1', pending: 'edit' } });
+    const { brain, api } = setup({ saved: { ...onboarding, owner: 'u1', edited: ['niches'] } });
     brain.signedIn('u2');
     await brain.settled();
     expect(api.put).not.toHaveBeenCalled();
@@ -165,12 +167,12 @@ describe('changes made while signed in', () => {
     s.api.put.mockRejectedValueOnce(new Error('offline'));
     s.brain.save(onboarding);
     await s.brain.settled();
-    expect(s.brain.get().pending).toBe('edit');
+    expect(s.brain.get().edited).not.toEqual([]);
     const restarted = s.make();
     restarted.signedIn('u1');
     await restarted.settled();
     expect(s.api.put).toHaveBeenCalledTimes(2);
-    expect(restarted.get().pending).toBe('none');
+    expect(restarted.get().edited).toEqual([]);
   });
 
   it('are not sent for ever when the backend refuses them', async () => {
@@ -211,7 +213,56 @@ describe('changes made while signed in', () => {
     done();
     await brain.settled();
     expect(api.put.mock.calls.map(([b]) => b.answers.niches)).toEqual([['Food'], ['Music & Dance']]);
-    expect(brain.get().pending).toBe('none');
+    expect(brain.get().edited).toEqual([]);
+  });
+});
+
+describe('only what was changed here is changed there', () => {
+  it('a change made before the account’s answers load does not bring the sign-up answers with it', async () => {
+    const { brain, api } = setup({ server: view(saved) });
+    api.get.mockRejectedValueOnce(new Error('offline'));
+    brain.save(onboarding);
+    brain.signedIn('u1');
+    await brain.settled();
+    brain.save({ learn: false });
+    await brain.settled();
+    expect(api.put).toHaveBeenCalledWith({ answers: saved, learnFromPosts: false });
+    expect(brain.get()).toMatchObject({ niches: ['food'], goal: 'consistent' });
+  });
+
+  it('answers changed on the web are not put back by an older phone', async () => {
+    const { brain, api, server } = setup({ server: view(saved) });
+    brain.signedIn('u1');
+    await brain.settled();
+    server.view = view({ ...saved, niches: ['Comedy'], goal: 'Grow my followers' });
+    brain.save({ learn: false });
+    await brain.settled();
+    expect(api.put).toHaveBeenCalledWith({ answers: { ...saved, niches: ['Comedy'], goal: 'Grow my followers' }, learnFromPosts: false });
+    expect(brain.get()).toMatchObject({ niches: ['comedy'], goal: 'grow' });
+  });
+
+  it('agreeing to AI later does not send a switch that was already sent', async () => {
+    const { brain, api, allowed } = setup({ server: view(saved), ai: false });
+    brain.signedIn('u1');
+    await brain.settled();
+    brain.save({ learn: false });
+    await brain.settled();
+    allowed.ai = true;
+    brain.sync();
+    await brain.settled();
+    expect(api.put).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgetting a creator also forgets their yes to AI; starting signed out does not', async () => {
+    const { brain, onForget } = setup();
+    brain.save(onboarding);
+    brain.signedOut();
+    await brain.settled();
+    expect(onForget).not.toHaveBeenCalled();
+    brain.signedIn('u1');
+    await brain.settled();
+    brain.signedOut();
+    expect(onForget).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -234,7 +285,7 @@ describe('learning from posts', () => {
     await brain.settled();
     expect(api.put).toHaveBeenCalledTimes(1);
     expect(api.put).toHaveBeenCalledWith({ answers: saved, learnFromPosts: false });
-    expect(brain.get().pending).toBe('edit'); // the new niche waits for a yes
+    expect(brain.get().edited).toEqual(['niches']); // the new niche waits for a yes; the switch is done
   });
 
   it('switched off before there are any answers, it is kept for the first save', async () => {

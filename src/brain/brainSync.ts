@@ -4,7 +4,7 @@
 // the creator is signed in AND has agreed to AI (saving them makes the backend build a profile with
 // AI). The rules this file keeps:
 //   - Answers from before sign-up never replace answers the account already has.
-//   - A change made while signed in keeps the answers this app has no question for.
+//   - Only what was changed here while signed in is changed there; everything else is the account's.
 //   - Signing out clears everything: the next person on this device starts empty.
 //   - "Don't learn from my posts" is always sent, even with AI switched off.
 //   - Failing is quiet: a change that could not be sent is kept and tried again.
@@ -45,18 +45,23 @@ export interface CreatorBrain {
   /** Learn from my posts; null: never chosen (the backend's default is on) */
   learn: boolean | null;
 }
+type Field = keyof CreatorBrain;
+const FIELDS: Field[] = ['niches', 'topics', 'goal', 'voices', 'learn'];
+
 export interface BrainState extends CreatorBrain {
   loaded: boolean;
   /** The account these answers belong to; null: given before signing in */
   owner: string | null;
-  /** 'new': from before sign-up. 'edit': changed while signed in. 'none': nothing to send */
-  pending: 'none' | 'new' | 'edit';
+  /** Answers from before sign-up that no account has yet */
+  fresh: boolean;
+  /** What was changed while signed in and not sent yet */
+  edited: Field[];
   /** The backend has been asked since sign-in */
   known: boolean;
 }
 
-const EMPTY: CreatorBrain & Pick<BrainState, 'owner' | 'pending' | 'known'> = {
-  niches: [], topics: [], goal: null, voices: [], learn: null, owner: null, pending: 'none', known: false,
+const EMPTY: CreatorBrain & Pick<BrainState, 'owner' | 'fresh' | 'edited' | 'known'> = {
+  niches: [], topics: [], goal: null, voices: [], learn: null, owner: null, fresh: false, edited: [], known: false,
 };
 
 // The backend refuses longer answers (BRAIN_LIMITS in PostIT-web src/lib/brain/types.ts)
@@ -69,11 +74,11 @@ const list = (items: string[], max: number, chars: number) =>
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
-function toServer(brain: CreatorBrain, server: ServerAnswers | null, english: 'uk' | 'us'): ServerAnswers {
-  const niches = list(brain.niches.map(nicheLabel), MAX_NICHES, NICHE_CHARS);
-  const topics = list(brain.topics, MAX_TOPICS, TOPIC_CHARS);
+function toServer(brain: Partial<CreatorBrain>, server: ServerAnswers | null, english: 'uk' | 'us'): ServerAnswers {
+  const niches = list((brain.niches ?? []).map(nicheLabel), MAX_NICHES, NICHE_CHARS);
+  const topics = list(brain.topics ?? [], MAX_TOPICS, TOPIC_CHARS);
   const goal = GOALS.find((g) => g.id === brain.goal)?.title;
-  const tone = brain.voices.map((v) => VOICES.find((x) => x.id === v)?.title).filter(Boolean).join(', ');
+  const tone = (brain.voices ?? []).map((v) => VOICES.find((x) => x.id === v)?.title).filter(Boolean).join(', ');
   return {
     english,
     ...server,
@@ -100,6 +105,8 @@ export function createBrainSync(deps: {
   storage: { read: () => Promise<string | null>; write: (value: string) => Promise<void> };
   aiAllowed: () => boolean;
   english: () => 'uk' | 'us';
+  /** The last person's answers were cleared: forget the rest that was theirs */
+  onForget?: () => void;
 }) {
   let state: BrainState = { ...EMPTY, loaded: false };
   const listeners = new Set<() => void>();
@@ -107,6 +114,8 @@ export function createBrainSync(deps: {
   let person = 0;
   /** Bumps on every change, so one made while sending is sent too */
   let edits = 0;
+  /** Every field changed since the app opened (only needed until the file has been read) */
+  let changed: Field[] = [];
   let writes: Promise<void> = Promise.resolve();
 
   const set = (patch: Partial<BrainState>) => {
@@ -128,10 +137,11 @@ export function createBrainSync(deps: {
         goal: saved.goal ?? null,
         voices: strings(saved.voices).slice(0, MAX_VOICES) as Voice[],
         learn: typeof saved.learn === 'boolean' ? saved.learn : null,
-        pending: saved.pending === 'new' || saved.pending === 'edit' ? saved.pending : 'none',
+        fresh: saved.fresh === true,
+        edited: FIELDS.filter((f) => strings(saved.edited).includes(f)),
       };
       // Answers given while the file was being read win over it
-      set({ ...(edits ? {} : fromDisk), owner, loaded: true, ...(edits && owner ? { pending: 'edit' } : {}) });
+      set({ ...(edits ? {} : fromDisk), owner, loaded: true, ...(edits && owner ? { fresh: false, edited: changed } : {}) });
     })
     .catch(() => set({ loaded: true }));
   const whenLoaded = (fn: () => void) => void (state.loaded ? fn() : loading.then(fn));
@@ -139,38 +149,45 @@ export function createBrainSync(deps: {
   const clear = () => {
     person++;
     set(EMPTY);
+    deps.onForget?.();
   };
 
   async function pass() {
-    if (!state.owner || (state.known && state.pending === 'none')) return;
+    if (!state.owner || (state.known && !state.fresh && !state.edited.length)) return;
     const mine = person;
     try {
       const view = await deps.api.get();
       if (mine !== person) return;
       const server = view.answers;
-      if (server && state.pending !== 'edit') {
-        set({ ...fromServer({ answers: server, learnFromPosts: view.learnFromPosts }), pending: 'none', known: true });
+      const mineOnly = Object.fromEntries(state.edited.map((f) => [f, state[f]])) as Partial<CreatorBrain>;
+      if (server) set({ ...fromServer({ answers: server, learnFromPosts: view.learnFromPosts }), ...mineOnly, fresh: false, known: true });
+      else set({ known: true });
+      if (!state.fresh && !state.edited.length) return;
+
+      const sent = edits;
+      const learn = state.learn !== null && state.learn !== view.learnFromPosts ? { learnFromPosts: state.learn } : {};
+      const learnOnly = server !== null && state.edited.every((f) => f === 'learn');
+      if (learnOnly && learn.learnFromPosts === undefined) {
+        set({ edited: [] }); // switched and switched back
         return;
       }
-      set({ known: true });
-      if (state.pending === 'none') return;
-
-      const learn = state.learn !== null && state.learn !== view.learnFromPosts ? { learnFromPosts: state.learn } : {};
       if (!deps.aiAllowed()) {
         // Nothing new goes to AI without a yes, but opting out of learning always goes through
-        if (server && learn.learnFromPosts === false) await deps.api.put({ answers: server, ...learn });
+        if (server && learn.learnFromPosts === false) {
+          await deps.api.put({ answers: server, ...learn });
+          if (mine === person && sent === edits) set({ edited: state.edited.filter((f) => f !== 'learn') });
+        }
         return;
       }
-      const answers = toServer(state, server, deps.english());
+      const answers = toServer(server ? mineOnly : state, server, deps.english());
       if (!answers.niches.length) return; // the backend needs one: wait for it
-      const sent = edits;
       await deps.api.put({ answers, ...learn });
-      if (mine === person && sent === edits) set({ pending: 'none' });
+      if (mine === person && sent === edits) set({ fresh: false, edited: [] });
     } catch (e) {
       // Refused as it is: sending the same thing again would not help
       if (e instanceof ApiError && e.status === 400 && mine === person) {
         console.warn('[brain] answers refused:', e.message);
-        set({ pending: 'none' });
+        set({ fresh: false, edited: [] });
       }
     }
   }
@@ -201,7 +218,8 @@ export function createBrainSync(deps: {
     /** `later`: more answers are coming, so don't send yet (each send rebuilds the profile, 5 a day) */
     save(change: Partial<CreatorBrain>, { later = false } = {}) {
       edits++;
-      set({ ...change, pending: state.owner ? 'edit' : 'new' });
+      changed = FIELDS.filter((f) => f in change || changed.includes(f));
+      set({ ...change, ...(state.owner ? { edited: FIELDS.filter((f) => f in change || state.edited.includes(f)) } : { fresh: true }) });
       if (!later) sync();
     },
     signedIn(userId: string) {
@@ -211,7 +229,10 @@ export function createBrainSync(deps: {
         sync();
       });
     },
-    /** Also called when the app starts signed out: answers still waiting for an account are kept */
+    /**
+     * A real sign-out, or someone starting a new sign-up. Not for "no session": the app opened offline
+     * has none either, and unsent answers must survive that. Answers still waiting for an account are kept.
+     */
     signedOut() {
       whenLoaded(() => {
         if (state.owner) clear();

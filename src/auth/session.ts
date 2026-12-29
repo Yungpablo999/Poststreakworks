@@ -1,4 +1,4 @@
-import type { Session } from '@supabase/supabase-js';
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { getSupabase } from './supabase';
 import { resetQueue } from '../api/queue';
 import { resetStreak } from '../api/streak';
@@ -11,9 +11,11 @@ export async function getCurrentSession(): Promise<Session | null> {
   return data.session;
 }
 
-/** Calls `fn` whenever the creator signs in or out (including on another tab). Returns an unsubscribe. */
-export function onAuthChange(fn: (session: Session | null) => void): () => void {
-  const { data } = getSupabase().auth.onAuthStateChange((_event, session) => fn(session));
+/** Calls `fn` whenever the creator signs in or out (including on another tab). Returns an unsubscribe.
+ *  No session does not mean signed out: opening the app offline gives none either. Only the event
+ *  'SIGNED_OUT' does. */
+export function onAuthChange(fn: (session: Session | null, event: AuthChangeEvent) => void): () => void {
+  const { data } = getSupabase().auth.onAuthStateChange((event, session) => fn(session, event));
   return () => data.subscription.unsubscribe();
 }
 

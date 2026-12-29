@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createBrainSync, type BrainView, type CreatorBrain } from '../brain/brainSync';
-import { aiConsentGranted, subscribeConsent } from './consent';
+import { aiConsentGranted, forgetAIConsent, subscribeConsent } from './consent';
 
 // Creator Brain: what the AI needs to sound like each creator (niches, topics, goal, voice).
 // The backend adds it to every AI answer: ideas, scripts, captions, hooks and Jarvis.
@@ -32,6 +32,7 @@ export const creatorBrain = createBrainSync({
   storage: { read: () => AsyncStorage.getItem(KEY), write: (value) => AsyncStorage.setItem(KEY, value) },
   aiAllowed: aiConsentGranted,
   english: deviceEnglish,
+  onForget: forgetAIConsent,
 });
 
 // Answers waiting for a yes to AI go as soon as it is given

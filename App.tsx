@@ -390,9 +390,15 @@ export default function App() {
     }
   };
 
+  // A new sign-up starts with empty answers, whoever used this device before
+  const startSignUp = () => {
+    creatorBrain.signedOut();
+    navigateTo('niche');
+  };
+
   // Welcome Screen actions
   const handleGetStarted = () => {
-    navigateTo('niche');
+    startSignUp();
   };
 
   const handleOpenSignInFromWelcome = () => {
@@ -536,7 +542,7 @@ export default function App() {
 
   // New here? Start sign-up from step 1 (topics), like Get started does
   const handleCreateAccountFromSignIn = () => {
-    navigateTo('niche');
+    startSignUp();
   };
 
   const handleSignInSubmit = async (_email: string) => {
@@ -616,6 +622,7 @@ export default function App() {
   const handleLogout = () => {
     // End the Supabase session (if any) on this device; mock sign-ins have none
     signOut().catch((err) => console.warn('[auth] sign-out:', err));
+    creatorBrain.signedOut();
     applySession(null); // clear the profile right away
     navigateTo(Platform.OS === 'web' ? 'signin' : 'welcome');
   };
@@ -645,7 +652,6 @@ export default function App() {
       resetStreak();
       forgetJarvis();
       draftsStore.reset(); // Jarvis can fill it before any screen has
-      creatorBrain.signedOut();
       setTeaching(false);
       setUserProfile((prev) => ({
         ...prev,
@@ -698,8 +704,10 @@ export default function App() {
         applySession(session);
       })
       .catch((err) => console.error('[auth] could not read the profile:', err));
-    const stop = onAuthChange((session) => {
-      if (!cancelled) applySession(session);
+    const stop = onAuthChange((session, event) => {
+      if (cancelled) return;
+      if (event === 'SIGNED_OUT') creatorBrain.signedOut();
+      applySession(session);
     });
     return () => {
       cancelled = true;
@@ -886,7 +894,7 @@ export default function App() {
     signin: null, 'reset-password': null,
   };
   const showAuthHeader = (IS_WEB_APP || breakpoint === 'desktop') && currentScreen in AUTH_STEP;
-  const authStep = AUTH_STEP[currentScreen] ?? null;
+  const authStep = teaching ? null : AUTH_STEP[currentScreen] ?? null;
   const signingUp = authStep !== null;
   const authBack = getBackScreen(currentScreen);
 
@@ -1692,7 +1700,7 @@ export default function App() {
               if (ok) setAgeGate(false);
               return ok;
             }}
-            onDecline={() => void declineAge({ signOut }).then(() => { applySession(null); navigateTo(Platform.OS === 'web' ? 'signin' : 'welcome'); })}
+            onDecline={() => void declineAge({ signOut }).then(() => { creatorBrain.signedOut(); applySession(null); navigateTo(Platform.OS === 'web' ? 'signin' : 'welcome'); })}
           />
         ) : null}
 
@@ -1704,8 +1712,8 @@ export default function App() {
                 step={authStep}
                 onBack={authBack ? () => navigateTo(authBack) : undefined}
                 switchLabel={signingUp ? 'Already have an account?' : 'New here?'}
-                switchAction={signingUp ? 'Sign in' : 'Create an account'}
-                onSwitch={() => navigateTo(signingUp ? 'signin' : 'niche')}
+                switchAction={teaching ? undefined : signingUp ? 'Sign in' : 'Create an account'}
+                onSwitch={() => (signingUp ? navigateTo('signin') : startSignUp())}
               />
             )}
             {/* Tablet: the page sits in a centred column over the brand glows.

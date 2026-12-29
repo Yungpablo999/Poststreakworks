@@ -498,8 +498,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   const [bio, setBio] = useState('');
   const [avatarId, setAvatarId] = useState<string | null>(null);
   const [customUri, setCustomUri] = useState<string | null>(null);
-  const [niches, setNiches] = useState<string[]>([]);
   const savedNiches = (initialProfile?.niches ?? []).map(nicheId);
+  // null until the creator taps one: niches that load while the sheet is open still show
+  const [pickedNiches, setNiches] = useState<string[] | null>(null);
+  const niches = pickedNiches ?? savedNiches;
   const learn = useCreatorBrain().learn ?? true; // on until the creator switches it off
   const [connected, setConnected] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
@@ -526,7 +528,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     setBio(initialProfile?.bio ?? '');
     setAvatarId(initialProfile?.avatarId ?? null);
     setCustomUri(initialProfile?.customAvatarUri ?? null);
-    setNiches(savedNiches);
+    setNiches(null);
     setConnected(initialProfile?.connectedPlatforms ?? []);
     setConfirmOut(false);
     setToast(null);
