@@ -27,7 +27,7 @@ jest.mock('expo-notifications', () => ({
 }));
 
 import { isHiddenScreen } from '../config/features';
-import { disableReminder, enableReminder, scheduleFilmReminder } from '../config/reminders';
+import { cancelFilmReminders, disableReminder, enableReminder, scheduleFilmReminder } from '../config/reminders';
 
 describe('a film reminder is only promised when the phone will really send it', () => {
   const later = new Date(Date.now() + 3_600_000);
@@ -53,7 +53,21 @@ describe('a film reminder is only promised when the phone will really send it', 
     await enableReminder(19, 30);
     expect(mockAll).toHaveLength(2);
     await disableReminder();
-    expect(mockAll.map((n) => n.identifier)).toEqual([`film-${later.getTime()}`]);
+    expect(mockAll).toHaveLength(1);
+    expect(mockAll[0].identifier).toMatch(/^film-/);
+  });
+  it('two videos planned for the same minute each keep their reminder', async () => {
+    await scheduleFilmReminder(later, 'a');
+    await scheduleFilmReminder(later, 'b');
+    expect(new Set(mockAll.map((n) => n.identifier)).size).toBe(2);
+  });
+  it('signing out clears film reminders and leaves the daily nudge', async () => {
+    await scheduleFilmReminder(later, 'a');
+    await enableReminder(9, 0);
+    await cancelFilmReminders();
+    expect(mockAll).toHaveLength(1);
+    expect(mockAll[0].identifier).not.toMatch(/^film-/);
+    expect(src('../App.tsx')).toMatch(/void cancelFilmReminders\(\);\s*resetStreak\(\);/);
   });
   it('the composer saves the plan first, and shows "Reminder set!" only when one was set', () => {
     const composer = src('screens/PostComposerScreen.tsx');

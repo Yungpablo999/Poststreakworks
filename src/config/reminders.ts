@@ -161,12 +161,24 @@ export async function scheduleFilmReminder(at: Date, idea: string): Promise<bool
   try {
     if (!(await askPermission())) return false;
     await Notifications.scheduleNotificationAsync({
-      identifier: `${FILM_PREFIX}${at.getTime()}`,
-      content: { title: 'Time to film', body: idea.trim() ? `“${idea.trim().slice(0, 90)}” is waiting in your drafts.` : 'Your plan is waiting in your drafts.' },
+      // Two videos planned for the same minute each keep their own reminder
+      identifier: `${FILM_PREFIX}${at.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
+      content: { title: 'Time to film', body: idea.trim() ? `You planned to film “${idea.trim().slice(0, 90)}”.` : 'You planned to film a video now.' },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, ...(Platform.OS === 'android' ? { channelId: CHANNEL } : {}) },
     });
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Signing out: the next person on this phone must not get the last creator's film reminders */
+export async function cancelFilmReminders(): Promise<void> {
+  if (!remindersSupported) return;
+  try {
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(all.filter((n) => n.identifier.startsWith(FILM_PREFIX)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+  } catch {
+    // Nothing to cancel, or the phone would not say: signing out goes on
   }
 }

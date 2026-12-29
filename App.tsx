@@ -50,6 +50,7 @@ import { track } from './src/config/analytics';
 import { resumePendingFinalizeOnWeb, runWebFinalizeReturnOnce, webResultMessage } from './src/api/connect';
 import { platformsStore } from './src/hooks/usePlatforms';
 import { refreshStreak, resetStreak } from './src/api/streak';
+import { cancelFilmReminders } from './src/config/reminders';
 import { PlanPreviewScreen } from './src/screens/PlanPreviewScreen';
 import type { FilmStyle, IdeaGoal, StudioVideo } from './src/data';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -616,6 +617,7 @@ export default function App() {
     if (!session) {
       setAgeGate(false);
       appliedIdentity.current = null;
+      void cancelFilmReminders();
       resetStreak();
       setUserProfile((prev) => ({
         ...prev,
