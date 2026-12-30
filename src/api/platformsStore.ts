@@ -15,6 +15,8 @@ export function createPlatformsStore(api: PlatformsApi) {
   let state: PlatformsState = { platforms: [], loading: true, error: null };
   const listeners = new Set<() => void>();
   let inFlight: Promise<void> | null = null;
+  /** Bumps on reset, so an answer for the last person is dropped */
+  let run = 0;
 
   const set = (next: Partial<PlatformsState>) => {
     state = { ...state, ...next };
@@ -25,30 +27,38 @@ export function createPlatformsStore(api: PlatformsApi) {
   /** Loads the list. Overlapping calls share one request. */
   function refresh(): Promise<void> {
     if (inFlight) return inFlight;
+    const mine = run;
     inFlight = api
       .list()
-      .then((platforms) => set({ platforms, loading: false, error: null }))
-      .catch((e) => set({ loading: false, error: message(e) }))
+      .then((platforms) => {
+        if (mine === run) set({ platforms, loading: false, error: null });
+      })
+      .catch((e) => {
+        if (mine === run) set({ loading: false, error: message(e) });
+      })
       .finally(() => {
-        inFlight = null;
+        if (mine === run) inFlight = null;
       });
     return inFlight;
   }
 
   /** Disconnects, then removes it from the list. Returns false (and sets `error`) on failure. */
   async function disconnect(platform: string): Promise<boolean> {
+    const mine = run;
     try {
       await api.disconnect(platform);
     } catch (e) {
-      set({ error: message(e) });
+      if (mine === run) set({ error: message(e) });
       return false;
     }
-    set({ platforms: state.platforms.filter((p) => p.platform !== platform), error: null });
+    if (mine === run) set({ platforms: state.platforms.filter((p) => p.platform !== platform), error: null });
     return true;
   }
 
   /** Forget everything, e.g. on sign-out so the next user doesn't see this list */
   function reset() {
+    run++;
+    inFlight = null;
     set({ platforms: [], loading: true, error: null });
   }
 

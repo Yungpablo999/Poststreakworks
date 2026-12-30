@@ -67,7 +67,7 @@ describe('a film reminder is only promised when the phone will really send it', 
     await cancelFilmReminders();
     expect(mockAll).toHaveLength(1);
     expect(mockAll[0].identifier).not.toMatch(/^film-/);
-    expect(src('../App.tsx')).toMatch(/void cancelFilmReminders\(\);\s*resetStreak\(\);/);
+    expect(src('../App.tsx')).toMatch(/void cancelFilmReminders\(\);\s*clearPersonState\(\);/);
   });
   it('the composer saves the plan first, and shows "Reminder set!" only when one was set', () => {
     const composer = src('screens/PostComposerScreen.tsx');

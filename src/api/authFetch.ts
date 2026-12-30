@@ -1,5 +1,6 @@
 import { getApiUrl } from '../config/env';
 import { getSupabase } from '../auth/supabase';
+import { activeCreator } from '../creators/activeCreator';
 import { createAuthFetch, fetchJson, type AuthFetchOptions } from './createAuthFetch';
 
 export { ApiError } from './createAuthFetch';
@@ -16,6 +17,7 @@ export const authFetch = createAuthFetch({
     const { data, error } = await getSupabase().auth.refreshSession();
     return error ? null : (data.session?.access_token ?? null);
   },
+  creator: activeCreator,
 });
 
 export const api = {

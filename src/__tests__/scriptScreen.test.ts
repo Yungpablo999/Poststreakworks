@@ -48,7 +48,7 @@ describe('Script screen', () => {
   it('writes the script with Jarvis when it opens', async () => {
     mockAuthFetch.mockResolvedValueOnce(json(FIRST));
     const r = await openScript();
-    expect(mockAuthFetch).toHaveBeenCalledWith('/api/ai/script', { method: 'POST', body: { topic: 'Posting every day', seconds: 30 } });
+    expect(mockAuthFetch).toHaveBeenCalledWith('/api/ai/script', expect.objectContaining({ method: 'POST', body: { topic: 'Posting every day', seconds: 30 } }));
     expect(inputValues(r)).toEqual(expect.arrayContaining(['Jarvis hook one', 'Jarvis body one', 'Jarvis ask one']));
     act(() => r.unmount());
   });
@@ -63,7 +63,7 @@ describe('Script screen', () => {
     expect(mockAuthFetch).toHaveBeenCalledTimes(1);
     await press((n) => n.props.title === 'Write it for 3 min');
     await settle();
-    expect(mockAuthFetch).toHaveBeenLastCalledWith('/api/ai/script', { method: 'POST', body: { topic: 'Posting every day', seconds: 180 } });
+    expect(mockAuthFetch).toHaveBeenLastCalledWith('/api/ai/script', expect.objectContaining({ method: 'POST', body: { topic: 'Posting every day', seconds: 180 } }));
     expect(visibleText(r)).toContain('Film the calendar');
     act(() => r.unmount());
   });
@@ -104,10 +104,10 @@ describe('Script screen', () => {
       rewriteButton(r, 'hook').props.onPress();
     });
     await settle();
-    expect(mockAuthFetch).toHaveBeenLastCalledWith('/api/ai/script', {
+    expect(mockAuthFetch).toHaveBeenLastCalledWith('/api/ai/script', expect.objectContaining({
       method: 'POST',
       body: { topic: 'Posting every day', part: 'hook', current: FIRST },
-    });
+    }));
     const values = inputValues(r);
     expect(values).toContain('A sharper hook from Jarvis');
     expect(values).not.toContain('Jarvis hook one');

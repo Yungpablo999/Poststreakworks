@@ -32,6 +32,35 @@ function setup(opts: { saved?: unknown; server?: BrainView; ai?: boolean } = {})
 const onboarding = { niches: ['tech', 'Plant care'], topics: ['Side hustles'], goal: 'grow' as const, voices: ['bold' as const, 'funny' as const] };
 const saved: ServerAnswers = { niches: ['Food'], pillars: ['Baking'], goal: 'Post more often', tone: 'Calm', english: 'us', audience: 'New parents', samples: ['My post'] };
 
+describe('a Studio owner moving between creators', () => {
+  it('starts each one from their own answers and keeps the yes to AI', async () => {
+    const s = setup({ server: view(saved) });
+    s.brain.signedIn('ada');
+    await s.brain.settled();
+    expect(s.brain.get().niches).toEqual(['food']);
+    s.server.view = view();
+    s.brain.switchTo('ben');
+    expect(s.brain.get()).toMatchObject({ owner: 'ben', niches: [], topics: [], goal: null, voices: [] });
+    await s.brain.settled();
+    expect(JSON.parse(s.disk.value!)).toMatchObject({ owner: 'ben', niches: [] });
+    expect(s.onForget).not.toHaveBeenCalled();
+    expect(s.api.put).not.toHaveBeenCalled();
+  });
+  it('drops a late answer for the last one, and never sends their edits as the next one', async () => {
+    const s = setup();
+    let finish: (v: BrainView) => void = () => {};
+    s.api.get.mockReturnValueOnce(new Promise((ok) => { finish = ok; }));
+    s.brain.signedIn('ada');
+    s.brain.save({ niches: ['food'] });
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    s.brain.switchTo('ben');
+    finish(view(saved));
+    await s.brain.settled();
+    expect(s.brain.get()).toMatchObject({ owner: 'ben', niches: [] });
+    expect(s.api.put).not.toHaveBeenCalled();
+  });
+});
+
 describe('answers given before sign-up', () => {
   it('are sent, in words, once the account exists', async () => {
     const { brain, api } = setup();

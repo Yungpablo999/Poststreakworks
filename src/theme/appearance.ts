@@ -69,6 +69,20 @@ export const getMode = () => mode;
 export const kept: Record<string, any> = {};
 export const isDark = () => mode === 'dark';
 
+// Drawing the whole app again from the start, when the owner moves to another creator: every screen, open sheet
+// and half-written post goes, and only what is in `kept` carries over.
+let drawing = 0;
+const redrawListeners = new Set<() => void>();
+export const getDrawing = () => drawing;
+export function redrawApp() {
+  drawing++;
+  redrawListeners.forEach((l) => l());
+}
+export function subscribeRedraw(l: () => void) {
+  redrawListeners.add(l);
+  return () => void redrawListeners.delete(l);
+}
+
 function setModeInternal(next: Mode) {
   if (next === mode) return;
   mode = next;

@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { api, ApiError } from './authFetch';
 import { PLATFORM_IDS, type PlatformId } from './platforms';
+import { activeCreator } from '../creators/activeCreator';
 
 // Connect a social platform (see poststreak-web docs/connect-finalize.md).
 //
@@ -52,10 +53,11 @@ export interface ConnectDeps {
   onConnected?: () => void | Promise<void>;
 }
 
-export const defaultConnectDeps = (): ConnectDeps => ({
+/** Made when a connect starts, so an account signed in to for one creator is never filed under another */
+export const defaultConnectDeps = (turn: number = activeCreator.turn()): ConnectDeps => ({
   os: Platform.OS,
-  get: (path) => api.get(path),
-  post: (path, body) => api.post(path, body),
+  get: (path) => api.get(path, { turn }),
+  post: (path, body) => api.post(path, body, { turn }),
   openAuthSession: (url, redirectUrl) => WebBrowser.openAuthSessionAsync(url, redirectUrl),
   assignLocation: (url) => window.location.assign(url),
 });

@@ -36,6 +36,9 @@ import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED, STAGE_2_ENABLED } from '../conf
 import { consentStore, useConsent } from '../consent/consentStore';
 import { usePlatforms } from '../hooks/usePlatforms';
 import { useConnect } from '../hooks/useConnect';
+import { useCreators } from '../api/creators';
+import { useActiveCreator } from '../creators/activeCreator';
+import { CreatorsSection } from './creators/CreatorsSection';
 import { describeEmailPrefError, getProductEmails, setProductEmails } from '../api/emailPreferences';
 
 // "Your profile": one glass sheet for every creator (free or Pro, new or
@@ -487,6 +490,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   const accountActions = useContext(AccountActionsContext);
   const onLogout = onLogoutProp ?? accountActions.onLogout;
   const onDeleteAccount = onDeleteAccountProp ?? accountActions.onDeleteAccount;
+  // A Studio owner working as one of their creators. What belongs to the owner's own account is left out meanwhile
+  const workingAs = useActiveCreator();
+  const hasCreators = useCreators().creators.length > 0;
   const isPro = initialProfile?.tier === 'pro' || initialProfile?.tier === 'founding';
   const isNew = (initialProfile?.userPersona ?? 'new') === 'new';
   const consent = useConsent();
@@ -537,11 +543,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   }, [visible]);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || workingAs) return; // those emails come to the owner, by the owner's own choice
     let live = true;
     getProductEmails().then((v) => live && setProductEmailsState(v)).catch(() => {});
     return () => { live = false; };
-  }, [visible]);
+  }, [visible, workingAs]);
 
   const changeProductEmails = (next: boolean) => {
     const before = productEmails;
@@ -749,6 +755,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
         )}
       </GlassCard>
 
+      {/* Studio plan only: it shows nothing to anyone else */}
+      <CreatorsSection />
+
+      {/* These are kept on the phone for the owner only: a creator is renamed under Creators */}
+      {!workingAs && (
+      <>
       <Text style={styles.section}>Photo</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.avatars}>
         <Pressable onPress={uploadPhoto} accessibilityRole="button" accessibilityLabel="Upload a photo" style={({ pressed }) => [styles.avItem, pointer, pressed && { transform: [{ scale: 0.95 }] }]}>
@@ -804,8 +816,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
           <AutoGrowInput value={bio} onChangeText={(t) => setBio(t.slice(0, BIO_MAX))} placeholder="A line or two about you" minHeight={44} maxLength={BIO_MAX} accessibilityLabel="About you" style={styles.bioInput} />
         </View>
       </Field>
+      </>
+      )}
 
-      <Text style={styles.section}>Your niches</Text>
+      <Text style={styles.section}>{workingAs ? 'Niches' : 'Your niches'}</Text>
       <Text style={styles.sectionSub}>Jarvis uses these to suggest ideas. Pick up to {MAX_NICHES}.</Text>
       <View style={styles.chips}>
         {Array.from(new Set([...NICHES.map((n) => n.id), ...savedNiches])).map((n) => (
@@ -898,7 +912,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
       <Text style={[styles.section, { marginTop: 0 }]}>Notifications</Text>
       <GlassCard strong radius={22} padding={0}>
         <CheckInReminderRow />
-        {productEmails !== null ? <SettingRow title="Product emails" body="Tips and updates from PostStreak. Account and payment emails always come through" value={productEmails} onChange={changeProductEmails} /> : null}
+        {productEmails !== null && !workingAs ? <SettingRow title="Product emails" body="Tips and updates from PostStreak. Account and payment emails always come through" value={productEmails} onChange={changeProductEmails} /> : null}
       </GlassCard>
 
       <Text style={styles.section}>Appearance</Text>
@@ -939,7 +953,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
           value={consent.state === 'granted'}
           onChange={(v) => void consentStore.set(v ? 'granted' : 'denied')}
         />
-        <DeleteVoiceRow />
+        {/* The recordings on this phone are the owner's own voice */}
+        {workingAs ? null : <DeleteVoiceRow />}
       </GlassCard>
 
       {/* v1 is free-only: there is no plan to show unless the creator is a Pro member */}
@@ -980,7 +995,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
         </Pressable>
       ) : null}
 
-      {onDeleteAccount ? (
+      {onDeleteAccount && workingAs ? <Text style={[styles.setBody, { marginTop: 14 }]}>Switch back to your own profile to delete your account.</Text> : null}
+      {onDeleteAccount && !workingAs ? (
         deleting === 'idle' ? (
           <>
             <Text style={styles.section}>Account</Text>
@@ -991,7 +1007,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
         ) : (
           <GlassCard radius={20} padding={16} style={styles.deleteCard}>
             <Text style={styles.setTitle}>Delete your account?</Text>
-            <Text style={styles.setBody}>This permanently deletes your PostStreak account and sign-in, with your posts, connected accounts, media, drafts, streaks and settings. It cannot be undone. Type DELETE to confirm.</Text>
+            <Text style={styles.setBody}>This permanently deletes your PostStreak account and sign-in, with your posts, connected accounts, media, drafts, streaks and settings{hasCreators ? ', and every creator you added with everything of theirs' : ''}. It cannot be undone. Type DELETE to confirm.</Text>
             <View style={{ marginTop: 10 }}>
               <Input value={deleteTyped} onChangeText={setDeleteTyped} placeholder="DELETE" autoCapitalize="none" label="Type DELETE to confirm" />
             </View>
@@ -1016,7 +1032,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
     <GlassSheet
       visible={visible}
       onClose={onClose}
-      title="Your profile"
+      title={workingAs ? `${workingAs.name}’s profile` : 'Your profile'}
       fill
       badge={
         isPro || PAYMENTS_ENABLED ? (

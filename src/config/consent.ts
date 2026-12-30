@@ -11,6 +11,9 @@ export type AiConsent = 'unknown' | 'granted' | 'declined';
 type State = { loaded: boolean; ai: AiConsent; analytics: boolean; asking: boolean };
 
 const KEY = 'poststreak-consent-v1';
+/** A Studio owner answers for each of their creators: whose answer `ai` is ('' is the owner), and the others' */
+let person = '';
+let others: Record<string, AiConsent> = {};
 let state: State = { loaded: false, ai: 'unknown', analytics: false, asking: false };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => {
@@ -38,17 +41,20 @@ export function useConsent() {
 }
 
 const save = () => {
-  AsyncStorage.setItem(KEY, JSON.stringify({ ai: state.ai, analytics: state.analytics })).catch(() => {});
+  AsyncStorage.setItem(KEY, JSON.stringify({ ai: state.ai, analytics: state.analytics, ...(person ? { person } : {}), ...(Object.keys(others).length ? { others } : {}) })).catch(() => {});
 };
 
 // Load saved choices when the app starts
-AsyncStorage.getItem(KEY)
+const asAnswer = (v: unknown): AiConsent => (v === 'granted' || v === 'declined' ? v : 'unknown');
+const loading = AsyncStorage.getItem(KEY)
   .then((raw) => {
     if (!raw) return set({ loaded: true });
-    const saved = JSON.parse(raw) as Partial<State>;
+    const saved = JSON.parse(raw) as Partial<State> & { person?: unknown; others?: unknown };
+    person = typeof saved.person === 'string' ? saved.person : '';
+    others = saved.others && typeof saved.others === 'object' ? Object.fromEntries(Object.entries(saved.others).map(([k, v]) => [k, asAnswer(v)])) : {};
     set({
       loaded: true,
-      ai: saved.ai === 'granted' || saved.ai === 'declined' ? saved.ai : 'unknown',
+      ai: asAnswer(saved.ai),
       analytics: saved.analytics === true,
     });
   })
@@ -83,8 +89,25 @@ export function answerAIConsent(ok: boolean, analytics: boolean) {
 
 /** The creator signed out: the next person on this device is asked for themselves */
 export function forgetAIConsent() {
+  person = '';
+  others = {};
   set({ ai: 'unknown' });
   save();
+}
+
+/** The owner is working on this creator now (null: themselves). Each is asked once, and each answer stays theirs. */
+export function aiConsentFor(creatorId: string | null) {
+  const change = () => {
+    const next = creatorId ?? '';
+    if (next === person) return;
+    const { [next]: theirs = 'unknown', ...rest } = { ...others, [person]: state.ai };
+    others = rest;
+    person = next;
+    set({ ai: theirs });
+    save();
+  };
+  if (state.loaded) change();
+  else void loading.then(change);
 }
 
 /** Privacy settings toggles */

@@ -268,6 +268,18 @@ export function createBrainSync(deps: {
       });
     },
     /**
+     * A Studio owner moved to another of their creators. Clears the last one's answers and loads this one's, like a
+     * sign-out and sign-in, except that what else is kept per person (the yes to AI) is not forgotten.
+     */
+    switchTo(userId: string) {
+      whenLoaded(() => {
+        if (state.owner === userId) return;
+        person++;
+        set({ ...EMPTY, owner: userId });
+        sync();
+      });
+    },
+    /**
      * A real sign-out, or someone starting a new sign-up. Not for "no session": the app opened offline
      * has none either, and unsent answers must survive that. Answers still waiting for an account are kept.
      */
