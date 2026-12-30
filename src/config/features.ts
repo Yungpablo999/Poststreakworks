@@ -54,7 +54,6 @@ export const DEMO_SCREENS = [
   'quests',
   'mission-detail',
   'challenge-detail',
-  'growth',
   'audience-breakdown',
   'platform-growth',
   'post-performance',
@@ -75,8 +74,9 @@ export const PURCHASE_SCREENS = ['jarvis-pro'] as const;
  * Real, but held back until the backend that makes it work every day is live. Take a screen out of this list in
  * the app update that follows that release.
  *  - autopilot: needs backend PR 169 (runs every day; "Review first" posts appear in Drafts)
+ *  - growth: needs backend PR 178 with GROWTH_SCANNER on (real numbers: GrowthNumbersScreen)
  */
-export const HELD_SCREENS: readonly string[] = ['autopilot'];
+export const HELD_SCREENS: readonly string[] = ['autopilot', 'growth'];
 
 /** Whether a screen is out of the app: held back, sample data while that is off, the Pro page while payments are off */
 export const isHiddenScreen = (

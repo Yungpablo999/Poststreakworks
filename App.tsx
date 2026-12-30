@@ -23,6 +23,8 @@ import { apiClient } from './src/api/apiClient';
 import { requestWelcome } from './src/api/welcome';
 import { ConsentBanner } from './src/components/consent/ConsentBanner';
 import { consentStore } from './src/consent/consentStore';
+import { DEMO_SCREENS_ENABLED } from './src/config/features';
+import { GrowthNumbersScreen } from './src/screens/GrowthNumbersScreen';
 import { ageConfirmationData, confirmAge, declineAge, needsAgeGate } from './src/compliance/age';
 import { AgeGate } from './src/components/AgeGate';
 import { getSupabase } from './src/auth/supabase';
@@ -1318,7 +1320,12 @@ export default function App() {
           )
         )}
 
-        {currentScreen === 'growth' && (
+        {currentScreen === 'growth' && !DEMO_SCREENS_ENABLED && (
+          <GrowthNumbersScreen onBack={() => navigateTo('dashboard')} onNavigateTab={handleTabNavigation} userProfile={userProfile} />
+        )}
+
+        {/* Sample data */}
+        {currentScreen === 'growth' && DEMO_SCREENS_ENABLED && (
           (
             <GrowthScreen
               tier={userProfile?.tier === 'pro' || userProfile?.tier === 'founding' ? 'pro' : 'free'}
