@@ -30,6 +30,7 @@ describe('fetchServerPlan', () => {
   });
   it('is plain Pro for an admin or referral grant, and never names a plan it does not know', async () => {
     expect(await fetchServerPlan('u1', client({ data: { plan: 'pro', paid_tier: null, plan_source: 'admin' }, error: null }).c)).toEqual({ plan: 'pro', paidTier: null, fromStore: false });
+    expect(await fetchServerPlan('u1', client({ data: { plan: 'pro', paid_tier: 'creator', plan_source: 'stripe' }, error: null }).c)).toEqual({ plan: 'pro', paidTier: 'creator', fromStore: false, fromWebsite: true });
     expect(await fetchServerPlan('u1', client({ data: { plan: 'pro', paid_tier: 'gold' }, error: null }).c)).toEqual({ plan: 'pro', paidTier: null, fromStore: false });
   });
   it('a free row is free whatever else it says; so is no row', async () => {

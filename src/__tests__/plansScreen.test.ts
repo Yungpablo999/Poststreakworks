@@ -122,6 +122,19 @@ describe('a subscriber', () => {
     expect(openManageSubscription).toHaveBeenCalledWith('android');
     act(() => r.unmount());
   });
+  it('who pays on the website can’t buy here, and is told why', async () => {
+    const r = await open({ userProfile: { ...FREE_CREATOR, tier: 'pro', paidTier: 'creator', webPlan: true } });
+    expect(visibleText(r)).toContain(api.PURCHASE_MESSAGES.website);
+    expect(visibleText(r)).not.toMatch(/already have Pro/);
+    expect(button(r, /^Choose Studio/).props.disabled).toBe(true);
+    expect(button(r, 'Manage subscription')).toBeUndefined();
+    act(() => r.unmount());
+  });
+  it('promises no credit numbers and nothing unlimited', async () => {
+    const r = await open();
+    expect(visibleText(r)).not.toMatch(/credits|unlimited/i);
+    act(() => r.unmount());
+  });
   it('someone with Pro from a gift is told before they pay', async () => {
     const r = await open({ userProfile: { ...FREE_CREATOR, tier: 'pro', paidTier: null } });
     expect(visibleText(r)).toMatch(/already have Pro/);
@@ -136,6 +149,18 @@ describe('buying', () => {
     return r;
   };
 
+  it('asks the server first: a plan bought on the website a moment ago, or no answer, opens no store', async () => {
+    for (const [answer, message] of [[true, api.PURCHASE_MESSAGES.website], [null, api.PURCHASE_MESSAGES.notStarted]] as const) {
+      const r = await buyStudio({ paysOnWebsite: async () => answer });
+      expect(api.purchase).not.toHaveBeenCalled();
+      expect(visibleText(r)).toContain(message);
+      act(() => r.unmount());
+    }
+    api.purchase.mockResolvedValue({ status: 'cancelled' });
+    const r = await buyStudio({ paysOnWebsite: async () => false });
+    expect(api.purchase).toHaveBeenCalledTimes(1);
+    act(() => r.unmount());
+  });
   it('shows the store’s answer at once and says when the server agrees', async () => {
     api.purchase.mockResolvedValue({ status: 'purchased', plan: 'studio', subscription: { ...SUB, productId: 'studio_yearly' } });
     let agree: (v: boolean) => void = () => {};

@@ -657,7 +657,7 @@ export default function App() {
       userId: () => appliedIdentity.current?.id ?? null,
       read: (userId) => fetchServerPlan(userId),
       nudge: () => authFetch(PLAN_SYNC_PATH, { method: 'POST' }),
-      show: (p) => setUserProfile((prev) => ({ ...prev, tier: p.plan, paidTier: p.paidTier, storePlan: p.fromStore })),
+      show: (p) => setUserProfile((prev) => ({ ...prev, tier: p.plan, paidTier: p.paidTier, storePlan: p.fromStore, webPlan: p.fromWebsite === true })),
     }),
   );
   React.useEffect(() => {
@@ -684,6 +684,7 @@ export default function App() {
         tier: 'free',
         paidTier: null,
         storePlan: false,
+        webPlan: false,
       }));
       return;
     }
@@ -1322,6 +1323,11 @@ export default function App() {
             onBack={() => navigateTo(previousScreen ? previousScreen : 'dashboard')}
             userProfile={userProfile}
             confirmPlan={planSync.confirm}
+            paysOnWebsite={async () => {
+              const id = appliedIdentity.current?.id;
+              const plan = id ? await fetchServerPlan(id) : null;
+              return plan && plan.fromWebsite === true;
+            }}
             refreshPlan={() => void planSync.refresh({ askStore: true })}
           />
         )}

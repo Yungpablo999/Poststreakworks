@@ -56,6 +56,8 @@ export interface UserProfileData {
   paidTier?: PaidPlan | null;
   /** The App Store or Google Play sold the plan, so only the store can cancel it */
   storePlan?: boolean;
+  /** Bought on the website: no store may sell another beside it */
+  webPlan?: boolean;
   userPersona?: 'returning' | 'new';
   avatarId?: string;
   avatarSource?: any;

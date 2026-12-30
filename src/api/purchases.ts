@@ -154,6 +154,7 @@ export const PURCHASE_MESSAGES = {
   alreadyOwned: 'Your store account already has this plan. Tap Restore purchases to use it here.',
   otherAccount: `That subscription belongs to another PostStreak account. Sign in to that account, or email ${SUPPORT}.`,
   elsewhere: "You already pay for a plan through another store. Change or cancel it there first, so you don't pay twice.",
+  website: "You already pay for a plan on our website. Change or cancel it there first, so you don't pay twice.",
   notReady: "Plans aren't available right now. Try again in a moment.",
   restoredNone: 'No earlier purchases were found for this account.',
   restoreOffline: "We couldn't reach the store. Check your connection and try again.",

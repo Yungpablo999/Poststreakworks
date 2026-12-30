@@ -35,20 +35,21 @@ import { ds, goldTokens } from '../theme/colors';
 // Plans: Creator, Autopilot, Studio, monthly or yearly. Prices come from the store (RevenueCat
 // offering), never from this file. Only builds with PLANS_PAGE on (src/config/features.ts) show it.
 
-// Perks must match what the server does: credits are TIER_MONTHLY_CREDITS in the backend's
-// src/lib/revenuecat.ts, and autopilot is limited to these plans by its AUTOPILOT_PLAN_LIMIT_ENFORCED.
+// The same words as the website's price cards (PLAN_COPY in the backend's src/app/_landing/content.ts), and true only
+// with what the server does: weekly credits (150, 500 and 1,500; never shown as numbers), autopilot on these plans
+// (AUTOPILOT_PLAN_LIMIT_ENFORCED), and 8 creators on Studio.
 export const PLAN_COPY: Record<PaidPlan, { line: string; perks: string[] }> = {
   creator: {
     line: 'For posting every day',
-    perks: ['600 AI credits a month', 'Post and schedule to all six platforms'],
+    perks: ['Everything in Free', 'More AI every week', 'Schedule as many posts as you like'],
   },
   autopilot: {
     line: 'Ghost writes posts for you to approve',
-    perks: ['Everything in Creator', '2,000 AI credits a month', 'Ghost autopilot'],
+    perks: ['Everything in Creator', 'Over 3 times Creator’s AI', 'Ghost writes posts for you to approve'],
   },
   studio: {
-    line: 'For high-volume creators',
-    perks: ['Everything in Autopilot', '6,000 AI credits a month'],
+    line: 'For running several creators',
+    perks: ['Everything in Autopilot', '3 times Autopilot’s AI', 'Up to 8 creators on one account'],
   },
 };
 
@@ -73,6 +74,8 @@ export interface PlansScreenProps {
   userProfile?: UserProfileData;
   /** After the store sold or restored a plan: shows it, and resolves to whether the server agrees yet */
   confirmPlan?: (plan: PaidPlan) => Promise<boolean>;
+  /** Whether the website charges this account for a plan now; null when the server can't say */
+  paysOnWebsite?: () => Promise<boolean | null>;
   /** Reads the plan from the server again */
   refreshPlan?: () => void;
   /** Test mode: purchases are simulated (RevenueCat Test Store) */
@@ -93,7 +96,7 @@ function Tick() {
   );
 }
 
-export const PlansScreen: React.FC<PlansScreenProps> = ({ onBack, userProfile, confirmPlan, refreshPlan, testMode = false }) => {
+export const PlansScreen: React.FC<PlansScreenProps> = ({ onBack, userProfile, confirmPlan, paysOnWebsite, refreshPlan, testMode = false }) => {
   const pageWidth = usePageWidth();
   const [period, setPeriod] = useState<BillingPeriod>('yearly');
   const [options, setOptions] = useState<PlanOption[] | null>(null);
@@ -101,6 +104,7 @@ export const PlansScreen: React.FC<PlansScreenProps> = ({ onBack, userProfile, c
   const [storePlan, setStorePlan] = useState<StorePlan>({ plan: 'free', subscription: null });
   const { subscription } = storePlan;
   const current: Plan = storePlan.plan !== 'free' ? storePlan.plan : userProfile?.paidTier ?? 'free';
+  const paidOnWebsite = userProfile?.webPlan === true;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<PaidPlan | 'restore' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -157,6 +161,13 @@ export const PlansScreen: React.FC<PlansScreenProps> = ({ onBack, userProfile, c
     tick();
     setNotice(null);
     setBusy(option.plan);
+    // Asked now, not when the page opened: the website may have sold a plan a minute ago
+    const onWebsite = paysOnWebsite ? await paysOnWebsite().catch(() => null) : false;
+    if (onWebsite !== false) {
+      setBusy(null);
+      setNotice(onWebsite ? PURCHASE_MESSAGES.website : PURCHASE_MESSAGES.notStarted);
+      return;
+    }
     const result = await purchase(option);
     setBusy(null);
     if (result.status === 'cancelled') return;
@@ -227,7 +238,8 @@ export const PlansScreen: React.FC<PlansScreenProps> = ({ onBack, userProfile, c
               {current === 'free' ? 'Start free, and upgrade when PostStreak is doing real work for you.' : `You're on ${PLAN_NAMES[current]}.`}
               {subscription?.endsAt ? ` ${subscription.willRenew ? 'Renews' : 'Ends'} on ${longDate(subscription.endsAt)}.` : ''}
             </Text>
-            {subscription ? (
+            {paidOnWebsite ? <Text style={styles.sub}>{PURCHASE_MESSAGES.website}</Text> : null}
+            {subscription && !paidOnWebsite ? (
               <Text style={styles.sub}>
                 {subscription.elsewhere
                   ? PURCHASE_MESSAGES.elsewhere
@@ -340,7 +352,7 @@ export const PlansScreen: React.FC<PlansScreenProps> = ({ onBack, userProfile, c
                         title={isCurrent ? action : busy === plan ? 'Opening…' : mine ? `Switch to ${period}` : `${action} ${PLAN_NAMES[plan]}`}
                         variant={featured ? 'primary' : 'outline'}
                         size="lg"
-                        disabled={isCurrent || busy !== null || !!subscription?.elsewhere}
+                        disabled={isCurrent || busy !== null || paidOnWebsite || !!subscription?.elsewhere}
                         onPress={() => void buy(option)}
                         accessibilityLabel={`${action}${isCurrent ? ',' : ''} ${PLAN_NAMES[plan]}, ${price}`}
                       />

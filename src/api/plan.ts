@@ -44,6 +44,8 @@ export interface ServerPlan {
   paidTier: PaidPlan | null;
   /** The App Store or Google Play sold it, so only the store can change or cancel it */
   fromStore: boolean;
+  /** Bought on the website, which charges for it: a store must not sell another beside it */
+  fromWebsite?: boolean;
 }
 
 /** Postgres: the column does not exist (the paid-plan columns come with a backend migration) */
@@ -60,7 +62,7 @@ export async function fetchServerPlan(userId: string, client?: PlanClient): Prom
     }
     if (error) return null;
     if (normalisePlan(data?.plan) === 'free') return { plan: 'free', paidTier: null, fromStore: false };
-    return { plan: 'pro', paidTier: isPaidPlan(data?.paid_tier) ? data.paid_tier : null, fromStore: data?.plan_source === 'revenuecat' };
+    return { plan: 'pro', paidTier: isPaidPlan(data?.paid_tier) ? data.paid_tier : null, fromStore: data?.plan_source === 'revenuecat', fromWebsite: data?.plan_source === 'stripe' || undefined };
   } catch {
     return null;
   }
