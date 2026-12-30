@@ -33,7 +33,7 @@ import {
 } from '../api/aiRepurpose';
 import {
   fullCaption,
-  repurposeVideo,
+  readSavedRepurposeVideo, repurposeVideo, repurposeVideoDeps,
   type PlatformPlan,
   type RepurposeVideoResult,
 } from '../api/aiRepurposeVideo';
@@ -41,6 +41,7 @@ import { describeViralCoachError, isYouTubeLink } from '../api/aiViralCoach';
 import { blobFromUri } from '../api/media';
 import { captureWithCamera, pickFromLibrary, type PickedMedia } from '../utils/media';
 import { IdeaDeck, MomentTimeline, RecipeGrid, VideoPicker, clock } from '../components/repurpose/VideoStudio';
+import { PastChecks } from '../components/checks/PastChecks';
 import { ds } from '../theme/colors';
 
 // Repurpose: the creator brings something they made and picks platforms.
@@ -325,6 +326,8 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
   const source = mode === 'link' ? link : text.trim();
   const watchesLink = mode === 'link' && isYouTubeLink(link);
   const watching = videoPhase !== 'idle';
+  /** The backend has it: leaving the screen loses nothing */
+  const [canLeave, setCanLeave] = useState(false);
   const busy = writing.length > 0 || watching || fetchingVideo;
 
   const chooseVideo = async (from: 'library' | 'camera') => {
@@ -347,6 +350,12 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
 
   const watch = async () => {
     const mine = ++latest.current;
+    setCanLeave(false);
+    const deps = repurposeVideoDeps(() => {
+      if (mine !== latest.current) return;
+      setVideoPhase('watching');
+      setCanLeave(true);
+    });
     const asked = toRepurposePlatforms(platforms);
     setInputError(null);
     setVersions([]);
@@ -357,12 +366,12 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
     try {
       let result: RepurposeVideoResult;
       if (mode === 'link') {
-        result = await repurposeVideo({ youtubeUrl: link }, asked);
+        result = await repurposeVideo({ youtubeUrl: link }, asked, undefined, deps);
         setVideoName('Your YouTube video');
       } else {
         const blob = await blobFromUri(picked!.uri);
         const typed = blob.type ? blob : new Blob([blob], { type: picked!.mimeType ?? 'video/mp4' });
-        result = await repurposeVideo({ video: typed, durationSeconds: picked!.duration }, asked);
+        result = await repurposeVideo({ video: typed, durationSeconds: picked!.duration }, asked, undefined, deps);
         setVideoName(picked!.fileName ?? 'Your video');
       }
       if (mine !== latest.current) return;
@@ -636,12 +645,36 @@ export const RepurposeScreen: React.FC<RepurposeScreenProps> = ({
                       <Text style={styles.planText}>
                         {videoPhase === 'uploading'
                           ? 'Big videos take a moment on mobile data.'
-                          : 'Finding the best moments and checking what works on each platform right now. This takes about a minute.'}
+                          : canLeave
+                            ? 'Finding the best moments and checking what works on each platform right now. You can leave this screen. We’ll keep the result under Past checks.'
+                            : 'Finding the best moments and checking what works on each platform right now. This takes about a minute.'}
                       </Text>
                     </View>
                   </View>
                 </GlassCard>
               </Animated.View>
+            )}
+
+            {!busy && !plan && versions.length === 0 && (
+              <View style={styles.watchCard}>
+                <PastChecks
+                  kind="repurpose_video"
+                  refresh={inputError}
+                  title={(raw) => {
+                    const r = readSavedRepurposeVideo(raw);
+                    return r && (r.summary || r.formatLabel || 'Your video');
+                  }}
+                  onOpen={(raw) => {
+                    const saved = readSavedRepurposeVideo(raw);
+                    if (!saved) return;
+                    latest.current++;
+                    setInputError(null);
+                    setVideoName('Your video');
+                    setPlan(saved);
+                    setCaptions(Object.fromEntries(saved.plans.map((p) => [p.platform, fullCaption(p)])));
+                  }}
+                />
+              </View>
             )}
 
             {plan && !watching && (

@@ -22,7 +22,7 @@ const REPLY = {
 function deps(over: Partial<ViralCoachDeps> = {}): ViralCoachDeps & { authFetch: jest.Mock; upload: jest.Mock } {
   return {
     authFetch: jest.fn(async () => json(REPLY)),
-    upload: jest.fn(async () => ({ mediaKey: 'u/me/2026/12/a.mp4', publicUrl: 'https://x/a.mp4' })),
+    upload: jest.fn(async () => ({ mediaKey: 'u/me/2026/12/a.mp4', background: true, publicUrl: 'https://x/a.mp4' })),
     ensureConsent: async () => true,
     ...over,
   } as ViralCoachDeps & { authFetch: jest.Mock; upload: jest.Mock };
@@ -33,7 +33,7 @@ describe('checkVideo', () => {
     const d = deps();
     const r = await checkVideo({ video: video(), caption: '  My caption ' }, d);
     expect(d.upload).toHaveBeenCalledTimes(1);
-    expect(d.authFetch).toHaveBeenCalledWith('/api/ai/viral-coach', { method: 'POST', body: { mediaKey: 'u/me/2026/12/a.mp4', caption: 'My caption' } });
+    expect(d.authFetch).toHaveBeenCalledWith('/api/ai/viral-coach', { method: 'POST', body: { mediaKey: 'u/me/2026/12/a.mp4', background: true, caption: 'My caption' } });
     expect(r.score).toBe(74);
     expect(r.checks.map((c) => c.area)).toEqual(['hook', 'pacing']);
     expect(r.tips).toHaveLength(3);
@@ -82,13 +82,13 @@ describe('videos to match (optional)', () => {
     await checkVideo({ video: video(), references: [{ video: video(500) }, { youtubeUrl: ' https://youtu.be/dQw4w9WgXcQ ' }] }, d);
     expect(d.authFetch).toHaveBeenCalledWith('/api/ai/viral-coach', {
       method: 'POST',
-      body: { mediaKey: 'u/me/2026/12/1.mp4', references: [{ mediaKey: 'u/me/2026/12/2.mp4' }, { youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ' }] },
+      body: { mediaKey: 'u/me/2026/12/1.mp4', background: true, references: [{ mediaKey: 'u/me/2026/12/2.mp4' }, { youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ' }] },
     });
   });
   it('sends no references when there are none', async () => {
     const d = deps();
     await checkVideo({ video: video(), references: [] }, d);
-    expect((d.authFetch.mock.calls[0] as unknown[])[1]).toEqual({ method: 'POST', body: { mediaKey: 'u/me/2026/12/a.mp4' } });
+    expect((d.authFetch.mock.calls[0] as unknown[])[1]).toEqual({ method: 'POST', body: { mediaKey: 'u/me/2026/12/a.mp4', background: true } });
   });
   it('refuses bad links and non-video examples before uploading anything', async () => {
     const d = deps();

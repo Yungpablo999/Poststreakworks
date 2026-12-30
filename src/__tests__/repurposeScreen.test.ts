@@ -20,6 +20,8 @@ jest.mock('../api/authFetch', () => ({
   ApiError: jest.requireActual('../api/createAuthFetch').ApiError,
   authFetch: (...args: unknown[]) => mockAuthFetch(...args),
 }));
+const mockPastChecks = jest.fn(async (_kind: string): Promise<unknown[]> => []);
+jest.mock('../api/aiJobs', () => ({ ...jest.requireActual('../api/aiJobs'), pastChecks: (kind: string) => mockPastChecks(kind) }));
 jest.mock('../hooks/usePlatforms', () => ({
   usePlatforms: () => ({ platforms: [{ platform: 'linkedin', expires_at: null }, { platform: 'tiktok', expires_at: null }], loading: false, error: null }),
 }));
@@ -111,6 +113,22 @@ describe('Repurpose screen', () => {
     const src = readFileSync(join(__dirname, '..', 'screens', 'RepurposeScreen.tsx'), 'utf8');
     // The old fake, timed watching card and local counters stay gone
     expect(src).not.toMatch(/setReadStep|WatchingCard|spendRepurpose|getRepurposeVersions|getVideoBreakdown|getLikeThisIdeas/);
+  });
+
+  it('a video checked while the creator was away is under Past checks, and opens', async () => {
+    const plan = { platform: 'tiktok', format: 'Vertical', length: '15 seconds', clips: [], hook: 'Stop doing this', sound: '', caption: 'Saved caption.', hashtags: [] };
+    mockPastChecks.mockResolvedValueOnce([
+      { id: 'a', status: 'done', createdAt: new Date().toISOString(), result: { summary: 'A coach explains three gym mistakes.', plans: [plan] } },
+      { id: 'b', status: 'failed', createdAt: new Date().toISOString(), error: 'Your credits are back.' },
+    ]);
+    const r = await open();
+    expect(mockPastChecks).toHaveBeenCalledWith('repurpose_video');
+    expect(visibleText(r)).toMatch(/Past checks[\s\S]*A coach explains three gym mistakes\.[\s\S]*Your credits are back\./);
+    await tap(r.root.findAll((n) => n.props.title === 'Open' && typeof n.props.onPress === 'function')[0]);
+    const text = visibleText(r);
+    act(() => r.unmount());
+    expect(text).toContain('Stop doing this');
+    expect(text).not.toContain('Past checks');
   });
 
   it('a YouTube link is watched: plans render with clips, text on screen and the caption with hashtags', async () => {
