@@ -38,6 +38,7 @@ import {
   rememberReferral,
   stripLandingParams,
 } from './src/api/landingParams';
+import { DEMO_SCREENS_ENABLED } from './src/config/features';
 import { requestTierChange } from './src/config/plan';
 import { resolveScreen, SIDEBAR_SCREEN } from './src/navigation/appNav';
 import { EMPTY_IDENTITY, profileFromUser } from './src/auth/profile';
@@ -62,6 +63,7 @@ import { CreateScreen } from './src/screens/CreateScreen';
 import { ScheduleScreen } from './src/screens/ScheduleScreen';
 import { JarvisProScreen } from './src/screens/JarvisProScreen';
 import { GrowthScreen } from './src/screens/GrowthScreen';
+import { GrowthNumbersScreen } from './src/screens/GrowthNumbersScreen';
 import { IdeaDetailScreen } from './src/screens/IdeaDetailScreen';
 import { PostComposerScreen } from './src/screens/PostComposerScreen';
 import { ContentAngleScreen } from './src/screens/ContentAngleScreen';
@@ -1318,7 +1320,12 @@ export default function App() {
           )
         )}
 
-        {currentScreen === 'growth' && (
+        {currentScreen === 'growth' && !DEMO_SCREENS_ENABLED && (
+          <GrowthNumbersScreen onBack={() => navigateTo('dashboard')} onNavigateTab={handleTabNavigation} userProfile={userProfile} />
+        )}
+
+        {/* Sample data */}
+        {currentScreen === 'growth' && DEMO_SCREENS_ENABLED && (
           (
             <GrowthScreen
               tier={userProfile?.tier === 'pro' || userProfile?.tier === 'founding' ? 'pro' : 'free'}
