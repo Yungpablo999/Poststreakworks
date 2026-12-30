@@ -47,7 +47,7 @@ describe('the Growth screen', () => {
   it('shows each platform’s own numbers, the two weeks, and the best post', async () => {
     const r = await open(ON);
     const text = visibleText(r);
-    for (const part of ['YouTube', 'Numbers from YouTube', 'Last 7 days', '7 days before', '540', '1,410', '340 views · 12 likes · 1 comment', 'Your most viewed post this month', '340 views. The next one has 120.', 'It opens with a question. It’s the only one here like that, which may be part of it.']) expect(text).toContain(part);
+    for (const part of ['YouTube', 'Numbers from YouTube', 'Last 7 days', '7 days before', '540', '1,410', '340 views · 12 likes · 1 comment', 'Your most viewed post in the last 30 days', '340 views. The next one has 120.', 'It opens with a question. It’s the only one here like that, which may be part of it.']) expect(text).toContain(part);
     expect(text).toContain('We can’t read numbers from TikTok and LinkedIn yet.');
     expect(text).toContain('2 posts are waiting for their first numbers.');
     act(() => r.unmount());

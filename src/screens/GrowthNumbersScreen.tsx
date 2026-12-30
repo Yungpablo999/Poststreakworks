@@ -94,7 +94,7 @@ function PlatformCard({ data }: { data: PlatformGrowth }) {
 
       {data.best && best ? (
         <View style={styles.best}>
-          <Text style={styles.bestTitle}>{data.best.measure === 'views' ? 'Your most viewed post this month' : 'Your most liked post this month'}</Text>
+          <Text style={styles.bestTitle}>{data.best.measure === 'views' ? 'Your most viewed post in the last 30 days' : 'Your most liked post in the last 30 days'}</Text>
           <Text style={styles.postText} numberOfLines={3}>{best.text || 'Post without words'}</Text>
           <Text style={styles.body}>{`${amount(data.best.value, data.best.measure === 'views' ? 'view' : 'like')}. The next one has ${data.best.next.toLocaleString('en-GB')}.`}</Text>
           {data.best.different ? <Text style={styles.body}>{`${data.best.different} It’s the only one here like that, which may be part of it.`}</Text> : null}
