@@ -1,7 +1,8 @@
 import { ApiError } from './authFetch';
 import { aiAuthFetch as realAuthFetch } from './aiFetch';
 import { AiEmptyError, AiInputError, type AiDeps } from './ai';
-import { MediaUploadError, uploadMedia, type UploadedMedia } from './media';
+import { MediaUploadError, mediaDeps, uploadMedia, type UploadedMedia } from './media';
+import { activeCreator } from '../creators/activeCreator';
 import { isYouTubeLink, VIRAL_COACH_MAX_BYTES } from './aiViralCoach';
 import { toRepurposePlatforms, MAX_REPURPOSE_PLATFORMS, REPURPOSE_MESSAGES, type RepurposePlatform } from './aiRepurpose';
 
@@ -162,9 +163,9 @@ export function fullCaption(plan: Pick<PlatformPlan, 'caption' | 'hashtags'>): s
   return plan.hashtags.length ? `${plan.caption}\n\n${plan.hashtags.map((h) => `#${h}`).join(' ')}` : plan.caption;
 }
 
-const defaults = (): RepurposeVideoDeps => ({
-  authFetch: realAuthFetch,
-  upload: (video) => uploadMedia({ body: video }),
+const defaults = (turn: number = activeCreator.turn()): RepurposeVideoDeps => ({
+  authFetch: (path, options) => realAuthFetch(path, { ...options, turn }),
+  upload: (video) => uploadMedia({ body: video }, mediaDeps(turn)),
   ensureConsent: async () => {
     const { requireAIConsent } = require('../config/consent') as typeof import('../config/consent');
     return requireAIConsent();

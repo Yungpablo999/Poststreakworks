@@ -18,6 +18,8 @@ export function createDraftsStore(api: DraftsApi) {
   let state: DraftsState = { drafts: [], loading: true, error: null };
   const listeners = new Set<() => void>();
   let inFlight: Promise<void> | null = null;
+  /** Bumps on reset, so an answer for the last person is dropped */
+  let run = 0;
 
   const set = (next: Partial<DraftsState>) => {
     state = { ...state, ...next };
@@ -27,21 +29,27 @@ export function createDraftsStore(api: DraftsApi) {
   /** Loads the list. Overlapping calls share one request. */
   function refresh(): Promise<void> {
     if (inFlight) return inFlight;
+    const mine = run;
     inFlight = api
       .list()
-      .then((drafts) => set({ drafts, loading: false, error: null }))
-      .catch((e) => set({ loading: false, error: describeDraftError(e) }))
+      .then((drafts) => {
+        if (mine === run) set({ drafts, loading: false, error: null });
+      })
+      .catch((e) => {
+        if (mine === run) set({ loading: false, error: describeDraftError(e) });
+      })
       .finally(() => {
-        inFlight = null;
+        if (mine === run) inFlight = null;
       });
     return inFlight;
   }
 
   /** Saves a new draft and puts it at the top. Never throws: failure comes back as a message. */
   async function save(input: DraftInput): Promise<SaveResult> {
+    const mine = run;
     try {
       const draft = await api.create(input);
-      set({ drafts: [draft, ...state.drafts.filter((d) => d.id !== draft.id)] });
+      if (mine === run) set({ drafts: [draft, ...state.drafts.filter((d) => d.id !== draft.id)] });
       return { ok: true, draft };
     } catch (e) {
       return { ok: false, message: describeDraftError(e) };
@@ -50,18 +58,21 @@ export function createDraftsStore(api: DraftsApi) {
 
   /** Removes a draft. Returns false (and sets `error`) on failure. */
   async function remove(id: string): Promise<boolean> {
+    const mine = run;
     try {
       await api.remove(id);
     } catch (e) {
-      set({ error: describeDraftError(e) });
+      if (mine === run) set({ error: describeDraftError(e) });
       return false;
     }
-    set({ drafts: state.drafts.filter((d) => d.id !== id), error: null });
+    if (mine === run) set({ drafts: state.drafts.filter((d) => d.id !== id), error: null });
     return true;
   }
 
   /** Forget everything, e.g. on sign-out so the next user doesn't see this list */
   function reset() {
+    run++;
+    inFlight = null;
     set({ drafts: [], loading: true, error: null });
   }
 

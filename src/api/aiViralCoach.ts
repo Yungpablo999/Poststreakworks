@@ -1,7 +1,8 @@
 import { ApiError } from './authFetch';
 import { aiAuthFetch as realAuthFetch } from './aiFetch';
 import { AiEmptyError, describeAiError, type AiDeps } from './ai';
-import { MediaUploadError, uploadMedia, type UploadedMedia } from './media';
+import { MediaUploadError, mediaDeps, uploadMedia, type UploadedMedia } from './media';
+import { activeCreator } from '../creators/activeCreator';
 
 // Viral Coach: Gemini watches the creator's video and scores it before posting.
 //
@@ -160,9 +161,9 @@ export function describeViralCoachError(e: unknown): string {
   return describeAiError(e);
 }
 
-const defaults = (): ViralCoachDeps => ({
-  authFetch: realAuthFetch,
-  upload: (video) => uploadMedia({ body: video }),
+const defaults = (turn: number = activeCreator.turn()): ViralCoachDeps => ({
+  authFetch: (path, options) => realAuthFetch(path, { ...options, turn }),
+  upload: (video) => uploadMedia({ body: video }, mediaDeps(turn)),
   ensureConsent: async () => {
     const { requireAIConsent } = require('../config/consent') as typeof import('../config/consent');
     return requireAIConsent();

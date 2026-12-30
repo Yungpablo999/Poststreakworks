@@ -40,7 +40,7 @@ import {
 } from './src/api/landingParams';
 import { requestTierChange } from './src/config/plan';
 import { resolveScreen, SIDEBAR_SCREEN } from './src/navigation/appNav';
-import { profileFromUser } from './src/auth/profile';
+import { EMPTY_IDENTITY, profileFromUser } from './src/auth/profile';
 import type { Session } from '@supabase/supabase-js';
 import { BrandToast } from './src/components/BrandToast';
 import { NicheSelectionScreen } from './src/screens/NicheSelectionScreen';
@@ -49,7 +49,7 @@ import { AboutYouScreen } from './src/screens/AboutYouScreen';
 import { track } from './src/config/analytics';
 import { resumePendingFinalizeOnWeb, runWebFinalizeReturnOnce, webResultMessage } from './src/api/connect';
 import { platformsStore } from './src/hooks/usePlatforms';
-import { refreshStreak, resetStreak } from './src/api/streak';
+import { refreshStreak } from './src/api/streak';
 import { cancelFilmReminders } from './src/config/reminders';
 import { PlanPreviewScreen } from './src/screens/PlanPreviewScreen';
 import type { FilmStyle, IdeaGoal, StudioVideo } from './src/data';
@@ -94,15 +94,19 @@ import { useWidgetLink } from './src/widget/useWidgetLink';
 import { JarvisChatPanel, JarvisLauncher } from './src/components/jarvis/JarvisChat';
 import { GhostTour } from './src/components/tour/GhostTour';
 import { setTourNavigator, startTour } from './src/tour/tour';
-import { draftsStore } from './src/hooks/useDrafts';
+import { activeCreator, useActiveCreator } from './src/creators/activeCreator';
+import { clearPersonState } from './src/creators/clearPerson';
+import { takeSwitchNotice } from './src/creators/switchCreator';
+import { refreshCreators, resetCreators } from './src/api/creators';
+import { CreatorFrame } from './src/components/creators/CreatorFrame';
 import { creatorBrain, saveCreatorBrain, useCreatorBrain } from './src/config/creatorBrain';
-import { requireAIConsent } from './src/config/consent';
-import { closeJarvis, forgetJarvis, setGhostHands, setJarvisContext, type GhostPlace } from './src/jarvis/chat';
+import { aiConsentFor, requireAIConsent } from './src/config/consent';
+import { closeJarvis, setGhostHands, setJarvisContext, type GhostPlace } from './src/jarvis/chat';
 import { IS_WEB_APP, useBreakpoint, useWebSidebar } from './src/hooks/useBreakpoint';
 import { MobileWebBar } from './src/components/web/MobileWebBar';
 import { BleedContext, GlassBackdrop } from './src/components/glass/GlassBackdrop';
 import { UserPersona } from './src/components/HeaderDualModePills';
-import { isDark, kept } from './src/theme/appearance';
+import { getDrawing, isDark, kept } from './src/theme/appearance';
 
 type Screen =
   | 'welcome'
@@ -312,6 +316,13 @@ export default function App() {
     });
   };
 
+  // The owner just moved to another creator (src/creators/switchCreator.ts): nothing of the last one's profile stays
+  if (kept.movedTo) {
+    kept.userProfile = { ...NEW_CREATOR_PROFILE, ...kept.movedTo };
+    kept.movedTo = undefined;
+  }
+  // The creator a Studio owner is working as; null for everyone else
+  const workingAs = useActiveCreator();
   // Name, handle and photo come from the signed-in Supabase user (see the effect below).
   // `kept` carries it across the redraw when light/dark mode changes.
   const [userProfile, setUserProfile] = useState<UserProfileData>(kept.userProfile ?? NEW_CREATOR_PROFILE);
@@ -628,6 +639,7 @@ export default function App() {
     // End the Supabase session (if any) on this device; mock sign-ins have none
     void creatorBrain.finishAiChoice().then(() => {
       creatorBrain.signedOut();
+      activeCreator.signedOut();
       signOut().catch((err) => console.warn('[auth] sign-out:', err));
     });
     applySession(null); // clear the profile right away
@@ -652,19 +664,22 @@ export default function App() {
   // TODO(profile-save): edits in the profile modal stay local; persist to Supabase user_metadata.
   const [ageGate, setAgeGate] = React.useState(false);
   const appliedIdentity = React.useRef<{ id: string; key: string } | null>(null);
+  const sessionSeq = React.useRef(0);
   const applySession = React.useCallback((session: Session | null) => {
+    const mine = ++sessionSeq.current;
     if (!session) {
       setAgeGate(false);
       appliedIdentity.current = null;
       void cancelFilmReminders();
-      resetStreak();
-      forgetJarvis();
-      draftsStore.reset(); // Jarvis can fill it before any screen has
+      clearPersonState();
+      resetCreators();
       setTeaching(false);
       setUserProfile((prev) => ({
         ...prev,
         name: '',
         handle: '',
+        bio: '',
+        niche: '',
         avatarId: undefined,
         avatarSource: undefined,
         customAvatarUri: undefined,
@@ -672,33 +687,46 @@ export default function App() {
       }));
       return;
     }
-    void refreshStreak(); // the creator's real streak (the card also loads it on open)
-    // Sends the sign-up answers, or loads the account's; does nothing when both are in step
-    creatorBrain.signedIn(session.user.id);
     // Any account without an age confirmation (first Google sign-in, or an older account) waits on the age screen
     setAgeGate(needsAgeGate(session.user.user_metadata));
-    const identity = profileFromUser(session.user);
-    const key = JSON.stringify(identity);
-    const last = appliedIdentity.current;
-    // Token refreshes keep the same user and details: do not overwrite local edits.
-    if (last && last.id === session.user.id && last.key === key) return;
-    appliedIdentity.current = { id: session.user.id, key };
-    // A brand-new creator gets the welcome email and the start of the email sequence (the backend sends it at most once)
-    void requestWelcome(session.user, { post: () => apiClient.post<{ welcomed?: boolean }>('/api/onboarding/welcome') });
-    // The plan comes from the backend; if it cannot be read the creator stays on what they had (free by default)
-    const userId = session.user.id;
-    void fetchPlan(userId).then((plan) => {
-      if (plan && appliedIdentity.current?.id === userId) setUserProfile((prev) => ({ ...prev, tier: plan }));
+    // A Studio owner may be working as one of their creators: whose things to load is known before any are asked for
+    void activeCreator.current().then((creator) => {
+      if (mine !== sessionSeq.current) return;
+      void refreshStreak(); // the creator's real streak (the card also loads it on open)
+      // Sends the sign-up answers, or loads the account's; does nothing when both are in step
+      aiConsentFor(creator?.id ?? null);
+      creatorBrain.signedIn(creator?.id ?? session.user.id);
+      if (creator) void refreshCreators(); // are they still on the account?
+      const identity = creator ? { ...EMPTY_IDENTITY, name: creator.name } : profileFromUser(session.user);
+      const key = JSON.stringify([creator?.id, identity]);
+      const last = appliedIdentity.current;
+      // Token refreshes keep the same user and details: do not overwrite local edits.
+      if (last && last.id === session.user.id && last.key === key) return;
+      appliedIdentity.current = { id: session.user.id, key };
+      // A brand-new creator gets the welcome email and the start of the email sequence (the backend sends it at most once)
+      void requestWelcome(session.user, { post: () => apiClient.post<{ welcomed?: boolean }>('/api/onboarding/welcome') });
+      // The plan comes from the backend; if it cannot be read the creator stays on what they had (free by default)
+      const userId = session.user.id;
+      void fetchPlan(userId).then((plan) => {
+        if (!plan || appliedIdentity.current?.id !== userId) return;
+        setUserProfile((prev) => ({ ...prev, tier: plan }));
+        if (plan === 'pro') void refreshCreators(); // Studio is a paid plan: the list is ready when the profile opens
+      });
+      setUserProfile((prev) => ({
+        ...prev,
+        name: identity.name,
+        handle: identity.handle,
+        avatarId: identity.avatarUrl ? 'custom' : undefined,
+        avatarSource: undefined,
+        customAvatarUri: identity.avatarUrl ?? undefined,
+      }));
     });
-    setUserProfile((prev) => ({
-      ...prev,
-      name: identity.name,
-      handle: identity.handle,
-      avatarId: identity.avatarUrl ? 'custom' : undefined,
-      avatarSource: undefined,
-      customAvatarUri: identity.avatarUrl ?? undefined,
-    }));
   }, []);
+  // Renamed in the profile, or on another phone
+  const workingName = workingAs?.name;
+  React.useEffect(() => {
+    if (workingName) setUserProfile((prev) => ({ ...prev, name: workingName }));
+  }, [workingName]);
 
   React.useEffect(() => {
     void consentStore.load();
@@ -715,6 +743,7 @@ export default function App() {
     const stop = onAuthChange((session, event) => {
       if (cancelled) return;
       if (event === 'SIGNED_OUT') creatorBrain.signedOut();
+      if (event === 'SIGNED_OUT') activeCreator.signedOut();
       applySession(session);
     });
     return () => {
@@ -744,6 +773,13 @@ export default function App() {
   // ?error= from a connect). Keep the referral code until signup, show one toast, then clean the
   // address so a refresh does not repeat it. See src/api/landingParams.ts.
   const [landingToast, setLandingToast] = useState<string | null>(null);
+  // Taken back from a creator without asking (removed, or Studio ended): said once, after the redraw
+  const [switchNotice, setSwitchNotice] = useState(takeSwitchNotice);
+  React.useEffect(() => {
+    if (!switchNotice) return;
+    const timer = setTimeout(() => setSwitchNotice(null), 7000);
+    return () => clearTimeout(timer);
+  }, [switchNotice]);
   React.useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const params = parseLandingParams(window.location.search);
@@ -1062,7 +1098,9 @@ export default function App() {
     if ((fontsLoaded || fontError) && !showSplash) NativeSplash.hide();
   }, [fontsLoaded, fontError, showSplash]);
 
-  Object.assign(kept, { showSplash, currentScreen, previousScreen, teaching, connectedPlatforms, userPersona, userProfile });
+  // Not once the owner has moved on: a last draw of the old page must not put its profile back
+  const drawnFor = React.useRef(getDrawing()).current;
+  if (drawnFor === getDrawing()) Object.assign(kept, { showSplash, currentScreen, previousScreen, teaching, connectedPlatforms, userPersona, userProfile });
 
   // Hold on the brand background for the split second fonts take to load,
   // so text never flashes in the system font. On error, fall back gracefully.
@@ -1703,7 +1741,7 @@ export default function App() {
     <AccountActionsContext.Provider value={{ onLogout: handleLogout, onDeleteAccount: handleDeleteAccount, onTeachJarvis: startTeaching }}>
       <View style={styles.container} onStartShouldSetResponderCapture={() => { if (Platform.OS !== 'web') mascotActivity(); return false; }}>
         <StatusBar style={isDark() ? 'light' : 'dark'} />
-        <BrandToast message={connectNotice ?? planNotice ?? landingToast} />
+        <BrandToast message={switchNotice ?? connectNotice ?? planNotice ?? landingToast} />
         <ConsentBanner />
         {ageGate ? (
           <AgeGate
@@ -1719,6 +1757,7 @@ export default function App() {
           />
         ) : null}
 
+        <CreatorFrame show={inApp && !ageGate}>
         <View style={showSidebar ? styles.desktopRow : styles.fill}>
           {showSidebar && renderMenu()}
           <View style={styles.fill}>
@@ -1797,6 +1836,7 @@ export default function App() {
             </View>
           </View>
         </View>
+        </CreatorFrame>
 
         {railTab && pageColumn && sideGap >= RAIL_WIDTH + 24 && (
           <FloatingTabRail

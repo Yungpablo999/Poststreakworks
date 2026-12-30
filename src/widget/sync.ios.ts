@@ -4,6 +4,7 @@ import { Directory, File } from 'expo-file-system';
 import { widgetsDirectory } from 'expo-widgets';
 import { getStreakState, refreshStreakIfStale, subscribeToStreak } from '../api/streak';
 import type { StreakSnapshot } from '../api/streakMapping';
+import { activeCreator } from '../creators/activeCreator';
 import { planWidget } from './moods';
 import { widgetProps } from './props';
 import StreakWidget from './StreakWidget';
@@ -87,6 +88,8 @@ async function update(streak: Pick<StreakSnapshot, 'currentDays' | 'countedToday
 export function watchStreakWidget(): () => void {
   let last: StreakSnapshot | 'signed-out' | null = null;
   const check = () => {
+    // The widget has no name on it, so it stays the owner's while they work on one of their creators
+    if (activeCreator.peek()) return;
     const { snapshot, loading, loaded } = getStreakState();
     if (snapshot) {
       if (snapshot === last) return;

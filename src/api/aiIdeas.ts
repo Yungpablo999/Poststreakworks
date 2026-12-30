@@ -1,5 +1,7 @@
 import { ApiError } from './authFetch';
 import { aiAuthFetch as realAuthFetch } from './aiFetch';
+import { CreatorChangedError } from './createAuthFetch';
+import { activeCreator } from '../creators/activeCreator';
 import { AI_MESSAGES, AiEmptyError, AiInputError, describeAiError, type AiDeps } from './ai';
 
 // Post ideas from Jarvis on the real backend (no UI in here). Same Bearer auth as the other AI calls.
@@ -80,6 +82,8 @@ function remember(ideas: AiIdea[]): void {
   }
   for (const key of [...said.keys()].slice(0, Math.max(0, said.size - 60))) said.delete(key);
 }
+/** Sign-out, or moving to another creator */
+export const forgetIdeas = (): void => said.clear();
 export const ideaBehind = (title: string): AiIdea | undefined => said.get(keyOf(title));
 
 export async function generateIdeas(req: IdeasRequest, deps: AiDeps = defaults()): Promise<AiIdea[]> {
@@ -91,11 +95,13 @@ export async function generateIdeas(req: IdeasRequest, deps: AiDeps = defaults()
   if (topic) body.topic = topic;
   if (req.count !== undefined) body.count = Math.min(IDEAS_MAX, Math.max(IDEAS_MIN, Math.round(req.count)));
 
+  const turn = activeCreator.turn();
   const res = await deps.authFetch('/api/ai/ideas', { method: 'POST', body });
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, data);
   const ideas = cleanIdeas((data as { ideas?: unknown } | null)?.ideas);
   if (ideas.length === 0) throw new AiEmptyError();
+  if (turn !== activeCreator.turn()) throw new CreatorChangedError(); // nor may a screen keep them
   remember(ideas);
   return ideas;
 }

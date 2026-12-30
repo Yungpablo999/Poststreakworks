@@ -98,7 +98,7 @@ export async function loadSessionIdeas(niche: string, fresh = false): Promise<Ai
   return ideas;
 }
 
-/** Tests only */
+/** Sign-out, or moving to another creator */
 export function clearSessionIdeas() {
   sessionIdeas.clear();
 }

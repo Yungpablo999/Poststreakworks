@@ -1,7 +1,8 @@
 import { ApiError, api } from './authFetch';
 import { parseTikTokPostOptions, type TikTokPostOptions } from './tiktok';
 import { isValidYouTubePostOptions, type YouTubePostOptions } from './youtube';
-import { MediaUploadError, blobFromUri, checkMedia, uploadMedia } from './media';
+import { MediaUploadError, blobFromUri, checkMedia, mediaDeps, uploadMedia } from './media';
+import { activeCreator } from '../creators/activeCreator';
 
 // Real publishing for the composers (no UI in here).
 //
@@ -106,16 +107,17 @@ export interface PostDeps {
   changed?: () => void;
 }
 
-const defaultDeps: PostDeps = {
-  post: (path, body) => api.post(path, body),
+/** Made when the creator taps Post: if the owner moves to another creator halfway, the platforms still left are not posted to */
+const defaultDeps = (turn: number = activeCreator.turn()): PostDeps => ({
+  post: (path, body) => api.post(path, body, { turn }),
   readBlob: blobFromUri,
-  upload: (body, contentType) => uploadMedia({ body, contentType }),
+  upload: (body, contentType) => uploadMedia({ body, contentType }, mediaDeps(turn)),
   now: () => new Date(),
   changed: () => {
     const { refreshQueue } = require('./queue') as typeof import('./queue');
     void refreshQueue();
   },
-};
+});
 
 export const labelFor = (platform: string) => PLATFORM_RULES[platform]?.label ?? platform;
 
@@ -283,7 +285,7 @@ async function uploadFor(
  * normal). Throws PostInputError/MediaUploadError only when nothing could be sent
  * (no platform, no caption, or the file itself is unusable).
  */
-export async function publishNow(input: PublishInput, deps: PostDeps = defaultDeps): Promise<PostSummary> {
+export async function publishNow(input: PublishInput, deps: PostDeps = defaultDeps()): Promise<PostSummary> {
   const { content, platforms, media, tiktok, youtube } = validateInput(input);
   let loaded: { blob: Blob; contentType: string } | null = null;
   if (media && platforms.some((p) => takesMedia(p, media))) loaded = await loadMedia(media, deps);
@@ -328,7 +330,7 @@ const MIN_LEAD_MS = 30_000;
  * Schedules a post. Several platforms without media go in one /api/schedule call;
  * with media (or one platform) each platform is scheduled by itself.
  */
-export async function schedulePost(input: ScheduleInput, deps: PostDeps = defaultDeps): Promise<PostSummary> {
+export async function schedulePost(input: ScheduleInput, deps: PostDeps = defaultDeps()): Promise<PostSummary> {
   const { content, platforms, media, tiktok, youtube } = validateInput(input);
   const when = input.scheduledAt;
   if (!(when instanceof Date) || Number.isNaN(when.getTime()) || when.getTime() < deps.now().getTime() + MIN_LEAD_MS) {
