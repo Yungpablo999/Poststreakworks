@@ -38,6 +38,19 @@ import {
   rememberReferral,
   stripLandingParams,
 } from './src/api/landingParams';
+import {
+  hasBilling,
+  keepPlanChoice,
+  openBilling,
+  openCheckout,
+  readPlanChoice,
+  stripPlanChoice,
+  takeCheckoutStarted,
+  takePlanChoice,
+  type BillingClient,
+  type PayDeps,
+} from './src/api/webCheckout';
+import { PAYMENTS_ENABLED } from './src/config/features';
 import { requestTierChange } from './src/config/plan';
 import { resolveScreen, SIDEBAR_SCREEN } from './src/navigation/appNav';
 import { EMPTY_IDENTITY, profileFromUser } from './src/auth/profile';
@@ -144,6 +157,9 @@ type Screen =
   | 'video-packs'
   | 'viral-coach'
   | 'autopilot';
+
+// Web only (src/api/webCheckout.ts)
+const payDeps: PayDeps = { post: (path, body) => apiClient.post(path, body), go: (url) => window.location.assign(url) };
 
 // One account deletion at a time, with the session's Bearer token (src/api/account.ts)
 const deleteAccount = createAccountDeleter({ send: (path, body) => authFetch(path, { method: 'POST', body }) });
@@ -780,20 +796,48 @@ export default function App() {
     const timer = setTimeout(() => setSwitchNotice(null), 7000);
     return () => clearTimeout(timer);
   }, [switchNotice]);
+  const say = (text: string) => {
+    setLandingToast(text);
+    setTimeout(() => setLandingToast(null), 6000);
+  };
+  // Web: a plan chosen on the website is paid for once the creator is signed in and on Home
+  const [billing, setBilling] = useState(false);
+  React.useEffect(() => {
+    if (Platform.OS !== 'web' || currentScreen !== 'dashboard') return;
+    void getCurrentSession()
+      .then(async (session) => {
+        if (!session) return;
+        const choice = takePlanChoice(window.localStorage);
+        if (choice) {
+          setLandingToast('Opening the payment page…');
+          const problem = await openCheckout(choice, payDeps, window.localStorage);
+          if (problem) say(problem);
+        }
+        setBilling(await hasBilling(session.user.id, getSupabase() as unknown as BillingClient));
+      })
+      .catch(() => undefined);
+  }, [currentScreen]);
   React.useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const choice = readPlanChoice(window.location.search);
+    if (choice) {
+      keepPlanChoice(choice, window.localStorage);
+      window.history.replaceState(null, '', stripPlanChoice(window.location.pathname + window.location.search + window.location.hash));
+    }
     const params = parseLandingParams(window.location.search);
     if (!hasLandingParams(params)) return;
     rememberReferral(params.ref, localReferralStore);
     const here = window.location.pathname + window.location.search + window.location.hash;
     window.history.replaceState(null, '', stripLandingParams(here, params));
-    const text = landingNotice(params);
+    const paid = !!(params.payment || params.cancelled) && takeCheckoutStarted(window.localStorage);
+    const text = landingNotice(params, PAYMENTS_ENABLED || paid);
     if (text) {
       setLandingToast(text);
       setTimeout(() => setLandingToast(null), 4500);
     }
     // The plan arrives through the billing webhook, a moment after checkout: look again a few times
     if (params.payment === 'success') {
+      if (paid) void getCurrentSession().then((session) => session && apiClient.post('/api/payments/stripe/sync')).catch(() => undefined);
       [0, 4000, 10000].forEach((delay) =>
         setTimeout(() => {
           void getCurrentSession()
@@ -1738,7 +1782,7 @@ export default function App() {
     <GestureHandlerRootView style={styles.fill}>
     <TabRailHostContext.Provider value={railHost}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-    <AccountActionsContext.Provider value={{ onLogout: handleLogout, onDeleteAccount: handleDeleteAccount, onTeachJarvis: startTeaching }}>
+    <AccountActionsContext.Provider value={{ onLogout: handleLogout, onDeleteAccount: handleDeleteAccount, onTeachJarvis: startTeaching, ...(billing ? { onOpenBilling: () => void openBilling(payDeps).then((problem) => problem && say(problem)) } : {}) }}>
       <View style={styles.container} onStartShouldSetResponderCapture={() => { if (Platform.OS !== 'web') mascotActivity(); return false; }}>
         <StatusBar style={isDark() ? 'light' : 'dark'} />
         <BrandToast message={switchNotice ?? connectNotice ?? planNotice ?? landingToast} />

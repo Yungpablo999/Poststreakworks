@@ -59,7 +59,7 @@ export function hasLandingParams(p: LandingParams): boolean {
  */
 export function landingNotice(p: LandingParams, paymentsEnabled: boolean = PAYMENTS_ENABLED): string | null {
   if (p.error) return errorMessage(p.error);
-  if (paymentsEnabled && p.payment === 'success') return 'Payment received. Your Pro plan will show up in a moment.';
+  if (paymentsEnabled && p.payment === 'success') return 'Payment received. Your plan will show up in a moment.';
   if (paymentsEnabled && p.cancelled) return 'Checkout cancelled. You were not charged.';
   if (p.connected) return `${PLATFORM_NAMES[p.connected]} connected`;
   return null;
