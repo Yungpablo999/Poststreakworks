@@ -11,6 +11,10 @@ export interface AccountActions {
   onOpenBilling?: () => void;
   /** Permanently deletes the account; resolves to an error message, or null when it worked */
   onDeleteAccount?: (typed: string) => Promise<string | null>;
+  /** Opens the plans page (only in builds that have one, see PLANS_PAGE) */
+  onOpenPlans?: () => void;
+  /** Reads the plan from the server again */
+  refreshPlan?: () => void;
 }
 
 export const AccountActionsContext = React.createContext<AccountActions>({});

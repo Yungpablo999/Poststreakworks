@@ -79,3 +79,30 @@ describe('App.tsx', () => {
     expect(app).toMatch(/const navigateTo = \(requested: Screen\) => \{\s*const nextScreen = resolveScreen\(requested\)/);
   });
 });
+
+// Turning payments on is one line, so everything it brings back must already be true.
+describe('when payments are turned on', () => {
+  const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'utf8');
+  it('the only page that sells is the real plans page', () => {
+    const app = read('App.tsx');
+    expect(app).toMatch(/currentScreen === 'jarvis-pro' && \(\s*<PlansScreen/);
+    expect(app).not.toMatch(/JarvisProScreen/);
+  });
+  it('upgrade cards show only where a plan can be bought, and promise only what plans give', () => {
+    for (const file of ['screens/DashboardScreen.tsx', 'components/web/AppSidebar.tsx']) {
+      const src = read('src', ...file.split('/'));
+      expect(src).toMatch(/UPGRADE_CARDS &&/);
+      expect(src).not.toMatch(/Unlimited ideas/);
+    }
+  });
+  it('no screen says posting or scheduling needs a paid plan: the server lets everyone do both', () => {
+    const { showAutoPostUpsell, canAutoPost } = require('../config/features');
+    expect(showAutoPostUpsell(false)).toBe(false);
+    expect(canAutoPost(false)).toBe(true);
+    expect(read('src', 'config', 'features.ts')).toMatch(/AUTO_POST_NEEDS_PLAN = false/);
+  });
+  it('the app never writes the plan', () => {
+    const writers = FILES.filter((f) => /from\('user_plans'\)[\s\S]{0,40}\.(update|insert|upsert|delete)\(/.test(readFileSync(f, 'utf8')));
+    expect(writers).toEqual([]);
+  });
+});

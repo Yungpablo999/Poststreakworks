@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Platform, useWindowDimensions, Alert } from 'react-native';
+import { AppState, View, StyleSheet, Platform, useWindowDimensions, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -18,7 +18,8 @@ import type { SocialProvider } from './src/components/auth/SocialButton';
 import { sendEmailOtp, verifyEmailOtp } from './src/auth/email';
 import { signInWithReviewPassword } from './src/auth/reviewLogin';
 import { getCurrentSession, onAuthChange, signOut } from './src/auth/session';
-import { fetchPlan, type Plan } from './src/api/plan';
+import { fetchServerPlan, type Plan } from './src/api/plan';
+import { PLAN_SYNC_PATH, createPlanSync } from './src/api/planSync';
 import { apiClient } from './src/api/apiClient';
 import { requestWelcome } from './src/api/welcome';
 import { ConsentBanner } from './src/components/consent/ConsentBanner';
@@ -73,7 +74,8 @@ import { QuestsScreen } from './src/screens/QuestsScreen';
 import { ChallengeDetailScreen } from './src/screens/ChallengeDetailScreen';
 import { CreateScreen } from './src/screens/CreateScreen';
 import { ScheduleScreen } from './src/screens/ScheduleScreen';
-import { JarvisProScreen } from './src/screens/JarvisProScreen';
+import { PlansScreen } from './src/screens/PlansScreen';
+import { PAYMENTS_TEST, PLANS_PAGE } from './src/config/features';
 import { GrowthScreen } from './src/screens/GrowthScreen';
 import { IdeaDetailScreen } from './src/screens/IdeaDetailScreen';
 import { PostComposerScreen } from './src/screens/PostComposerScreen';
@@ -349,6 +351,7 @@ export default function App() {
   const planNoticeTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const requestTier = (next: Plan) => {
     const current: Plan = userProfile.tier === 'pro' || userProfile.tier === 'founding' ? 'pro' : 'free';
+    if (next === 'pro' && current === 'free' && PLANS_PAGE) return navigateTo('jarvis-pro');
     const result = requestTierChange(current, next);
     if (!result.message) return;
     setPlanNotice(result.message);
@@ -680,12 +683,35 @@ export default function App() {
   // TODO(profile-save): edits in the profile modal stay local; persist to Supabase user_metadata.
   const [ageGate, setAgeGate] = React.useState(false);
   const appliedIdentity = React.useRef<{ id: string; key: string } | null>(null);
+  const knownPro = React.useRef(false);
+  // The server decides the plan: it is read at sign-in, whenever the app comes back to the front, and
+  // after a purchase until it agrees with the store
+  const [planSync] = useState(() =>
+    createPlanSync({
+      userId: () => appliedIdentity.current?.id ?? null,
+      read: (userId) => fetchServerPlan(userId),
+      nudge: () => authFetch(PLAN_SYNC_PATH, { method: 'POST' }),
+      show: (p) => {
+        // Studio is a paid plan: the list of creators is ready when the profile opens
+        if (p.plan === 'pro' && !knownPro.current) void refreshCreators();
+        knownPro.current = p.plan === 'pro';
+        setUserProfile((prev) => ({ ...prev, tier: p.plan, paidTier: p.paidTier, storePlan: p.fromStore, webPlan: p.fromWebsite === true }));
+      },
+    }),
+  );
+  React.useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void planSync.refresh();
+    });
+    return () => sub.remove();
+  }, [planSync]);
   const sessionSeq = React.useRef(0);
   const applySession = React.useCallback((session: Session | null) => {
     const mine = ++sessionSeq.current;
     if (!session) {
       setAgeGate(false);
       appliedIdentity.current = null;
+      knownPro.current = false;
       void cancelFilmReminders();
       clearPersonState();
       resetCreators();
@@ -700,6 +726,9 @@ export default function App() {
         avatarSource: undefined,
         customAvatarUri: undefined,
         tier: 'free',
+        paidTier: null,
+        storePlan: false,
+        webPlan: false,
       }));
       return;
     }
@@ -722,12 +751,7 @@ export default function App() {
       // A brand-new creator gets the welcome email and the start of the email sequence (the backend sends it at most once)
       void requestWelcome(session.user, { post: () => apiClient.post<{ welcomed?: boolean }>('/api/onboarding/welcome') });
       // The plan comes from the backend; if it cannot be read the creator stays on what they had (free by default)
-      const userId = session.user.id;
-      void fetchPlan(userId).then((plan) => {
-        if (!plan || appliedIdentity.current?.id !== userId) return;
-        setUserProfile((prev) => ({ ...prev, tier: plan }));
-        if (plan === 'pro') void refreshCreators(); // Studio is a paid plan: the list is ready when the profile opens
-      });
+      void planSync.refresh();
       setUserProfile((prev) => ({
         ...prev,
         name: identity.name,
@@ -840,12 +864,7 @@ export default function App() {
       if (paid) void getCurrentSession().then((session) => session && apiClient.post('/api/payments/stripe/sync')).catch(() => undefined);
       [0, 4000, 10000].forEach((delay) =>
         setTimeout(() => {
-          void getCurrentSession()
-            .then((session) => (session ? fetchPlan(session.user.id) : null))
-            .then((plan) => {
-              if (plan) setUserProfile((prev) => ({ ...prev, tier: plan }));
-            })
-            .catch(() => undefined);
+          void planSync.refresh();
         }, delay),
       );
     }
@@ -1020,7 +1039,7 @@ export default function App() {
   const studioRail = showSidebar && wideEnough ? STUDIO_FOR[currentScreen] : undefined;
   const PAGE_TITLE: Partial<Record<Screen, string>> = {
     composer: 'New post', 'idea-detail': 'Idea', 'content-angle': 'Ideas', script: 'Script', caption: 'Caption',
-    autopilot: 'Autopilot', 'mission-detail': 'Today’s quest', 'challenge-detail': 'Weekly challenge', 'jarvis-pro': 'Jarvis Pro',
+    autopilot: 'Autopilot', 'mission-detail': 'Today’s quest', 'challenge-detail': 'Weekly challenge', 'jarvis-pro': 'Plans',
     'audience-breakdown': 'Your audience', 'post-performance': 'Post performance', 'platform-growth': 'Platform growth',
     'clip-maker': 'Clip Maker', 'video-editor': 'Edit & Captions', 'studio-sound': 'Studio Sound', 'video-packs': 'Dub & Avatar',
   };
@@ -1393,17 +1412,19 @@ export default function App() {
           )
         )}
 
+        {/* Reachable only in builds with a plans page (PLANS_PAGE, src/config/features.ts) */}
         {currentScreen === 'jarvis-pro' && (
-          <JarvisProScreen
-            onBack={() => navigateTo(previousScreen ? previousScreen : 'growth')}
-            onUpgraded={() => {
-              requestTier('pro');
-              navigateTo('dashboard');
-            }}
-            onLogout={handleLogout}
-            onNavigateTab={handleTabNavigation}
+          <PlansScreen
+            testMode={PAYMENTS_TEST}
+            onBack={() => navigateTo(previousScreen ? previousScreen : 'dashboard')}
             userProfile={userProfile}
-            onSaveProfile={(updated) => setUserProfile(prev => ({ ...prev, ...updated, tier: prev.tier || 'free' }))}
+            confirmPlan={planSync.confirm}
+            paysOnWebsite={async () => {
+              const id = appliedIdentity.current?.id;
+              const plan = id ? await fetchServerPlan(id) : null;
+              return plan && plan.fromWebsite === true;
+            }}
+            refreshPlan={() => void planSync.refresh({ askStore: true })}
           />
         )}
 
@@ -1782,7 +1803,16 @@ export default function App() {
     <GestureHandlerRootView style={styles.fill}>
     <TabRailHostContext.Provider value={railHost}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-    <AccountActionsContext.Provider value={{ onLogout: handleLogout, onDeleteAccount: handleDeleteAccount, onTeachJarvis: startTeaching, ...(billing ? { onOpenBilling: () => void openBilling(payDeps).then((problem) => problem && say(problem)) } : {}) }}>
+    <AccountActionsContext.Provider
+      value={{
+        onLogout: handleLogout,
+        onDeleteAccount: handleDeleteAccount,
+        onTeachJarvis: startTeaching,
+        refreshPlan: () => void planSync.refresh(),
+        ...(billing ? { onOpenBilling: () => void openBilling(payDeps).then((problem) => problem && say(problem)) } : {}),
+        ...(PLANS_PAGE ? { onOpenPlans: () => navigateTo('jarvis-pro') } : {}),
+      }}
+    >
       <View style={styles.container} onStartShouldSetResponderCapture={() => { if (Platform.OS !== 'web') mascotActivity(); return false; }}>
         <StatusBar style={isDark() ? 'light' : 'dark'} />
         <BrandToast message={switchNotice ?? connectNotice ?? planNotice ?? landingToast} />

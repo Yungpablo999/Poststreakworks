@@ -28,11 +28,13 @@ import { THEMES, THEME_NAMES, getMode, setTheme } from '../theme/appearance';
 import { setAIConsent, useConsent as useAIConsent } from '../config/consent';
 import { isDeleteConfirmed } from '../api/account';
 import { openLegalPage } from '../compliance/legal';
+import { STORE_NAMES, openManageSubscription, storesToManage } from '../compliance/subscriptions';
+import { planLabel, type PaidPlan } from '../config/plan';
 import { AccountActionsContext } from './accountActions';
 import { JarvisMemory } from './jarvis/JarvisMemory';
 import { MAX_NICHES, NICHES, nicheId, nicheLabel } from '../config/niches';
 import { saveCreatorBrain, useCreatorBrain } from '../config/creatorBrain';
-import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED, STAGE_2_ENABLED } from '../config/features';
+import { DEMO_SCREENS_ENABLED, PAYMENTS_TEST, PLANS_PAGE, STAGE_2_ENABLED } from '../config/features';
 import { consentStore, useConsent } from '../consent/consentStore';
 import { usePlatforms } from '../hooks/usePlatforms';
 import { useConnect } from '../hooks/useConnect';
@@ -53,6 +55,12 @@ export interface UserProfileData {
   bio: string;
   niche: string;
   tier?: 'free' | 'pro' | 'founding';
+  /** Which paid plan a Pro creator is on; empty for Pro time from a gift or a referral */
+  paidTier?: PaidPlan | null;
+  /** The App Store or Google Play sold the plan, so only the store can cancel it */
+  storePlan?: boolean;
+  /** Bought on the website: no store may sell another beside it */
+  webPlan?: boolean;
   userPersona?: 'returning' | 'new';
   avatarId?: string;
   avatarSource?: any;
@@ -494,6 +502,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
   const workingAs = useActiveCreator();
   const hasCreators = useCreators().creators.length > 0;
   const isPro = initialProfile?.tier === 'pro' || initialProfile?.tier === 'founding';
+  const planName = planLabel(initialProfile);
+  const storePlan = initialProfile?.storePlan === true;
   const isNew = (initialProfile?.userPersona ?? 'new') === 'new';
   const consent = useConsent();
   const tabs: Tab[] = STAGE_2_ENABLED ? ['profile', 'accounts', 'badge', 'settings'] : ['profile', 'accounts', 'settings'];
@@ -958,7 +968,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
       </GlassCard>
 
       {/* v1 is free-only: there is no plan to show unless the creator is a Pro member */}
-      {(isPro || PAYMENTS_ENABLED) && (
+      {(isPro || PLANS_PAGE) && (
       <>
       <Text style={styles.section}>Your plan</Text>
       <GlassCard strong radius={22} padding={14}>
@@ -969,7 +979,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
             </Svg>
           </View>
           <View style={styles.flex}>
-            <Text style={styles.setTitle}>{isPro ? 'Pro' : 'Free'}</Text>
+            <Text style={styles.setTitle}>{planName}</Text>
             <Text style={styles.setBody}>{isPro ? 'More AI every week' : 'Everything you need to start posting'}</Text>
           </View>
         </View>
@@ -980,6 +990,28 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
         <GlassCard strong radius={22} padding={0} style={{ marginTop: 12 }}>
           <LinkRow title="Billing" body="Change or cancel your plan, update your card, see bills" testID="billing" onPress={() => { tick(); accountActions.onOpenBilling?.(); }} />
         </GlassCard>
+      ) : null}
+
+      {!workingAs && (accountActions.onOpenPlans || storePlan) ? (
+        <>
+          <Text style={styles.section}>Plans</Text>
+          <GlassCard strong radius={22} padding={0}>
+            {accountActions.onOpenPlans ? (
+              <LinkRow
+                title={PAYMENTS_TEST ? 'Plans (test mode)' : 'See plans'}
+                body={PAYMENTS_TEST ? 'Creator, Autopilot and Studio with simulated purchases' : 'Creator, Autopilot and Studio'}
+                testID="open-plans"
+                onPress={() => { tick(); onClose(); accountActions.onOpenPlans?.(); }}
+              />
+            ) : null}
+            {accountActions.onOpenPlans && storePlan ? <View style={styles.setLine} /> : null}
+            {storePlan
+              ? storesToManage(Platform.OS).map((store) => (
+                  <LinkRow key={store} title="Manage subscription" body={`Change or cancel it in ${STORE_NAMES[store]}`} testID="manage-subscription" onPress={() => { tick(); void openManageSubscription(store); }} />
+                ))
+              : null}
+          </GlassCard>
+        </>
       ) : null}
 
       <Text style={styles.section}>Legal</Text>
@@ -1006,13 +1038,24 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
           <>
             <Text style={styles.section}>Account</Text>
             <GlassCard strong radius={22} padding={0}>
-              <LinkRow title="Delete account" body="Permanently remove your account and data" danger testID="delete-account" onPress={() => { tick(); setDeleting('confirm'); }} />
+              <LinkRow title="Delete account" body="Permanently remove your account and data" danger testID="delete-account" onPress={() => { tick(); setDeleting('confirm'); accountActions.refreshPlan?.(); }} />
             </GlassCard>
           </>
         ) : (
           <GlassCard radius={20} padding={16} style={styles.deleteCard}>
             <Text style={styles.setTitle}>Delete your account?</Text>
             <Text style={styles.setBody}>This permanently deletes your PostStreak account and sign-in, with your posts, connected accounts, media, drafts, streaks and settings{hasCreators ? ', and every creator you added with everything of theirs' : ''}. It cannot be undone. Type DELETE to confirm.</Text>
+            {storePlan ? (
+              <View style={styles.deleteSub}>
+                <Text style={styles.setTitle}>Deleting your account does not cancel your subscription</Text>
+                <Text style={styles.setBody}>You will keep being charged until you cancel it where you bought it, in the App Store or Google Play.</Text>
+                {storesToManage(Platform.OS).map((store) => (
+                  <Pressable key={store} onPress={() => { tick(); void openManageSubscription(store); }} accessibilityRole="link" accessibilityLabel={`Manage in ${store === 'ios' ? 'the ' : ''}${STORE_NAMES[store]}`} style={[styles.deleteSubLink, pointer]}>
+                    <Text style={styles.deleteSubText}>{`Manage in ${store === 'ios' ? 'the ' : ''}${STORE_NAMES[store]}`}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
             <View style={{ marginTop: 10 }}>
               <Input value={deleteTyped} onChangeText={setDeleteTyped} placeholder="DELETE" autoCapitalize="none" label="Type DELETE to confirm" />
             </View>
@@ -1040,9 +1083,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
       title={workingAs ? `${workingAs.name}’s profile` : 'Your profile'}
       fill
       badge={
-        isPro || PAYMENTS_ENABLED ? (
+        isPro || PLANS_PAGE ? (
           <View style={[styles.plan, isPro && styles.planPro]}>
-            <Text style={[styles.planText, isPro && styles.planTextPro]}>{isPro ? 'PRO' : 'FREE'}</Text>
+            <Text style={[styles.planText, isPro && styles.planTextPro]}>{planName.toUpperCase()}</Text>
           </View>
         ) : undefined
       }
@@ -1177,6 +1220,9 @@ const styles = StyleSheet.create({
   signOutConfirm: { backgroundColor: '#DC2626', borderColor: '#DC2626' },
   signOutInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   deleteCard: { marginTop: 14 },
+  deleteSub: { marginTop: 12 },
+  deleteSubLink: { alignSelf: 'flex-start', paddingVertical: 12 },
+  deleteSubText: { fontSize: 14.5, fontWeight: '800', color: ds.purple },
   deleteError: { marginTop: 8, fontSize: 12.5, fontWeight: '700', color: '#B91C1C' },
   deleteRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
   deleteCancel: { flex: 1, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.7)', borderWidth: 1, borderColor: ds.line },
