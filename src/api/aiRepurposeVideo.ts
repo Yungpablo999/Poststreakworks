@@ -2,6 +2,7 @@ import { ApiError } from './authFetch';
 import { aiAuthFetch as realAuthFetch } from './aiFetch';
 import { AiEmptyError, AiInputError, type AiDeps } from './ai';
 import { MediaUploadError, mediaDeps, uploadMedia, type UploadedMedia } from './media';
+import { videoCheckResult } from './aiJobs';
 import { activeCreator } from '../creators/activeCreator';
 import { isYouTubeLink, VIRAL_COACH_MAX_BYTES } from './aiViralCoach';
 import { toRepurposePlatforms, MAX_REPURPOSE_PLATFORMS, REPURPOSE_MESSAGES, type RepurposePlatform } from './aiRepurpose';
@@ -83,6 +84,8 @@ export interface RepurposeVideoDeps extends AiDeps {
   upload: (video: Blob) => Promise<UploadedMedia>;
   /** Asks for AI consent before anything is uploaded; resolves false on a no */
   ensureConsent: () => Promise<boolean>;
+  /** The backend works on it in the background: the creator may leave the screen */
+  onBackground?: () => void;
 }
 
 const line = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
@@ -92,6 +95,11 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const RECIPE_IDS = ['opening', 'sound', 'pace', 'tone'] as const;
 
 /** The server's reply, or null when it has no usable plan for an asked platform */
+/** A saved plan from the backend's list: whatever platforms it was made for */
+export function readSavedRepurposeVideo(raw: unknown): RepurposeVideoResult | null {
+  return readRepurposeVideo(raw, toRepurposePlatforms(list(obj(raw).plans).map((p) => line(obj(p).platform).toLowerCase())));
+}
+
 export function readRepurposeVideo(raw: unknown, asked: RepurposePlatform[]): RepurposeVideoResult | null {
   const d = obj(raw);
   const plans: PlatformPlan[] = [];
@@ -163,7 +171,8 @@ export function fullCaption(plan: Pick<PlatformPlan, 'caption' | 'hashtags'>): s
   return plan.hashtags.length ? `${plan.caption}\n\n${plan.hashtags.map((h) => `#${h}`).join(' ')}` : plan.caption;
 }
 
-const defaults = (turn: number = activeCreator.turn()): RepurposeVideoDeps => ({
+export const repurposeVideoDeps = (onBackground?: () => void, turn: number = activeCreator.turn()): RepurposeVideoDeps => ({
+  onBackground,
   authFetch: (path, options) => realAuthFetch(path, { ...options, turn }),
   upload: (video) => uploadMedia({ body: video }, mediaDeps(turn)),
   ensureConsent: async () => {
@@ -177,7 +186,7 @@ export async function repurposeVideo(
   source: RepurposeVideoSource,
   platforms: string[],
   caption?: string,
-  deps: RepurposeVideoDeps = defaults(),
+  deps: RepurposeVideoDeps = repurposeVideoDeps(),
 ): Promise<RepurposeVideoResult> {
   const ids = toRepurposePlatforms(platforms);
   if (ids.length === 0) throw new AiInputError(REPURPOSE_MESSAGES.noPlatform);
@@ -198,10 +207,10 @@ export async function repurposeVideo(
     : {};
   const from = 'video' in source ? { mediaKey: (await deps.upload(source.video)).mediaKey, ...length } : { youtubeUrl: source.youtubeUrl.trim() };
   const cap = caption?.trim();
-  const res = await deps.authFetch('/api/ai/repurpose/video', { method: 'POST', body: { ...from, platforms: ids, ...(cap ? { caption: cap } : {}) } });
+  const res = await deps.authFetch('/api/ai/repurpose/video', { method: 'POST', body: { ...from, background: true, platforms: ids, ...(cap ? { caption: cap } : {}) } });
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, data);
-  const result = readRepurposeVideo(data, ids);
+  const result = readRepurposeVideo(await videoCheckResult(res, data, deps), ids);
   if (!result) throw new AiEmptyError();
   return result;
 }

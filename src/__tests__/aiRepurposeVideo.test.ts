@@ -35,7 +35,7 @@ const REPLY = {
 function deps(over: Partial<RepurposeVideoDeps> = {}): RepurposeVideoDeps & { authFetch: jest.Mock; upload: jest.Mock } {
   return {
     authFetch: jest.fn(async () => json(REPLY)),
-    upload: jest.fn(async () => ({ mediaKey: 'u/me/2026/12/a.mp4', publicUrl: 'https://x/a.mp4' })),
+    upload: jest.fn(async () => ({ mediaKey: 'u/me/2026/12/a.mp4', background: true, publicUrl: 'https://x/a.mp4' })),
     ensureConsent: async () => true,
     ...over,
   } as RepurposeVideoDeps & { authFetch: jest.Mock; upload: jest.Mock };
@@ -48,7 +48,7 @@ describe('repurposeVideo', () => {
     expect(d.upload).toHaveBeenCalledTimes(1);
     expect(d.authFetch).toHaveBeenCalledWith('/api/ai/repurpose/video', {
       method: 'POST',
-      body: { mediaKey: 'u/me/2026/12/a.mp4', platforms: ['tiktok', 'linkedin'], caption: 'first caption' },
+      body: { mediaKey: 'u/me/2026/12/a.mp4', background: true, platforms: ['tiktok', 'linkedin'], caption: 'first caption' },
     });
     expect(r.plans.map((p) => p.platform)).toEqual(['tiktok', 'linkedin']);
   });
@@ -56,7 +56,7 @@ describe('repurposeVideo', () => {
   it('sends the video length with an upload when the picker knows it', async () => {
     const d = deps();
     await repurposeVideo({ video: video(), durationSeconds: 48 }, ['tiktok'], undefined, d);
-    expect(d.authFetch.mock.calls[0][1].body).toEqual({ mediaKey: 'u/me/2026/12/a.mp4', durationSeconds: 48, platforms: ['tiktok'] });
+    expect(d.authFetch.mock.calls[0][1].body).toEqual({ mediaKey: 'u/me/2026/12/a.mp4', background: true, durationSeconds: 48, platforms: ['tiktok'] });
     await repurposeVideo({ video: video(), durationSeconds: 0 }, ['tiktok'], undefined, d);
     expect(d.authFetch.mock.calls[1][1].body).not.toHaveProperty('durationSeconds');
   });
@@ -65,7 +65,7 @@ describe('repurposeVideo', () => {
     const d = deps();
     await repurposeVideo({ youtubeUrl: ' https://youtu.be/dQw4w9WgXcQ ' }, ['tiktok'], undefined, d);
     expect(d.upload).not.toHaveBeenCalled();
-    expect(d.authFetch).toHaveBeenCalledWith('/api/ai/repurpose/video', { method: 'POST', body: { youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ', platforms: ['tiktok'] } });
+    expect(d.authFetch).toHaveBeenCalledWith('/api/ai/repurpose/video', { method: 'POST', body: { youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ', background: true, platforms: ['tiktok'] } });
   });
 
   it('asks for AI consent before uploading anything', async () => {

@@ -7,6 +7,8 @@ import {
   PostInputError,
   describePostError,
   describeSummary,
+  followPosts,
+  forgetBackgroundSeen,
   nextOccurrence,
   publishNow,
   schedulePost,
@@ -40,6 +42,8 @@ function makeDeps(over: Partial<PostDeps> = {}) {
     readBlob: jest.fn(async () => new Blob(['x'], { type: 'video/mp4' })),
     upload: jest.fn(async () => ({ mediaKey: `key${++n}` })),
     now: () => NOW,
+    newId: () => `tap${++n}`,
+    wait: async () => {},
     ...over,
   };
   return { deps, calls };
@@ -54,7 +58,8 @@ describe('publishNow', () => {
     expect(r.allOk).toBe(true);
     expect(r.succeeded).toEqual(['linkedin', 'threads']);
     expect(calls.map((c) => c.path)).toEqual(['/api/post/now', '/api/post/now']);
-    expect(calls[0].body).toEqual({ content: 'hello', platform: 'linkedin' });
+    expect(calls[0].body).toEqual({ content: 'hello', platform: 'linkedin', background: true, requestId: expect.any(String) });
+    expect(calls[1].body.requestId).not.toBe(calls[0].body.requestId);
     expect(deps.upload).not.toHaveBeenCalled();
   });
 
@@ -419,5 +424,68 @@ describe('describeSummary and nextOccurrence', () => {
     expect(nextOccurrence(19, 30, now)).toEqual(new Date(2030, 0, 1, 19, 30));
     expect(nextOccurrence(12, 0, now)).toEqual(new Date(2030, 0, 2, 12, 0));
     expect(nextOccurrence(9, 0, now)).toEqual(new Date(2030, 0, 2, 9, 0));
+  });
+});
+
+describe('posting in the background', () => {
+  beforeEach(forgetBackgroundSeen);
+
+  it('says which posts are on their way, and an older backend’s are simply posted', async () => {
+    const { deps } = makeDeps({ post: jest.fn(async () => ({ postId: 'p1', queued: true })) as never });
+    expect((await publishNow({ content: 'x', platforms: ['linkedin'] }, deps)).outcomes[0]).toEqual({ platform: 'linkedin', ok: true, postId: 'p1', queued: true });
+    const old = makeDeps();
+    expect((await publishNow({ content: 'x', platforms: ['linkedin'] }, old.deps)).outcomes[0].queued).toBeUndefined();
+  });
+
+  it('asks again after a lost answer with the same tap, but only where the backend is known to understand it', async () => {
+    const bodies: any[] = [];
+    let lost = false;
+    const post = jest.fn(async (_path: string, body: any) => {
+      bodies.push(body);
+      if (lost) { lost = false; throw new TypeError('Network request failed'); }
+      return { postId: 'p', queued: true };
+    });
+    const { deps } = makeDeps({ post: post as never });
+    lost = true;
+    expect((await publishNow({ content: 'x', platforms: ['linkedin'] }, deps)).anyOk).toBe(false);
+    expect(bodies).toHaveLength(1);
+    await publishNow({ content: 'x', platforms: ['linkedin'] }, deps);
+    lost = true;
+    expect((await publishNow({ content: 'x', platforms: ['linkedin'] }, deps)).allOk).toBe(true);
+    expect(bodies).toHaveLength(4);
+    expect(bodies[3].requestId).toBe(bodies[2].requestId);
+  });
+
+  it('never asks again when the backend answered no', async () => {
+    const post = jest.fn(async () => ({ postId: 'p', queued: true }));
+    const { deps } = makeDeps({ post: post as never });
+    await publishNow({ content: 'x', platforms: ['linkedin'] }, deps);
+    post.mockRejectedValueOnce(apiErr(503, {}) as never);
+    await publishNow({ content: 'x', platforms: ['linkedin'] }, deps);
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it('follows each post to its end, through a bad moment, and drops one that was cancelled', async () => {
+    const answers: Record<string, any[]> = {
+      a: [{ status: 'posting' }, new TypeError('offline'), { status: 'published' }],
+      b: [{ status: 'retrying' }, { status: 'failed', error: 'Reconnect Threads.' }],
+      c: [apiErr(404, {})],
+    };
+    const get = jest.fn(async (path: string) => {
+      const next = answers[path.slice(-1)].shift();
+      if (next instanceof Error) throw next;
+      return next;
+    });
+    const on = (platform: string, postId: string) => ({ platform, ok: true, postId, queued: true });
+    const ended = await followPosts([on('linkedin', 'a'), on('threads', 'b'), on('facebook', 'c'), { platform: 'tiktok', ok: true, postId: 'd' }], get as never, async () => {});
+    expect(ended).toEqual([{ platform: 'threads', status: 'failed', error: 'Reconnect Threads.' }, { platform: 'linkedin', status: 'published' }]);
+    expect(get).toHaveBeenCalledTimes(6);
+  });
+
+  it('stops following after a few minutes', async () => {
+    let waited = 0;
+    const ended = await followPosts([{ platform: 'tiktok', ok: true, postId: 'a', queued: true }], (async () => ({ status: 'posting' })) as never, async (ms) => { waited += ms; });
+    expect(ended).toEqual([]);
+    expect(waited).toBe(180_000);
   });
 });

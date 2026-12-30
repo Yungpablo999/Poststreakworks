@@ -70,7 +70,9 @@ import { describeIdeasError } from '../api/aiIdeas';
 import { usePlatforms } from '../hooks/usePlatforms';
 import { useConnect } from '../hooks/useConnect';
 import { checkInAndSync, refreshStreak } from '../api/streak';
-import { PLATFORM_HOME, describePostError, describeSummary, labelFor, publishNow, schedulePost, type PostSummary } from '../api/posts';
+import { api } from '../api/authFetch';
+import { refreshQueue } from '../api/queue';
+import { PLATFORM_HOME, POST_MESSAGES, describePostError, describeSummary, followPosts, labelFor, publishNow, schedulePost, type PostSummary } from '../api/posts';
 import {
   StepHeader,
   PlatformChip,
@@ -861,13 +863,25 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     if (publishMode === 'now') void refreshStreak();
     if (publishMode === 'now') {
       const processing = summary.outcomes.filter((o) => o.ok && o.processing).map((o) => labelFor(o.platform));
-      setCelebrationTitle('Published Live!');
+      const queued = summary.outcomes.some((o) => o.ok && o.queued);
+      setCelebrationTitle(queued ? 'On its way!' : 'Published Live!');
       setCelebrationSubtitle(
-        processing.length > 0 && processing.length === summary.succeeded.length
+        queued
+          ? `We’re posting it to ${where} now. You can close the app. If something goes wrong, we’ll email you.`
+          : processing.length > 0 && processing.length === summary.succeeded.length
           ? `Sent to ${where}. It shows on your profile in about a minute.`
           : `Your content is live on ${where}.`,
       );
-      setCelebrationSpeech('Streak preserved! Great consistency today.');
+      setCelebrationSpeech(queued ? 'Nice work. I’ll take it from here.' : 'Streak preserved! Great consistency today.');
+      if (queued) {
+        void followPosts(summary.outcomes, (path) => api.get(path)).then((ended) => {
+          if (!ended.length) return;
+          void refreshStreak();
+          void refreshQueue();
+          const failed = ended.filter((e) => e.status === 'failed');
+          if (failed.length) showToastNotice(failed.map((f) => `${labelFor(f.platform)}: ${f.error ?? POST_MESSAGES.generic}`).join(' '));
+        });
+      }
       const first = summary.succeeded.find((p) => PLATFORM_HOME[p]);
       setViewLink(first ? { label: `View on ${labelFor(first)}`, url: PLATFORM_HOME[first] } : null);
     } else {
