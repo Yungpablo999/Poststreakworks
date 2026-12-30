@@ -52,7 +52,7 @@ const CHALLENGE: Note = { id: 'challenge', kind: 'flag', title: 'This week’s c
 const FEEDS: Record<`${Persona}-${Tier}`, Note[]> = {
   'new-free': [JARVIS_HI, CONNECT, CHALLENGE],
   'new-pro': [
-    { id: 'pro', kind: 'pro', title: 'Welcome to Pro', body: 'Unlimited ideas, repurposing and Voice Studio are ready for you.', time: 'Just now', action: { label: 'See what’s in Pro', target: 'jarvis-pro' } },
+    { id: 'pro', kind: 'pro', title: 'Welcome to Pro', body: 'You have more AI every week.', time: 'Just now', action: { label: 'See what’s in Pro', target: 'jarvis-pro' } },
     { id: 'voice', kind: 'mic', title: 'Set up your voice', body: 'Record a short clip and Jarvis can read your scripts in your voice.', time: 'Just now', action: { label: 'Open Voice Studio', target: 'voice-studio' } },
     CONNECT,
     CHALLENGE,

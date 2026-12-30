@@ -1,7 +1,9 @@
 import { ApiError, api } from './authFetch';
+import { CreatorChangedError } from './createAuthFetch';
 import { parseTikTokPostOptions, type TikTokPostOptions } from './tiktok';
 import { isValidYouTubePostOptions, type YouTubePostOptions } from './youtube';
-import { MediaUploadError, blobFromUri, checkMedia, uploadMedia } from './media';
+import { MediaUploadError, blobFromUri, checkMedia, mediaDeps, uploadMedia } from './media';
+import { activeCreator } from '../creators/activeCreator';
 
 // Real publishing for the composers (no UI in here).
 //
@@ -73,6 +75,8 @@ export interface PostOutcome {
   postId?: string;
   /** The platform took the post and is still processing it (TikTok); the server follows it */
   processing?: boolean;
+  /** Handed to the backend, which posts it now without the app (followPosts says how it went) */
+  queued?: boolean;
   /** Short, user-facing; set when ok is false */
   message?: string;
 }
@@ -102,20 +106,28 @@ export interface PostDeps {
   readBlob: (uri: string) => Promise<Blob>;
   upload: (blob: Blob, contentType: string) => Promise<{ mediaKey: string }>;
   now: () => Date;
+  /** Names one tap for one platform, so asking again after a lost answer never posts twice */
+  newId: () => string;
+  wait?: (ms: number) => Promise<void>;
   /** Called once something was posted or scheduled, so the Schedule list reloads */
   changed?: () => void;
 }
 
-const defaultDeps: PostDeps = {
-  post: (path, body) => api.post(path, body),
+/** Made when the creator taps Post: if the owner moves to another creator halfway, the platforms still left are not posted to */
+const defaultDeps = (turn: number = activeCreator.turn()): PostDeps => ({
+  post: (path, body) => api.post(path, body, { turn }),
   readBlob: blobFromUri,
-  upload: (body, contentType) => uploadMedia({ body, contentType }),
+  upload: (body, contentType) => uploadMedia({ body, contentType }, mediaDeps(turn)),
   now: () => new Date(),
+  newId: () => {
+    const { randomUUID } = require('expo-crypto') as typeof import('expo-crypto');
+    return randomUUID();
+  },
   changed: () => {
     const { refreshQueue } = require('./queue') as typeof import('./queue');
     void refreshQueue();
   },
-};
+});
 
 export const labelFor = (platform: string) => PLATFORM_RULES[platform]?.label ?? platform;
 
@@ -283,7 +295,7 @@ async function uploadFor(
  * normal). Throws PostInputError/MediaUploadError only when nothing could be sent
  * (no platform, no caption, or the file itself is unusable).
  */
-export async function publishNow(input: PublishInput, deps: PostDeps = defaultDeps): Promise<PostSummary> {
+export async function publishNow(input: PublishInput, deps: PostDeps = defaultDeps()): Promise<PostSummary> {
   const { content, platforms, media, tiktok, youtube } = validateInput(input);
   let loaded: { blob: Blob; contentType: string } | null = null;
   if (media && platforms.some((p) => takesMedia(p, media))) loaded = await loadMedia(media, deps);
@@ -302,19 +314,80 @@ export async function publishNow(input: PublishInput, deps: PostDeps = defaultDe
     }
     try {
       const mediaKey = await uploadFor(platform, media, loaded, deps);
-      const res = await deps.post<{ postId?: string; processing?: boolean }>('/api/post/now', {
+      const res = await postOnce(deps, {
         content,
         platform,
+        background: true,
+        requestId: deps.newId(),
         ...(mediaKey ? { mediaKey } : {}),
         ...optionsFor(platform, tiktok, youtube),
       });
-      outcomes.push({ platform, ok: true, postId: res?.postId, ...(res?.processing === true ? { processing: true } : {}) });
+      if (res?.queued === true) backgroundSeen = true;
+      outcomes.push({
+        platform, ok: true, postId: res?.postId,
+        ...(res?.processing === true ? { processing: true } : {}),
+        ...(res?.queued === true ? { queued: true } : {}),
+      });
     } catch (e) {
       if (isSignedOut(e)) signedOut = true;
       outcomes.push({ platform, ok: false, message: describePostError(e, platform) });
     }
   }
   return finish(outcomes, signedOut, deps);
+}
+
+type PostNowReply = { postId?: string; processing?: boolean; queued?: boolean };
+
+/** This backend knows requestId. An older one ignores it, and trying again there could post twice. */
+let backgroundSeen = false;
+export const forgetBackgroundSeen = () => { backgroundSeen = false; };
+
+async function postOnce(deps: PostDeps, body: Record<string, unknown>): Promise<PostNowReply> {
+  try {
+    return await deps.post<PostNowReply>('/api/post/now', body);
+  } catch (e) {
+    // The backend answered, or the owner moved to someone else
+    if (e instanceof ApiError || e instanceof CreatorChangedError || !backgroundSeen) throw e;
+    // No answer at all: it may have arrived. The same requestId finds that post, so this can't make a second one
+    await (deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))))(1_500);
+    return deps.post<PostNowReply>('/api/post/now', body);
+  }
+}
+
+export type PostProgress = { platform: string; status: 'published' | 'failed'; error?: string };
+
+const FOLLOW_EVERY_MS = 5_000;
+const FOLLOW_FOR_MS = 3 * 60_000;
+
+/**
+ * Follows posts the backend is sending by itself, for a few minutes, and says how each ended. One still on its way
+ * after that is left out: the Schedule list shows it, and the backend emails the creator if it can't be posted.
+ */
+export async function followPosts(
+  outcomes: PostOutcome[],
+  get: <T>(path: string) => Promise<T>,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<PostProgress[]> {
+  let open = outcomes.filter((o) => o.ok && o.queued && o.postId);
+  const ended: PostProgress[] = [];
+  for (let spent = 0; open.length && spent < FOLLOW_FOR_MS; spent += FOLLOW_EVERY_MS) {
+    await wait(FOLLOW_EVERY_MS);
+    const left: PostOutcome[] = [];
+    for (const o of open) {
+      try {
+        const r = await get<{ status?: string; error?: string }>(`/api/post/status?id=${encodeURIComponent(o.postId!)}`);
+        if (r?.status === 'published') ended.push({ platform: o.platform, status: 'published' });
+        else if (r?.status === 'failed') ended.push({ platform: o.platform, status: 'failed', error: r.error });
+        else left.push(o);
+      } catch (e) {
+        if (e instanceof CreatorChangedError) return ended;
+        // Cancelled or gone: nothing left to follow. Anything else is a bad moment: ask again
+        if (!(e instanceof ApiError && e.status === 404)) left.push(o);
+      }
+    }
+    open = left;
+  }
+  return ended;
 }
 
 export interface ScheduleInput extends PublishInput {
@@ -328,7 +401,7 @@ const MIN_LEAD_MS = 30_000;
  * Schedules a post. Several platforms without media go in one /api/schedule call;
  * with media (or one platform) each platform is scheduled by itself.
  */
-export async function schedulePost(input: ScheduleInput, deps: PostDeps = defaultDeps): Promise<PostSummary> {
+export async function schedulePost(input: ScheduleInput, deps: PostDeps = defaultDeps()): Promise<PostSummary> {
   const { content, platforms, media, tiktok, youtube } = validateInput(input);
   const when = input.scheduledAt;
   if (!(when instanceof Date) || Number.isNaN(when.getTime()) || when.getTime() < deps.now().getTime() + MIN_LEAD_MS) {

@@ -1,4 +1,5 @@
 import { api } from './authFetch';
+import { activeCreator } from '../creators/activeCreator';
 
 // Uploads one image or video to R2 and returns the `mediaKey` a post takes
 // (POST /api/post/now, /api/post/schedule, /api/schedule).
@@ -71,14 +72,15 @@ export interface MediaDeps {
   fetchImpl: typeof fetch;
 }
 
-const defaultDeps: MediaDeps = {
-  requestUploadUrl: (input) => api.post<UploadUrlResponse>('/api/media/upload-url', input),
+/** `turn`: the turn the whole job began in, so an upload never ends up with the next creator */
+export const mediaDeps = (turn: number = activeCreator.turn()): MediaDeps => ({
+  requestUploadUrl: (input) => api.post<UploadUrlResponse>('/api/media/upload-url', input, { turn }),
   fetchImpl: (...args) => fetch(...args),
-};
+});
 
 export async function uploadMedia(
   { body, contentType = body.type }: UploadMediaInput,
-  deps: MediaDeps = defaultDeps,
+  deps: MediaDeps = mediaDeps(),
 ): Promise<UploadedMedia> {
   const problem = checkMedia(contentType, body.size);
   if (problem) throw new MediaUploadError(problem);

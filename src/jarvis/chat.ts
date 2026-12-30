@@ -251,7 +251,7 @@ export function resetJarvis() {
   set({ messages: [INTRO], tasks: {}, taskErrors: {}, thinking: false, working: null, chatId: null, history: { ...state.history, open: false } });
 }
 
-/** Sign-out: the next creator must not see this one's chats */
+/** Sign-out, or moving to another creator: the next one must not see this one's chats */
 export function forgetJarvis() {
   resetJarvis();
   resumed = false;
@@ -363,7 +363,9 @@ export function runTask(task: GhostTask, opts: { closeAfter?: boolean } = {}) {
     });
     return;
   }
+  const mine = run;
   setTimeout(() => {
+    if (mine !== run) return; // signed out, or on another creator, meanwhile
     const j = task.job;
     switch (j.kind) {
       case 'draft':

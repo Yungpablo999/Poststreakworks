@@ -1,5 +1,6 @@
 import { api } from './authFetch';
 import { getSupabase } from '../auth/supabase';
+import { activeCreator } from '../creators/activeCreator';
 import { checkInToday, getCheckInStreak, hasRealCheckInStreak, setRealCheckInStreak, undoCheckInToday, forgetUnsavedTap, type CheckInStreak, type Persona } from '../data';
 import { checkInView, mapStreakRow, STREAK_COLUMNS, watDate, type StreakRow, type StreakSnapshot } from './streakMapping';
 
@@ -25,7 +26,7 @@ const EMPTY: StreakState = { loaded: false, loading: false, error: null, snapsho
 let state: StreakState = EMPTY;
 /** Check-in days last read from the backend, kept when a later read fails */
 let checkInDays: string[] = [];
-/** Bumps on sign-out, so an answer for the last creator is dropped */
+/** Bumps on sign-out and when the owner moves to another creator, so an answer for the last creator is dropped */
 let run = 0;
 let inFlight: Promise<void> | null = null;
 let lastLoadedAt = 0;
@@ -42,7 +43,7 @@ export function subscribeToStreak(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Sign-out / test helper: forget everything, back to the sample check-in */
+/** Sign-out, moving to another creator, test helper: forget everything, back to the sample check-in */
 export function resetStreak() {
   inFlight = null;
   lastLoadedAt = 0;
@@ -54,6 +55,8 @@ export function resetStreak() {
 }
 
 export async function fetchStreakRow(): Promise<StreakRow | null> {
+  // The row is only readable by whoever owns it: an owner working on a creator gets it from the backend
+  if (await activeCreator.current()) return (await api.get<{ streak?: StreakRow | null }>('/api/streak')).streak ?? null;
   const supabase = getSupabase();
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user.id;
@@ -134,6 +137,7 @@ async function saveCheckIn(): Promise<CheckInSyncResult> {
       return { ok: true };
     } // demo mode: nothing to save it to
   }
+  if (mine !== run) return { ok: true }; // a tap for the last creator is never saved under the next one
   let result = await sendCheckIn();
   if (!result.ok) {
     await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS));

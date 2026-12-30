@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
+import { activeCreator } from '../creators/activeCreator';
 
 // Daily check-in reminder (board step b7b): a gentle nudge at a time the
 // creator picks, set on the phone itself, so it works without a server.
@@ -98,8 +99,18 @@ async function askPermission() {
   return asked.granted;
 }
 
+// Film reminders (scheduleFilmReminder) carry this prefix, so changing the daily nudge leaves them alone
+const FILM_PREFIX = 'film-';
+/** One planned while working on a creator says whose video it is, and goes when that creator is removed */
+const filmPrefix = (creatorId?: string) => (creatorId ? `${FILM_PREFIX}${creatorId}-` : FILM_PREFIX);
+
+async function cancelDaily() {
+  const all = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(all.filter((n) => !n.identifier.startsWith(FILM_PREFIX)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+}
+
 async function schedule(hour: number, minute: number) {
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  await cancelDaily();
   await Notifications.scheduleNotificationAsync({
     content: {
       title: 'Ready for today’s check-in?',
@@ -135,11 +146,44 @@ export async function enableReminder(hour: number, minute: number) {
 export async function disableReminder() {
   set({ enabled: false });
   save();
-  if (remindersSupported) await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+  if (remindersSupported) await cancelDaily().catch(() => {});
 }
 
 /** "No thanks" to the offer after check-in: don't ask again */
 export function dismissReminderOffer() {
   set({ dismissed: true });
   save();
+}
+
+/**
+ * One nudge to film a planned video, at the time the creator picked. False when this device can't remind them
+ * (the web, or notifications refused), so the screen never says a reminder is set when it isn't.
+ */
+export async function scheduleFilmReminder(at: Date, idea: string): Promise<boolean> {
+  if (!remindersSupported || at.getTime() <= Date.now()) return false;
+  const creator = activeCreator.peek();
+  const planned = idea.trim() ? `you planned to film “${idea.trim().slice(0, 90)}”.` : 'you planned to film a video now.';
+  try {
+    if (!(await askPermission())) return false;
+    await Notifications.scheduleNotificationAsync({
+      // Two videos planned for the same minute each keep their own reminder
+      identifier: `${filmPrefix(creator?.id)}${at.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
+      content: { title: 'Time to film', body: creator ? `For ${creator.name}: ${planned}` : planned.replace('you', 'You') },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, ...(Platform.OS === 'android' ? { channelId: CHANNEL } : {}) },
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Signing out: the next person on this phone must not get the last creator's film reminders. With an id: only that creator's. */
+export async function cancelFilmReminders(creatorId?: string): Promise<void> {
+  if (!remindersSupported) return;
+  try {
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(all.filter((n) => n.identifier.startsWith(filmPrefix(creatorId))).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+  } catch {
+    // Nothing to cancel, or the phone would not say: signing out goes on
+  }
 }

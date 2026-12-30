@@ -164,6 +164,7 @@ describe('posts waiting for approval', () => {
     const callsBefore = mockFrom.mock.calls.length;
     const res = await approveAwaitingPost('wait2');
     expect(res.ok).toBe(false);
+    await new Promise((r) => setImmediate(r));
     expect(mockFrom.mock.calls.length).toBe(callsBefore + 1);
   });
 

@@ -211,7 +211,7 @@ export function AppSidebar({
               <JarvisOrb size={30} mood="happy" />
               <Text style={styles.proCardTitle}>Plans</Text>
             </View>
-            <Text style={styles.proCardBody}>More AI credits every month, and Ghost autopilot.</Text>
+            <Text style={styles.proCardBody}>More AI every week, and Ghost autopilot.</Text>
             <View style={styles.proBtn}>
               <Text style={styles.proBtnText}>See plans</Text>
             </View>

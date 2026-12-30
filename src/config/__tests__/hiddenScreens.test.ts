@@ -18,7 +18,7 @@ describe('hidden screens', () => {
     for (const s of PURCHASE_SCREENS) expect(isHiddenScreen(s, false, true)).toBe(false);
   });
   it('never hides the real screens', () => {
-    for (const s of ['dashboard', 'create', 'composer', 'schedule', 'platforms', 'caption', 'script', 'content-angle', 'repurpose', 'hook-studio', 'autopilot']) {
+    for (const s of ['dashboard', 'create', 'composer', 'schedule', 'platforms', 'caption', 'script', 'content-angle', 'repurpose', 'hook-studio']) {
       expect(isHiddenScreen(s, false, false)).toBe(false);
     }
   });

@@ -1,7 +1,9 @@
 import { ApiError } from './authFetch';
 import { aiAuthFetch as realAuthFetch } from './aiFetch';
 import { AiEmptyError, describeAiError, type AiDeps } from './ai';
-import { MediaUploadError, uploadMedia, type UploadedMedia } from './media';
+import { MediaUploadError, mediaDeps, uploadMedia, type UploadedMedia } from './media';
+import { StillCheckingError, videoCheckResult } from './aiJobs';
+import { activeCreator } from '../creators/activeCreator';
 
 // Viral Coach: Gemini watches the creator's video and scores it before posting.
 //
@@ -97,6 +99,8 @@ export interface ViralCoachDeps extends AiDeps {
   upload: (video: Blob) => Promise<UploadedMedia>;
   /** Asks for AI consent before anything is uploaded; resolves false on a no */
   ensureConsent: () => Promise<boolean>;
+  /** The backend works on it in the background: the creator may leave the screen */
+  onBackground?: () => void;
 }
 
 const score = (v: unknown): number | null =>
@@ -152,7 +156,7 @@ export function verdictFor(s: number): string {
 
 /** A sentence for the screen: upload problems, the server's own words for limits, else the usual AI messages */
 export function describeViralCoachError(e: unknown): string {
-  if (e instanceof MediaUploadError) return e.message;
+  if (e instanceof MediaUploadError || e instanceof StillCheckingError) return e.message;
   if (e instanceof ApiError && [400, 413, 422, 429, 502, 503, 504].includes(e.status)) {
     const msg = line(((e.body ?? {}) as { error?: unknown }).error);
     if (msg) return msg;
@@ -160,9 +164,10 @@ export function describeViralCoachError(e: unknown): string {
   return describeAiError(e);
 }
 
-const defaults = (): ViralCoachDeps => ({
-  authFetch: realAuthFetch,
-  upload: (video) => uploadMedia({ body: video }),
+export const viralCoachDeps = (onBackground?: () => void, turn: number = activeCreator.turn()): ViralCoachDeps => ({
+  onBackground,
+  authFetch: (path, options) => realAuthFetch(path, { ...options, turn }),
+  upload: (video) => uploadMedia({ body: video }, mediaDeps(turn)),
   ensureConsent: async () => {
     const { requireAIConsent } = require('../config/consent') as typeof import('../config/consent');
     return requireAIConsent();
@@ -170,7 +175,7 @@ const defaults = (): ViralCoachDeps => ({
 });
 
 /** Uploads the video and returns Viral Coach's review. Throws on a no to AI, upload problems and server errors. */
-export async function checkVideo(input: ViralCoachInput, deps: ViralCoachDeps = defaults()): Promise<ViralCoachResult> {
+export async function checkVideo(input: ViralCoachInput, deps: ViralCoachDeps = viralCoachDeps()): Promise<ViralCoachResult> {
   if (!input.video.type.startsWith('video/')) throw new MediaUploadError(VIRAL_COACH_MESSAGES.notVideo);
   if (input.video.size > VIRAL_COACH_MAX_BYTES) throw new MediaUploadError(VIRAL_COACH_MESSAGES.tooBig);
   const refs = (input.references ?? []).slice(0, VIRAL_COACH_MAX_REFERENCES);
@@ -197,6 +202,7 @@ export async function checkVideo(input: ViralCoachInput, deps: ViralCoachDeps = 
     method: 'POST',
     body: {
       mediaKey,
+      background: true,
       ...(caption ? { caption } : {}),
       ...(input.platform ? { platform: input.platform } : {}),
       ...(references.length ? { references } : {}),
@@ -204,7 +210,7 @@ export async function checkVideo(input: ViralCoachInput, deps: ViralCoachDeps = 
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, data);
-  const result = readViralCoach(data);
+  const result = readViralCoach(await videoCheckResult(res, data, deps));
   if (!result) throw new AiEmptyError();
   return result;
 }

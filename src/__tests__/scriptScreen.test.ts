@@ -14,6 +14,9 @@ jest.mock('expo-font', () => ({ useFonts: () => [true, null], loadAsync: async (
 const mockAuthFetch = jest.fn();
 jest.mock('../api/authFetch', () => ({ ...jest.requireActual('../api/authFetch'), authFetch: (...args: unknown[]) => mockAuthFetch(...args) }));
 
+const mockDrafts = { create: jest.fn(), update: jest.fn(), list: jest.fn(async () => []), remove: jest.fn() };
+jest.mock('../api/drafts', () => ({ ...jest.requireActual('../api/drafts'), draftsApi: mockDrafts }));
+
 (global as { fetch?: unknown }).fetch = jest.fn(() => Promise.reject(new Error('offline in tests')));
 jest.setTimeout(120000);
 jest.useFakeTimers({ advanceTimers: true, doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'] });
@@ -26,10 +29,10 @@ const settle = () => act(async () => {
   await new Promise((done) => setTimeout(done, 50));
 });
 
-async function openScript(onOpenJarvisPro = jest.fn()) {
+async function openScript(onOpenJarvisPro = jest.fn(), extra: object = {}) {
   const { ScriptScreen } = require('../screens/ScriptScreen');
   const r = await mount(
-    React.createElement(ScriptScreen, { tier: 'free', userProfile: FREE_CREATOR, ideaTitle: 'Posting every day', onBack: () => {}, onOpenJarvisPro }),
+    React.createElement(ScriptScreen, { tier: 'free', userProfile: FREE_CREATOR, ideaTitle: 'Posting every day', onBack: () => {}, onOpenJarvisPro, ...extra }),
   );
   await settle();
   return r;
@@ -45,8 +48,52 @@ describe('Script screen', () => {
   it('writes the script with Jarvis when it opens', async () => {
     mockAuthFetch.mockResolvedValueOnce(json(FIRST));
     const r = await openScript();
-    expect(mockAuthFetch).toHaveBeenCalledWith('/api/ai/script', { method: 'POST', body: { topic: 'Posting every day' } });
+    expect(mockAuthFetch).toHaveBeenCalledWith('/api/ai/script', expect.objectContaining({ method: 'POST', body: { topic: 'Posting every day', seconds: 30 } }));
     expect(inputValues(r)).toEqual(expect.arrayContaining(['Jarvis hook one', 'Jarvis body one', 'Jarvis ask one']));
+    act(() => r.unmount());
+  });
+
+  it('a new length writes the script again for that length, only when asked', async () => {
+    const SHOTS = [{ from: 0, to: 4, show: 'Film the calendar', text: 'Day 1' }];
+    mockAuthFetch.mockResolvedValueOnce(json(FIRST)).mockResolvedValueOnce(json({ ...FIRST, body: 'A longer body', shots: SHOTS }));
+    const r = await openScript();
+    const press = (match: (n: { props: Record<string, unknown> }) => boolean) =>
+      act(async () => (r.root.findAll((n) => typeof n.props.onPress === 'function' && match(n as never))[0].props.onPress as () => void)());
+    await press((n) => n.props.accessibilityLabel === '3 min');
+    expect(mockAuthFetch).toHaveBeenCalledTimes(1);
+    await press((n) => n.props.title === 'Write it for 3 min');
+    await settle();
+    expect(mockAuthFetch).toHaveBeenLastCalledWith('/api/ai/script', expect.objectContaining({ method: 'POST', body: { topic: 'Posting every day', seconds: 180 } }));
+    expect(visibleText(r)).toContain('Film the calendar');
+    act(() => r.unmount());
+  });
+
+  it('Save draft keeps the whole script on the server, and saving again updates it', async () => {
+    mockDrafts.create.mockResolvedValue({ id: 'd1' });
+    mockDrafts.update.mockResolvedValue({ id: 'd1' });
+    mockAuthFetch.mockResolvedValueOnce(json(FIRST));
+    const r = await openScript();
+    const save = () => act(async () => (r.root.findAll((n) => typeof n.props.onPress === 'function' && /Save draft|Saved to drafts/.test(String(n.props.title)))[0].props.onPress as () => void)());
+    const whole = { content: expect.stringContaining('Jarvis body one'), format: 'short_video' };
+    await save();
+    await settle();
+    expect(mockDrafts.create).toHaveBeenCalledWith(whole);
+    await save();
+    await settle();
+    expect(mockDrafts.create).toHaveBeenCalledTimes(1);
+    expect(mockDrafts.update).toHaveBeenCalledWith('d1', whole);
+    act(() => r.unmount());
+  });
+
+  it('a script opened from drafts is shown as saved, without writing or charging again', async () => {
+    mockDrafts.update.mockResolvedValue({ id: 'd9' });
+    const saved = { draftId: 'd9', title: 'Posting every day', hook: 'Kept hook', body: 'Kept body', lesson: 'Kept lesson', cta: 'Kept ask' };
+    const r = await openScript(undefined, { saved });
+    expect(mockAuthFetch).not.toHaveBeenCalled();
+    expect(inputValues(r)).toEqual(expect.arrayContaining(['Kept hook', 'Kept body', 'Kept lesson', 'Kept ask']));
+    await act(async () => (r.root.findAll((n) => typeof n.props.onPress === 'function' && n.props.title === 'Save draft')[0].props.onPress as () => void)());
+    await settle();
+    expect(mockDrafts.update).toHaveBeenLastCalledWith('d9', expect.objectContaining({ content: expect.stringContaining('Kept body') }));
     act(() => r.unmount());
   });
 
@@ -57,10 +104,10 @@ describe('Script screen', () => {
       rewriteButton(r, 'hook').props.onPress();
     });
     await settle();
-    expect(mockAuthFetch).toHaveBeenLastCalledWith('/api/ai/script', {
+    expect(mockAuthFetch).toHaveBeenLastCalledWith('/api/ai/script', expect.objectContaining({
       method: 'POST',
       body: { topic: 'Posting every day', part: 'hook', current: FIRST },
-    });
+    }));
     const values = inputValues(r);
     expect(values).toContain('A sharper hook from Jarvis');
     expect(values).not.toContain('Jarvis hook one');

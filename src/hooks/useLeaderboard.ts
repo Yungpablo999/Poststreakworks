@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getCurrentSession } from '../auth/session';
+import { activeCreator } from '../creators/activeCreator';
 import { fetchLeaderboard, rankOf, type LeaderboardEntry } from '../api/leaderboard';
 
 /** The top streaks plus the signed-in creator's own rank (null when not in the top 50). */
@@ -11,8 +12,8 @@ export function useLeaderboard() {
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const session = await getCurrentSession();
-      setEntries(await fetchLeaderboard(session?.user.id ?? null));
+      const you = (await activeCreator.current())?.id ?? (await getCurrentSession())?.user.id ?? null;
+      setEntries(await fetchLeaderboard(you));
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't load the leaderboard.");

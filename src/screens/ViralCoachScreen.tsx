@@ -15,7 +15,8 @@ import { FloatingTabBar, type TabType } from '../components/FloatingTabBar';
 import { UserProfileModal, type UserProfileData } from '../components/UserProfileModal';
 import { captureWithCamera, pickFromLibrary, type PickedMedia } from '../utils/media';
 import { blobFromUri } from '../api/media';
-import { AREA_LABELS, VIRAL_COACH_MAX_REFERENCES, checkVideo, describeViralCoachError, isYouTubeLink, type ViralCoachReference, type ViralCoachResult } from '../api/aiViralCoach';
+import { AREA_LABELS, VIRAL_COACH_MAX_REFERENCES, checkVideo, describeViralCoachError, isYouTubeLink, readViralCoach, viralCoachDeps, type ViralCoachReference, type ViralCoachResult } from '../api/aiViralCoach';
+import { PastChecks } from '../components/checks/PastChecks';
 import { ds } from '../theme/colors';
 
 // Viral Coach: pick or film a short video, add the caption if there is one.
@@ -134,6 +135,8 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
   const [fetching, setFetching] = useState(false);
   const [examples, setExamples] = useState<Example[]>([]);
   const [link, setLink] = useState('');
+  /** The backend has it: leaving the screen loses nothing */
+  const [canLeave, setCanLeave] = useState(false);
   const checking = phase === 'uploading' || phase === 'watching';
   const busy = checking || fetching;
 
@@ -193,6 +196,7 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
     tap();
     setError(null);
     setResult(null);
+    setCanLeave(false);
     setPhase('uploading');
     try {
       const blob = await blobFromUri(video.uri);
@@ -207,7 +211,10 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
           references.push({ video: b.type ? b : new Blob([b], { type: e.picked.mimeType ?? 'video/mp4' }) });
         }
       }
-      const r = await checkVideo({ video: typed, caption, references });
+      const r = await checkVideo({ video: typed, caption, references }, viralCoachDeps(() => {
+        setPhase('watching');
+        setCanLeave(true);
+      }));
       clearTimeout(watch);
       setResult(r);
       setPhase('done');
@@ -470,7 +477,7 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
                   <GlassCard radius={20} padding={16}>
                     <Text style={styles.busyText}>{phase === 'uploading' ? 'Sending your video securely…' : 'Jarvis is watching your video and viral ones like it…'}</Text>
                     <Sweep />
-                    <Text style={styles.busyHint}>This can take up to a minute.</Text>
+                    <Text style={styles.busyHint}>{canLeave ? 'You can leave this screen. We’ll keep the result under Past checks.' : 'This can take up to a minute.'}</Text>
                   </GlassCard>
                 </Reanimated.View>
               )}
@@ -484,6 +491,25 @@ export function ViralCoachScreen({ onBack, onNavigateTab, onOpenJarvisPro, onSwi
               <View style={styles.section}>
                 <AppButton title={checking ? 'Checking…' : 'Check my video'} onPress={run} disabled={!video || busy} />
               </View>
+              {!checking && (
+                <View style={styles.section}>
+                  <PastChecks
+                    kind="viral_coach"
+                    refresh={error}
+                    title={(raw) => {
+                      const r = readViralCoach(raw);
+                      return r && `${r.score} out of 100 · ${r.verdict}`;
+                    }}
+                    onOpen={(raw) => {
+                      tap();
+                      setError(null);
+                      setResult(readViralCoach(raw));
+                      setPhase('done');
+                      scrollRef.current?.scrollTo({ y: 0, animated: true });
+                    }}
+                  />
+                </View>
+              )}
               <Text style={styles.footnote}>Viral Coach compares your video with what is working for its style right now. It never promises views.</Text>
             </Reanimated.View>
           )}

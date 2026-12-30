@@ -657,6 +657,8 @@ const WHY_BY_GOAL: Record<IdeaGoal, string> = {
 
 export interface FeedIdea extends StarterIdea {
   why: string;
+  /** What it rides on this week, with its source (src/api/aiIdeas.ts) */
+  trend?: { topic: string; whyNow: string; sourceUrl: string };
 }
 
 // Topics per niche: the goal turns these into its own kind of idea
@@ -1292,6 +1294,13 @@ let savedHooks: SavedHook[] = [];
 const savedHookListeners = new Set<() => void>();
 const emitHooks = () => savedHookListeners.forEach((l) => l());
 
+/** Sign-out, or moving to another creator: nothing saved in memory for the last one stays */
+export function forgetSaved(): void {
+  draftStore = [];
+  savedHooks = [];
+  draftListeners.forEach((l) => l());
+  emitHooks();
+}
 export function getSavedHooks(): SavedHook[] {
   return savedHooks;
 }

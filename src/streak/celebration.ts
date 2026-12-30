@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getStreakState, subscribeToStreak } from '../api/streak';
 import { getSupabase } from '../auth/supabase';
+import { activeCreator } from '../creators/activeCreator';
 import { dueMilestone, runStart, type MilestoneDay, type SeenMilestone } from './milestones';
 
 // Decides when a streak milestone is waiting to be celebrated. It watches the real streak
@@ -51,7 +52,7 @@ export async function checkForCelebration(): Promise<void> {
   if (dueMilestone(snapshot, null) === null) return set(null, null);
   try {
     const { data } = await getSupabase().auth.getSession();
-    const userId = data.session?.user.id;
+    const userId = (await activeCreator.current())?.id ?? data.session?.user.id;
     if (!userId) return;
     const day = dueMilestone(snapshot, await readSeen(userId));
     if (id !== checkId) return; // the streak changed while reading

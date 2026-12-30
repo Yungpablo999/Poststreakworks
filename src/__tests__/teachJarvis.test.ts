@@ -154,7 +154,7 @@ describe('App.tsx', () => {
     expect(app).toMatch(/if \(event === 'SIGNED_OUT'\) creatorBrain\.signedOut\(\);/);
     expect(app.slice(app.indexOf('const handleLogout'), app.indexOf('const handleDeleteAccount'))).toContain('creatorBrain.signedOut()');
     // before the "same person" early return, so a change that failed is tried again
-    const at = body.indexOf('creatorBrain.signedIn(session.user.id)');
+    const at = body.indexOf('creatorBrain.signedIn(creator?.id ?? session.user.id)');
     expect(at).toBeGreaterThan(0);
     expect(at).toBeLessThan(body.indexOf('last.id === session.user.id'));
   });

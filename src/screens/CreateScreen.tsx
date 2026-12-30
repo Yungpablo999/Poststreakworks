@@ -17,14 +17,16 @@ import { Text, TextInput } from '../components/ui/AppText';
 import { useQueue } from '../hooks/useQueue';
 import { useDrafts } from '../hooks/useDrafts';
 import { draftTitle } from '../api/drafts';
+import { scriptFromDraft, type SavedScript } from '../api/aiScript';
 import { labelFor } from '../api/posts';
-import { getVoiceCloneSummary, getRepurposeAllowance, getDrafts, subscribeToDrafts, draftAgo } from '../data';
+import { getVoiceCloneSummary, getDrafts, subscribeToDrafts, draftAgo } from '../data';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { FloatingTabBar, TabType } from '../components/FloatingTabBar';
 import { UserProfileModal, UserProfileData } from '../components/UserProfileModal';
 import { AnimatedCompletionModal } from '../components/AnimatedCompletionModal';
 import { FreeAppHeader } from '../components/FreeAppHeader';
+import { UsageRing } from '../components/usage/UsageRing';
 import { UserPersona } from '../components/HeaderDualModePills';
 import { sFont, sPadding, moderateScale, isNarrowScreen } from '../utils/responsive';
 import Reanimated, { FadeInUp } from 'react-native-reanimated';
@@ -32,7 +34,7 @@ import { GlassBackdrop } from '../components/glass/GlassBackdrop';
 import { FitLines } from '../components/ui/FitLines';
 import { IdeaHeroCard } from '../components/create/IdeaHeroCard';
 import { usePlatforms } from '../hooks/usePlatforms';
-import { ToolTile, GlassRow, AllowanceMeter, DraftRow, DraftsEmpty, VoiceStudioProCard, VoiceStudioCard, UnlimitedChip, ProTag } from '../components/create/CreateBlocks';
+import { ToolTile, GlassRow, DraftRow, DraftsEmpty, VoiceStudioProCard, VoiceStudioCard, ProTag } from '../components/create/CreateBlocks';
 import { ds } from '../theme/colors';
 import { useStripPad } from '../components/glass/dialog';
 import { isHiddenScreen, PAYMENTS_ENABLED } from '../config/features';
@@ -118,9 +120,9 @@ interface CreateScreenProps {
   onOpenSchedule?: () => void;
   onOpenJarvisPro?: () => void;
   onOpenIdeaDetail?: (ideaTitle?: string) => void;
-  onOpenPostComposer?: (prefillTitle?: string, prefillPlatform?: string) => void;
+  onOpenPostComposer?: (prefillTitle?: string, prefillPlatform?: string, caption?: string) => void;
   onOpenIdeaAngle?: () => void;
-  onOpenScript?: (ideaTitle?: string) => void;
+  onOpenScript?: (ideaTitle?: string, saved?: SavedScript & { draftId: string }) => void;
   onOpenCaption?: (ideaTitle?: string) => void;
   onOpenRepurpose?: (ideaTitle?: string) => void;
   onOpenMessages?: () => void;
@@ -141,6 +143,8 @@ interface CreateScreenProps {
 }
 
 interface DraftItem {
+  /** What a saved draft holds; missing on the sample ones */
+  content?: string;
   id: string;
   title: string;
   platform: string;
@@ -255,9 +259,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
   const isNewUser = (userPersona || userProfile?.userPersona || 'new') === 'new';
   const schedule = useQueue(isNewUser ? 'new' : 'returning').summary;
   const isPro = tier === 'pro';
-  const repurpose = getRepurposeAllowance(isNewUser ? 'new' : 'returning', 'free');
   const voice = getVoiceCloneSummary(isNewUser ? 'new' : 'returning');
-  const repurposesLeft = Math.max(0, (repurpose.weeklyLimit ?? 0) - repurpose.usedThisWeek);
   const [activeTab, setActiveTab] = useState<TabType>('create');
   const [drafts, setDrafts] = useState<DraftItem[]>(INITIAL_DRAFTS);
   // Drafts saved from Script / the composer (shared store) come first
@@ -272,7 +274,8 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
       platform: d.platforms.length > 0 ? labelFor(d.platforms[0]) : 'Draft',
       editedTime: draftAgo(Date.parse(d.updated_at) || Date.now()),
       imageSource: undefined,
-      isScript: false,
+      isScript: scriptFromDraft(d.content) !== null,
+      content: d.content,
     })),
     ...storeDrafts.map((d) => ({
       id: d.id,
@@ -385,16 +388,17 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
     if (onOpenRepurpose) {
-      onOpenRepurpose('3 mistakes new creators make');
+      onOpenRepurpose();
     }
   };
 
   const openDraft = (draft: DraftItem) => {
     setSelectedDraft(draft);
+    const script = draft.content ? scriptFromDraft(draft.content) : null;
     if (draft.isScript && onOpenScript) {
-      onOpenScript(draft.title);
+      onOpenScript(script?.title || draft.title, script ? { ...script, draftId: draft.id } : undefined);
     } else if (onOpenPostComposer) {
-      onOpenPostComposer(draft.title, draft.platform === 'Draft' ? undefined : draft.platform.toLowerCase());
+      onOpenPostComposer(draft.title, draft.platform === 'Draft' ? undefined : draft.platform.toLowerCase(), draft.content);
     } else if (onOpenIdeaDetail) {
       onOpenIdeaDetail(draft.title);
     } else {
@@ -518,7 +522,8 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
           bounces={true}
         >
           {/* HEADLINE — same two-line structure on every screen size */}
-          <Reanimated.View entering={FadeInUp.duration(500)} style={styles.headline}>
+          <Reanimated.View entering={FadeInUp.duration(500)} style={[styles.headline, styles.headlineRow]}>
+            <View style={styles.headlineWords}>
             <FitLines
               lines={['Create your', <Text key="n" style={styles.headlineAccent}>next post</Text>]}
               textStyle={styles.headlineText}
@@ -526,6 +531,8 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
               align="left"
               accessibilityLabel="Create your next post"
             />
+            </View>
+            <UsageRing />
           </Reanimated.View>
 
           {/* Desktop: idea and tools on the left, the rest beside them */}
@@ -605,7 +612,6 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
               title="Repurpose"
               subtitle="Turn an idea, a video or a link into more posts"
               onPress={openRepurpose}
-              extra={isPro ? <UnlimitedChip /> : <AllowanceMeter left={repurposesLeft} limit={repurpose.weeklyLimit ?? 0} />}
               icon={
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
                   <Path d="M21 2v6h-6M3 12a9 9 0 0115-6.7L21 8M3 22v-6h6M21 12a9 9 0 01-15 6.7L3 16" stroke={ds.purple} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" />
@@ -653,7 +659,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
                 }
               />
             )}
-            {onOpenAutopilot && (
+            {onOpenAutopilot && !isHiddenScreen('autopilot') && (
               <GlassRow
                 title="Autopilot"
                 subtitle="Pick topics and let Jarvis write your posts"
@@ -1406,6 +1412,8 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
   },
+  headlineRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headlineWords: { flex: 1 },
   headline: { marginTop: 4, marginBottom: 16 },
   headlineText: { fontWeight: '800', letterSpacing: -0.8, color: ds.ink },
   headlineAccent: { color: ds.purple },

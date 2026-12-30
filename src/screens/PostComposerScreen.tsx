@@ -64,12 +64,15 @@ import {
   type ComposerFormat,
 } from '../config/platforms';
 import { useDrafts } from '../hooks/useDrafts';
+import { scheduleFilmReminder } from '../config/reminders';
 import { nicheBrief, profileNiches, useIdeaBuffer } from '../hooks/useIdeaBuffer';
 import { describeIdeasError } from '../api/aiIdeas';
 import { usePlatforms } from '../hooks/usePlatforms';
 import { useConnect } from '../hooks/useConnect';
 import { checkInAndSync, refreshStreak } from '../api/streak';
-import { PLATFORM_HOME, describePostError, describeSummary, labelFor, publishNow, schedulePost, type PostSummary } from '../api/posts';
+import { api } from '../api/authFetch';
+import { refreshQueue } from '../api/queue';
+import { PLATFORM_HOME, POST_MESSAGES, describePostError, describeSummary, followPosts, labelFor, publishNow, schedulePost, type PostSummary } from '../api/posts';
 import {
   StepHeader,
   PlatformChip,
@@ -763,11 +766,27 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
       return;
     }
     if (publishMode === 'schedule' && isNativeFilm) {
-      // Reminder to film: local, nothing is posted
+      // Nothing is posted: the plan is saved as a draft, and the phone reminds them when it can
+      if (savingDraft.current) return;
+      savingDraft.current = true;
+      const now = new Date();
+      const at = scheduledAt ?? new Date(now.getFullYear(), now.getMonth(), now.getDate(), 19, 30);
+      const saved = await saveDraftToBackend({ content: caption, platforms: selectedPlatforms, format: selectedFormat });
+      if (!saved.ok) {
+        savingDraft.current = false;
+        showToastNotice(saved.message);
+        return;
+      }
+      const reminded = await scheduleFilmReminder(at, currentIdea ?? '');
+      savingDraft.current = false;
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setCelebrationTitle('Reminder set!');
-      setCelebrationSubtitle(`We'll nudge you at ${scheduledTime} with your hook, shots and caption ready.`);
-      setCelebrationSpeech('Your plan is saved. Film it when the time comes.');
+      setCelebrationTitle(reminded ? 'Reminder set!' : 'Saved to your drafts');
+      setCelebrationSubtitle(
+        reminded
+          ? `We'll nudge you at ${scheduledTime}. Your caption is in your drafts.`
+          : 'No reminder this time: it needs a time ahead of now, and notifications on for PostStreak on your phone.',
+      );
+      setCelebrationSpeech('Your plan is saved. Film it when you’re ready.');
       setShowCelebrationModal(true);
       return;
     }
@@ -844,13 +863,25 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
     if (publishMode === 'now') void refreshStreak();
     if (publishMode === 'now') {
       const processing = summary.outcomes.filter((o) => o.ok && o.processing).map((o) => labelFor(o.platform));
-      setCelebrationTitle('Published Live!');
+      const queued = summary.outcomes.some((o) => o.ok && o.queued);
+      setCelebrationTitle(queued ? 'On its way!' : 'Published Live!');
       setCelebrationSubtitle(
-        processing.length > 0 && processing.length === summary.succeeded.length
+        queued
+          ? `We’re posting it to ${where} now. You can close the app. If something goes wrong, we’ll email you.`
+          : processing.length > 0 && processing.length === summary.succeeded.length
           ? `Sent to ${where}. It shows on your profile in about a minute.`
           : `Your content is live on ${where}.`,
       );
-      setCelebrationSpeech('Streak preserved! Great consistency today.');
+      setCelebrationSpeech(queued ? 'Nice work. I’ll take it from here.' : 'Streak preserved! Great consistency today.');
+      if (queued) {
+        void followPosts(summary.outcomes, (path) => api.get(path)).then((ended) => {
+          if (!ended.length) return;
+          void refreshStreak();
+          void refreshQueue();
+          const failed = ended.filter((e) => e.status === 'failed');
+          if (failed.length) showToastNotice(failed.map((f) => `${labelFor(f.platform)}: ${f.error ?? POST_MESSAGES.generic}`).join(' '));
+        });
+      }
       const first = summary.succeeded.find((p) => PLATFORM_HOME[p]);
       setViewLink(first ? { label: `View on ${labelFor(first)}`, url: PLATFORM_HOME[first] } : null);
     } else {
@@ -1677,7 +1708,7 @@ export const PostComposerScreen: React.FC<PostComposerScreenProps> = ({
             setScheduledAt(at);
             setPublishMode('schedule');
             setShowScheduleSheet(false);
-            showToastNotice(`${isNativeFilm ? 'Reminder set for' : 'Scheduled for'} ${label}`);
+            showToastNotice(`Time picked: ${label}`);
           }}
         />
 

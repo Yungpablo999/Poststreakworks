@@ -66,10 +66,13 @@ it('does nothing on an ordinary day', async () => {
 });
 
 it('skips it if storage cannot be read, rather than repeating it on every open', async () => {
-  (AsyncStorage.getItem as jest.Mock).mockRejectedValueOnce(new Error('no storage'));
+  const read = AsyncStorage.getItem as jest.Mock;
+  const works = read.getMockImplementation();
+  read.mockImplementation(async () => { throw new Error('no storage'); });
   streak(7);
   await checkForCelebration();
   expect(getPendingCelebration()).toBeNull();
+  read.mockImplementation(works);
 });
 
 it('reacts when the streak changes, and clears on sign-out', async () => {

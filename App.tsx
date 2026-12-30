@@ -39,9 +39,22 @@ import {
   rememberReferral,
   stripLandingParams,
 } from './src/api/landingParams';
+import {
+  hasBilling,
+  keepPlanChoice,
+  openBilling,
+  openCheckout,
+  readPlanChoice,
+  stripPlanChoice,
+  takeCheckoutStarted,
+  takePlanChoice,
+  type BillingClient,
+  type PayDeps,
+} from './src/api/webCheckout';
+import { PAYMENTS_ENABLED } from './src/config/features';
 import { requestTierChange } from './src/config/plan';
 import { resolveScreen, SIDEBAR_SCREEN } from './src/navigation/appNav';
-import { profileFromUser } from './src/auth/profile';
+import { EMPTY_IDENTITY, profileFromUser } from './src/auth/profile';
 import type { Session } from '@supabase/supabase-js';
 import { BrandToast } from './src/components/BrandToast';
 import { NicheSelectionScreen } from './src/screens/NicheSelectionScreen';
@@ -50,7 +63,8 @@ import { AboutYouScreen } from './src/screens/AboutYouScreen';
 import { track } from './src/config/analytics';
 import { resumePendingFinalizeOnWeb, runWebFinalizeReturnOnce, webResultMessage } from './src/api/connect';
 import { platformsStore } from './src/hooks/usePlatforms';
-import { refreshStreak, resetStreak } from './src/api/streak';
+import { refreshStreak } from './src/api/streak';
+import { cancelFilmReminders } from './src/config/reminders';
 import { PlanPreviewScreen } from './src/screens/PlanPreviewScreen';
 import type { FilmStyle, IdeaGoal, StudioVideo } from './src/data';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -95,15 +109,19 @@ import { useWidgetLink } from './src/widget/useWidgetLink';
 import { JarvisChatPanel, JarvisLauncher } from './src/components/jarvis/JarvisChat';
 import { GhostTour } from './src/components/tour/GhostTour';
 import { setTourNavigator, startTour } from './src/tour/tour';
-import { draftsStore } from './src/hooks/useDrafts';
+import { activeCreator, useActiveCreator } from './src/creators/activeCreator';
+import { clearPersonState } from './src/creators/clearPerson';
+import { takeSwitchNotice } from './src/creators/switchCreator';
+import { refreshCreators, resetCreators } from './src/api/creators';
+import { CreatorFrame } from './src/components/creators/CreatorFrame';
 import { creatorBrain, saveCreatorBrain, useCreatorBrain } from './src/config/creatorBrain';
-import { requireAIConsent } from './src/config/consent';
-import { closeJarvis, forgetJarvis, setGhostHands, setJarvisContext, type GhostPlace } from './src/jarvis/chat';
+import { aiConsentFor, requireAIConsent } from './src/config/consent';
+import { closeJarvis, setGhostHands, setJarvisContext, type GhostPlace } from './src/jarvis/chat';
 import { IS_WEB_APP, useBreakpoint, useWebSidebar } from './src/hooks/useBreakpoint';
 import { MobileWebBar } from './src/components/web/MobileWebBar';
 import { BleedContext, GlassBackdrop } from './src/components/glass/GlassBackdrop';
 import { UserPersona } from './src/components/HeaderDualModePills';
-import { isDark, kept } from './src/theme/appearance';
+import { getDrawing, isDark, kept } from './src/theme/appearance';
 
 type Screen =
   | 'welcome'
@@ -141,6 +159,9 @@ type Screen =
   | 'video-packs'
   | 'viral-coach'
   | 'autopilot';
+
+// Web only (src/api/webCheckout.ts)
+const payDeps: PayDeps = { post: (path, body) => apiClient.post(path, body), go: (url) => window.location.assign(url) };
 
 // One account deletion at a time, with the session's Bearer token (src/api/account.ts)
 const deleteAccount = createAccountDeleter({ send: (path, body) => authFetch(path, { method: 'POST', body }) });
@@ -237,6 +258,8 @@ export default function App() {
   const justSignedUp = React.useRef(
     Platform.OS === 'web' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tour') === '1'
   );
+  // Text to repurpose: only what the creator brought, never a sample (one tap would charge for it)
+  const [repurposeText, setRepurposeText] = useState('');
   const [selectedIdeaTitle, setSelectedIdeaTitle] = useState('One thing I wish I knew before I started creating');
   const [composerIdeaTitle, setComposerIdeaTitle] = useState('One thing I wish I knew before I started creating');
   // Goal picked on the Ideas page shapes the composer's caption
@@ -246,6 +269,8 @@ export default function App() {
   const [composerFilmStyle, setComposerFilmStyle] = useState<FilmStyle | undefined>(undefined);
   // A post sent from Growth into the Repurpose video studio
   const [studioVideo, setStudioVideo] = useState<StudioVideo | undefined>(undefined);
+  // A script opened from drafts
+  const [openedScript, setOpenedScript] = useState<React.ComponentProps<typeof ScriptScreen>['saved']>(undefined);
   // A script sent from Script into Voice Studio
   const [voiceScript, setVoiceScript] = useState<string | undefined>(undefined);
   const [composerIdeaGoal, setComposerIdeaGoal] = useState<{ goal?: IdeaGoal; hook?: string; caption?: string; tags?: string[] } | null>(null);
@@ -309,6 +334,13 @@ export default function App() {
     });
   };
 
+  // The owner just moved to another creator (src/creators/switchCreator.ts): nothing of the last one's profile stays
+  if (kept.movedTo) {
+    kept.userProfile = { ...NEW_CREATOR_PROFILE, ...kept.movedTo };
+    kept.movedTo = undefined;
+  }
+  // The creator a Studio owner is working as; null for everyone else
+  const workingAs = useActiveCreator();
   // Name, handle and photo come from the signed-in Supabase user (see the effect below).
   // `kept` carries it across the redraw when light/dark mode changes.
   const [userProfile, setUserProfile] = useState<UserProfileData>(kept.userProfile ?? NEW_CREATOR_PROFILE);
@@ -626,6 +658,7 @@ export default function App() {
     // End the Supabase session (if any) on this device; mock sign-ins have none
     void creatorBrain.finishAiChoice().then(() => {
       creatorBrain.signedOut();
+      activeCreator.signedOut();
       signOut().catch((err) => console.warn('[auth] sign-out:', err));
     });
     applySession(null); // clear the profile right away
@@ -650,6 +683,7 @@ export default function App() {
   // TODO(profile-save): edits in the profile modal stay local; persist to Supabase user_metadata.
   const [ageGate, setAgeGate] = React.useState(false);
   const appliedIdentity = React.useRef<{ id: string; key: string } | null>(null);
+  const knownPro = React.useRef(false);
   // The server decides the plan: it is read at sign-in, whenever the app comes back to the front, and
   // after a purchase until it agrees with the store
   const [planSync] = useState(() =>
@@ -657,7 +691,12 @@ export default function App() {
       userId: () => appliedIdentity.current?.id ?? null,
       read: (userId) => fetchServerPlan(userId),
       nudge: () => authFetch(PLAN_SYNC_PATH, { method: 'POST' }),
-      show: (p) => setUserProfile((prev) => ({ ...prev, tier: p.plan, paidTier: p.paidTier, storePlan: p.fromStore, webPlan: p.fromWebsite === true })),
+      show: (p) => {
+        // Studio is a paid plan: the list of creators is ready when the profile opens
+        if (p.plan === 'pro' && !knownPro.current) void refreshCreators();
+        knownPro.current = p.plan === 'pro';
+        setUserProfile((prev) => ({ ...prev, tier: p.plan, paidTier: p.paidTier, storePlan: p.fromStore, webPlan: p.fromWebsite === true }));
+      },
     }),
   );
   React.useEffect(() => {
@@ -666,18 +705,23 @@ export default function App() {
     });
     return () => sub.remove();
   }, [planSync]);
+  const sessionSeq = React.useRef(0);
   const applySession = React.useCallback((session: Session | null) => {
+    const mine = ++sessionSeq.current;
     if (!session) {
       setAgeGate(false);
       appliedIdentity.current = null;
-      resetStreak();
-      forgetJarvis();
-      draftsStore.reset(); // Jarvis can fill it before any screen has
+      knownPro.current = false;
+      void cancelFilmReminders();
+      clearPersonState();
+      resetCreators();
       setTeaching(false);
       setUserProfile((prev) => ({
         ...prev,
         name: '',
         handle: '',
+        bio: '',
+        niche: '',
         avatarId: undefined,
         avatarSource: undefined,
         customAvatarUri: undefined,
@@ -688,30 +732,41 @@ export default function App() {
       }));
       return;
     }
-    void refreshStreak(); // the creator's real streak (the card also loads it on open)
-    // Sends the sign-up answers, or loads the account's; does nothing when both are in step
-    creatorBrain.signedIn(session.user.id);
     // Any account without an age confirmation (first Google sign-in, or an older account) waits on the age screen
     setAgeGate(needsAgeGate(session.user.user_metadata));
-    const identity = profileFromUser(session.user);
-    const key = JSON.stringify(identity);
-    const last = appliedIdentity.current;
-    // Token refreshes keep the same user and details: do not overwrite local edits.
-    if (last && last.id === session.user.id && last.key === key) return;
-    appliedIdentity.current = { id: session.user.id, key };
-    // A brand-new creator gets the welcome email and the start of the email sequence (the backend sends it at most once)
-    void requestWelcome(session.user, { post: () => apiClient.post<{ welcomed?: boolean }>('/api/onboarding/welcome') });
-    // The plan comes from the backend; if it cannot be read the creator stays on what they had (free by default)
-    void planSync.refresh();
-    setUserProfile((prev) => ({
-      ...prev,
-      name: identity.name,
-      handle: identity.handle,
-      avatarId: identity.avatarUrl ? 'custom' : undefined,
-      avatarSource: undefined,
-      customAvatarUri: identity.avatarUrl ?? undefined,
-    }));
+    // A Studio owner may be working as one of their creators: whose things to load is known before any are asked for
+    void activeCreator.current().then((creator) => {
+      if (mine !== sessionSeq.current) return;
+      void refreshStreak(); // the creator's real streak (the card also loads it on open)
+      // Sends the sign-up answers, or loads the account's; does nothing when both are in step
+      aiConsentFor(creator?.id ?? null);
+      creatorBrain.signedIn(creator?.id ?? session.user.id);
+      if (creator) void refreshCreators(); // are they still on the account?
+      const identity = creator ? { ...EMPTY_IDENTITY, name: creator.name } : profileFromUser(session.user);
+      const key = JSON.stringify([creator?.id, identity]);
+      const last = appliedIdentity.current;
+      // Token refreshes keep the same user and details: do not overwrite local edits.
+      if (last && last.id === session.user.id && last.key === key) return;
+      appliedIdentity.current = { id: session.user.id, key };
+      // A brand-new creator gets the welcome email and the start of the email sequence (the backend sends it at most once)
+      void requestWelcome(session.user, { post: () => apiClient.post<{ welcomed?: boolean }>('/api/onboarding/welcome') });
+      // The plan comes from the backend; if it cannot be read the creator stays on what they had (free by default)
+      void planSync.refresh();
+      setUserProfile((prev) => ({
+        ...prev,
+        name: identity.name,
+        handle: identity.handle,
+        avatarId: identity.avatarUrl ? 'custom' : undefined,
+        avatarSource: undefined,
+        customAvatarUri: identity.avatarUrl ?? undefined,
+      }));
+    });
   }, []);
+  // Renamed in the profile, or on another phone
+  const workingName = workingAs?.name;
+  React.useEffect(() => {
+    if (workingName) setUserProfile((prev) => ({ ...prev, name: workingName }));
+  }, [workingName]);
 
   React.useEffect(() => {
     void consentStore.load();
@@ -728,6 +783,7 @@ export default function App() {
     const stop = onAuthChange((session, event) => {
       if (cancelled) return;
       if (event === 'SIGNED_OUT') creatorBrain.signedOut();
+      if (event === 'SIGNED_OUT') activeCreator.signedOut();
       applySession(session);
     });
     return () => {
@@ -757,20 +813,55 @@ export default function App() {
   // ?error= from a connect). Keep the referral code until signup, show one toast, then clean the
   // address so a refresh does not repeat it. See src/api/landingParams.ts.
   const [landingToast, setLandingToast] = useState<string | null>(null);
+  // Taken back from a creator without asking (removed, or Studio ended): said once, after the redraw
+  const [switchNotice, setSwitchNotice] = useState(takeSwitchNotice);
+  React.useEffect(() => {
+    if (!switchNotice) return;
+    const timer = setTimeout(() => setSwitchNotice(null), 7000);
+    return () => clearTimeout(timer);
+  }, [switchNotice]);
+  const say = (text: string) => {
+    setLandingToast(text);
+    setTimeout(() => setLandingToast(null), 6000);
+  };
+  // Web: a plan chosen on the website is paid for once the creator is signed in and on Home
+  const [billing, setBilling] = useState(false);
+  React.useEffect(() => {
+    if (Platform.OS !== 'web' || currentScreen !== 'dashboard') return;
+    void getCurrentSession()
+      .then(async (session) => {
+        if (!session) return;
+        const choice = takePlanChoice(window.localStorage);
+        if (choice) {
+          setLandingToast('Opening the payment page…');
+          const problem = await openCheckout(choice, payDeps, window.localStorage);
+          if (problem) say(problem);
+        }
+        setBilling(await hasBilling(session.user.id, getSupabase() as unknown as BillingClient));
+      })
+      .catch(() => undefined);
+  }, [currentScreen]);
   React.useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const choice = readPlanChoice(window.location.search);
+    if (choice) {
+      keepPlanChoice(choice, window.localStorage);
+      window.history.replaceState(null, '', stripPlanChoice(window.location.pathname + window.location.search + window.location.hash));
+    }
     const params = parseLandingParams(window.location.search);
     if (!hasLandingParams(params)) return;
     rememberReferral(params.ref, localReferralStore);
     const here = window.location.pathname + window.location.search + window.location.hash;
     window.history.replaceState(null, '', stripLandingParams(here, params));
-    const text = landingNotice(params);
+    const paid = !!(params.payment || params.cancelled) && takeCheckoutStarted(window.localStorage);
+    const text = landingNotice(params, PAYMENTS_ENABLED || paid);
     if (text) {
       setLandingToast(text);
       setTimeout(() => setLandingToast(null), 4500);
     }
     // The plan arrives through the billing webhook, a moment after checkout: look again a few times
     if (params.payment === 'success') {
+      if (paid) void getCurrentSession().then((session) => session && apiClient.post('/api/payments/stripe/sync')).catch(() => undefined);
       [0, 4000, 10000].forEach((delay) =>
         setTimeout(() => {
           void planSync.refresh();
@@ -1070,7 +1161,9 @@ export default function App() {
     if ((fontsLoaded || fontError) && !showSplash) NativeSplash.hide();
   }, [fontsLoaded, fontError, showSplash]);
 
-  Object.assign(kept, { showSplash, currentScreen, previousScreen, teaching, connectedPlatforms, userPersona, userProfile });
+  // Not once the owner has moved on: a last draw of the old page must not put its profile back
+  const drawnFor = React.useRef(getDrawing()).current;
+  if (drawnFor === getDrawing()) Object.assign(kept, { showSplash, currentScreen, previousScreen, teaching, connectedPlatforms, userPersona, userProfile });
 
   // Hold on the brand background for the split second fonts take to load,
   // so text never flashes in the system font. On error, fall back gracefully.
@@ -1191,6 +1284,7 @@ export default function App() {
               onOpenCreateIdea={() => navigateTo('create')}
               onOpenScript={(title) => {
                 setSelectedIdeaTitle(title);
+                setOpenedScript(undefined);
                 navigateTo('script');
               }}
               onOpenIdeaAngle={() => navigateTo('content-angle')}
@@ -1225,15 +1319,17 @@ export default function App() {
                 if (title) setSelectedIdeaTitle(title);
                 navigateTo('idea-detail');
               }}
-              onOpenPostComposer={(title, platform) => {
+              onOpenPostComposer={(title, platform, caption) => {
                 if (title) setComposerIdeaTitle(title);
-                setComposerIdeaGoal(null);
+                // A saved draft opens with everything that was written
+                setComposerIdeaGoal(caption ? { caption } : null);
                 setComposerIdeaPlatform(undefined); setComposerFilmStyle(undefined);
                 navigateTo('composer');
               }}
               onOpenIdeaAngle={() => navigateTo('content-angle')}
-              onOpenScript={(title) => {
+              onOpenScript={(title, saved) => {
                 if (title) setSelectedIdeaTitle(title);
+                setOpenedScript(saved);
                 navigateTo('script');
               }}
               onOpenCaption={(title) => {
@@ -1241,7 +1337,7 @@ export default function App() {
                 navigateTo('caption');
               }}
               onOpenRepurpose={(title?: string) => {
-                if (title) setSelectedIdeaTitle(title);
+                setRepurposeText(title ?? '');
                 setStudioVideo(undefined);
                 navigateTo('repurpose');
               }}
@@ -1464,6 +1560,7 @@ export default function App() {
                 navigateTo('voice-studio');
               }}
               ideaTitle={selectedIdeaTitle}
+              saved={openedScript?.title === selectedIdeaTitle ? openedScript : undefined}
               format={composerIdeaFormat}
               onBack={() => navigateTo(previousScreen ? previousScreen : 'create')}
               onLogout={handleLogout}
@@ -1514,7 +1611,7 @@ export default function App() {
             <RepurposeScreen
               tier={userProfile?.tier === 'pro' || userProfile?.tier === 'founding' ? 'pro' : 'free'}
               onSwitchToFree={() => requestTier('free')}
-              ideaTitle={selectedIdeaTitle}
+              ideaTitle={repurposeText}
               userProfile={userProfile}
               userPersona={userPersona}
               onTogglePersona={handleTogglePersona}
@@ -1601,6 +1698,7 @@ export default function App() {
             tier={userProfile?.tier === 'pro' || userProfile?.tier === 'founding' ? 'pro' : 'free'}
             onBack={() => navigateTo(previousScreen ? previousScreen : 'growth')}
             onOpenRepurpose={() => {
+              setRepurposeText('');
               setStudioVideo(undefined);
               navigateTo('repurpose');
             }}
@@ -1615,6 +1713,7 @@ export default function App() {
             }}
             onOpenScript={(prefillTitle) => {
               if (prefillTitle) setSelectedIdeaTitle(prefillTitle);
+              setOpenedScript(undefined);
               navigateTo('script');
             }}
             onOpenContentAngle={() => navigateTo('content-angle')}
@@ -1653,6 +1752,7 @@ export default function App() {
             }}
             onOpenScript={(prefillTitle) => {
               if (prefillTitle) setSelectedIdeaTitle(prefillTitle);
+              setOpenedScript(undefined);
               navigateTo('script');
             }}
             onOpenContentAngle={() => navigateTo('content-angle')}
@@ -1709,12 +1809,13 @@ export default function App() {
         onDeleteAccount: handleDeleteAccount,
         onTeachJarvis: startTeaching,
         refreshPlan: () => void planSync.refresh(),
+        ...(billing ? { onOpenBilling: () => void openBilling(payDeps).then((problem) => problem && say(problem)) } : {}),
         ...(PLANS_PAGE ? { onOpenPlans: () => navigateTo('jarvis-pro') } : {}),
       }}
     >
       <View style={styles.container} onStartShouldSetResponderCapture={() => { if (Platform.OS !== 'web') mascotActivity(); return false; }}>
         <StatusBar style={isDark() ? 'light' : 'dark'} />
-        <BrandToast message={connectNotice ?? planNotice ?? landingToast} />
+        <BrandToast message={switchNotice ?? connectNotice ?? planNotice ?? landingToast} />
         <ConsentBanner />
         {ageGate ? (
           <AgeGate
@@ -1730,6 +1831,7 @@ export default function App() {
           />
         ) : null}
 
+        <CreatorFrame show={inApp && !ageGate}>
         <View style={showSidebar ? styles.desktopRow : styles.fill}>
           {showSidebar && renderMenu()}
           <View style={styles.fill}>
@@ -1808,6 +1910,7 @@ export default function App() {
             </View>
           </View>
         </View>
+        </CreatorFrame>
 
         {railTab && pageColumn && sideGap >= RAIL_WIDTH + 24 && (
           <FloatingTabRail
