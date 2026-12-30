@@ -23,6 +23,8 @@ import { apiClient } from './src/api/apiClient';
 import { requestWelcome } from './src/api/welcome';
 import { ConsentBanner } from './src/components/consent/ConsentBanner';
 import { consentStore } from './src/consent/consentStore';
+import { DEMO_SCREENS_ENABLED } from './src/config/features';
+import { GrowthNumbersScreen } from './src/screens/GrowthNumbersScreen';
 import { ageConfirmationData, confirmAge, declineAge, needsAgeGate } from './src/compliance/age';
 import { AgeGate } from './src/components/AgeGate';
 import { getSupabase } from './src/auth/supabase';
@@ -38,7 +40,6 @@ import {
   rememberReferral,
   stripLandingParams,
 } from './src/api/landingParams';
-import { DEMO_SCREENS_ENABLED } from './src/config/features';
 import { requestTierChange } from './src/config/plan';
 import { resolveScreen, SIDEBAR_SCREEN } from './src/navigation/appNav';
 import { EMPTY_IDENTITY, profileFromUser } from './src/auth/profile';
@@ -63,7 +64,6 @@ import { CreateScreen } from './src/screens/CreateScreen';
 import { ScheduleScreen } from './src/screens/ScheduleScreen';
 import { JarvisProScreen } from './src/screens/JarvisProScreen';
 import { GrowthScreen } from './src/screens/GrowthScreen';
-import { GrowthNumbersScreen } from './src/screens/GrowthNumbersScreen';
 import { IdeaDetailScreen } from './src/screens/IdeaDetailScreen';
 import { PostComposerScreen } from './src/screens/PostComposerScreen';
 import { ContentAngleScreen } from './src/screens/ContentAngleScreen';
