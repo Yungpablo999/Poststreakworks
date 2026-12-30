@@ -976,6 +976,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
       </GlassCard>
       </>
       )}
+      {accountActions.onOpenBilling && !workingAs ? (
+        <GlassCard strong radius={22} padding={0} style={{ marginTop: 12 }}>
+          <LinkRow title="Billing" body="Change or cancel your plan, update your card, see bills" testID="billing" onPress={() => { tick(); accountActions.onOpenBilling?.(); }} />
+        </GlassCard>
+      ) : null}
 
       <Text style={styles.section}>Legal</Text>
       <GlassCard strong radius={22} padding={0}>
