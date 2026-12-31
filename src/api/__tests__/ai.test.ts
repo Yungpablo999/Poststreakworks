@@ -69,7 +69,7 @@ describe('wire contract', () => {
     expect(text).toBe('Hello there');
     expect(calls[0].path).toBe('/api/agent');
     expect(calls[0].options?.method).toBe('POST');
-    expect(calls[0].options?.body).toEqual({ message: 'hi', conversationHistory: [{ role: 'user', content: 'earlier' }] });
+    expect(calls[0].options?.body).toEqual({ message: 'hi', conversationHistory: [{ role: 'user', content: 'earlier' }], format: 'cards', timeZone: expect.any(String) });
     // the reply so far grows with each chunk and ends on the full text
     expect(seen.slice(0, 3)).toEqual(['Hel', 'Hello ', 'Hello there']);
     expect(seen[seen.length - 1]).toBe('Hello there');

@@ -25,7 +25,9 @@ import { MASCOT_IMAGES } from '../mascot/LiveMascot';
 import { ds } from '../../theme/colors';
 import { ReportAIButton } from '../ai/ReportAIButton';
 import { Markdown, MarkdownInline } from '../ai/Markdown';
-import { ask, closeJarvis, ideaTasks, openJarvis, replyText, resetJarvis, runTask, useJarvisChat, type ChatMessage, type GhostTask, type TaskStatus } from '../../jarvis/chat';
+import { JarvisCardView } from './JarvisCards';
+import { JarvisHistory } from './JarvisHistory';
+import { ask, closeJarvis, ideaTasks, openJarvis, replyText, resetJarvis, runTask, toggleHistory, useJarvisChat, type ChatMessage, type GhostTask, type TaskStatus } from '../../jarvis/chat';
 
 // Chat with Jarvis from anywhere. Jarvis answers; when there's something to
 // do (start a post, save a draft, open a page, check in) the answer has
@@ -119,7 +121,7 @@ export function JarvisChatPanel() {
 }
 
 function Chat({ docked, top }: { docked: boolean; top: number }) {
-  const { messages, thinking } = useJarvisChat();
+  const { messages, thinking, working, history } = useJarvisChat();
   const insets = useSafeAreaInsets();
   const mood = useHeadMood(thinking);
   const [text, setText] = useState('');
@@ -131,7 +133,7 @@ function Chat({ docked, top }: { docked: boolean; top: number }) {
   }, [messages.length, messages[messages.length - 1]?.text.length, thinking]);
 
   const send = (q = text) => {
-    if (!q.trim()) return;
+    if (!q.trim() || thinking) return; // keep what they typed until Jarvis is free
     ask(q);
     setText('');
   };
@@ -148,6 +150,11 @@ function Chat({ docked, top }: { docked: boolean; top: number }) {
           <Text style={styles.headTitle}>Jarvis</Text>
           <Text style={styles.headSub}>{thinking ? 'On it, writing your answer…' : mood === 'happy' ? 'Done! What next?' : 'Ask anything. Ghost does the jobs.'}</Text>
         </View>
+        <Pressable onPress={() => toggleHistory()} accessibilityRole="button" accessibilityLabel={history.open ? 'Back to the chat' : 'Your saved chats'} accessibilityState={{ expanded: history.open }} hitSlop={6} style={({ pressed }) => [styles.headBtn, pointer, history.open && { borderColor: ds.purple }, pressed && { opacity: 0.7 }]}>
+          <Svg width={17} height={17} viewBox="0 0 24 24" fill="none">
+            <Path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0" stroke={ds.text2} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+        </Pressable>
         {messages.length > 1 && (
           <Pressable onPress={resetJarvis} accessibilityRole="button" accessibilityLabel="Start a new chat" hitSlop={6} style={({ pressed }) => [styles.headBtn, pointer, pressed && { opacity: 0.7 }]}>
             <Svg width={17} height={17} viewBox="0 0 24 24" fill="none">
@@ -162,12 +169,14 @@ function Chat({ docked, top }: { docked: boolean; top: number }) {
         </Pressable>
       </View>
 
+      {history.open ? <JarvisHistory /> : (
       <ScrollView ref={scroll} style={styles.fill} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {messages.map((m, i) => (
           <Message key={m.id} m={m} last={i === messages.length - 1} onAsk={send} closeAfter={!docked} />
         ))}
-        {thinking && <Typing />}
+        {thinking && <Typing tool={working} />}
       </ScrollView>
+      )}
 
       <View style={[styles.inputRow, { paddingBottom: 12 + (docked ? 0 : insets.bottom) }]}>
         <TextInput
@@ -213,6 +222,7 @@ function Message({ m, last, onAsk, closeAfter }: { m: ChatMessage; last: boolean
         <JarvisOrb size={26} animated={last} />
       </View>
       <View style={styles.jBody}>
+        {(m.text.trim() || m.list || m.caption) ? (
         <View style={styles.jBubble}>
           <Markdown text={m.text} style={styles.jText} />
           {m.list && (
@@ -231,6 +241,10 @@ function Message({ m, last, onAsk, closeAfter }: { m: ChatMessage; last: boolean
             </View>
           )}
         </View>
+        ) : null}
+        {m.cards?.map((card, i) => (
+          <JarvisCardView key={`${m.id}-${i}`} id={`${m.id}-${i}`} card={card} onAsk={onAsk} renderTask={(t) => <TaskButton key={t.id} task={t} closeAfter={closeAfter} />} />
+        ))}
         <ReportAIButton surface="jarvis" align="left" content={replyText(m)} />
 
         {m.ideas?.map((idea, i) => (
@@ -270,7 +284,8 @@ function Message({ m, last, onAsk, closeAfter }: { m: ChatMessage; last: boolean
 
 // A job for Ghost: tap it and Ghost glides in, works, then shows it's done
 function TaskButton({ task, closeAfter }: { task: GhostTask; closeAfter: boolean }) {
-  const { tasks } = useJarvisChat();
+  const { tasks, taskErrors } = useJarvisChat();
+  const problem = taskErrors[task.id];
   const status: TaskStatus = tasks[task.id] ?? 'idle';
   const reduce = useReducedMotion();
   const fly = useSharedValue(0);
@@ -295,6 +310,7 @@ function TaskButton({ task, closeAfter }: { task: GhostTask; closeAfter: boolean
   const label = status === 'done' ? task.done : status === 'working' ? 'Ghost is on it…' : task.label;
 
   return (
+    <>
     <Pressable
       onPress={() => {
         if (Platform.OS !== 'web') Haptics.selectionAsync();
@@ -320,18 +336,28 @@ function TaskButton({ task, closeAfter }: { task: GhostTask; closeAfter: boolean
         </Svg>
       )}
     </Pressable>
+    {problem ? <Text style={styles.taskProblem} accessibilityLiveRegion="polite">{problem}</Text> : null}
+    </>
   );
 }
 
+const WORKING_ON: Record<string, string> = {
+  research_web: 'Checking what is happening now',
+  save_draft: 'Saving your draft',
+  update_draft: 'Updating your draft',
+  schedule_post: 'Getting your post ready',
+  check_in: 'Checking you in',
+};
+
 // While a reply is being written, Jarvis shows up big and busy: the agent at work
-function Typing() {
+function Typing({ tool }: { tool?: string | null }) {
   return (
     <Animated.View entering={FadeIn.duration(200)} style={styles.working} accessibilityLabel="Jarvis is writing" accessibilityLiveRegion="polite">
       <JarvisMascot size={104} mood="working" testID="jarvis-working-mascot" />
       <View style={styles.workingText}>
         <Text style={styles.workingTitle}>Jarvis is on it</Text>
         <View style={styles.typing}>
-          <Text style={styles.workingSub}>Writing your answer</Text>
+          <Text style={styles.workingSub}>{(tool && WORKING_ON[tool]) || 'Writing your answer'}</Text>
           {[0, 1, 2].map((i) => (
             <Dot key={i} i={i} />
           ))}
@@ -465,6 +491,7 @@ const styles = StyleSheet.create({
   taskDone: { backgroundColor: ds.greenBg, borderColor: 'rgba(21, 128, 61, 0.25)' },
   taskGhost: { width: 36, height: 36 },
   taskGhostImg: { width: '100%', height: '100%' },
+  taskProblem: { fontSize: 13.5, lineHeight: 19, color: '#B42318', fontWeight: '600', paddingHorizontal: 4 },
   taskText: { fontSize: 14.5, fontWeight: '800', color: ds.purple },
 
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
