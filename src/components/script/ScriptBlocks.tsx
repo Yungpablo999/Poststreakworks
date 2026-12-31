@@ -31,6 +31,32 @@ const tick = () => {
   if (Platform.OS !== 'web') Haptics.selectionAsync();
 };
 
+/** "45 seconds", "3 min", "3 min 20 sec" */
+export const spokenLength = (seconds: number) => {
+  if (seconds < 90) return `${seconds} seconds`;
+  const s = seconds % 60;
+  return `${Math.floor(seconds / 60)} min${s ? ` ${s} sec` : ''}`;
+};
+
+// ─── What to film ───────────────────────────────────────────────────────────
+export function ShotList({ shots }: { shots: { from: number; to: number; show: string; text: string }[] }) {
+  if (!shots.length) return null;
+  return (
+    <GlassCard strong radius={22} padding={16}>
+      <Text style={styles.tlTitle}>What to film</Text>
+      {shots.map((s) => (
+        <View key={`${s.from}-${s.to}-${s.show}`} style={styles.shot}>
+          <Text style={styles.shotTime}>{s.from}–{s.to}s</Text>
+          <View style={styles.shotBody}>
+            <Text style={styles.shotShow}>{s.show}</Text>
+            {!!s.text && <Text style={styles.shotText}>On screen: {s.text}</Text>}
+          </View>
+        </View>
+      ))}
+    </GlassCard>
+  );
+}
+
 // ─── Timeline ───────────────────────────────────────────────────────────────
 function Segment({ flex, color, onPress, label }: { flex: number; color: string; onPress: () => void; label: string }) {
   const f = useSharedValue(0);
@@ -58,7 +84,7 @@ export function ScriptTimeline({
       <View style={styles.tlHead}>
         <Text style={styles.tlTitle}>Your script</Text>
         <Animated.View key={total} entering={FadeIn.duration(200)}>
-          <Text style={styles.tlTotal}>About {total} seconds</Text>
+          <Text style={styles.tlTotal}>About {spokenLength(total)}</Text>
         </Animated.View>
       </View>
       <View style={styles.segs}>
@@ -231,6 +257,11 @@ export function ReadThrough({
 }
 
 const styles = StyleSheet.create({
+  shot: { flexDirection: 'row', gap: 12, marginTop: 12 },
+  shotTime: { width: 62, fontSize: 12.5, lineHeight: 19, fontWeight: '800', color: ds.purple },
+  shotBody: { flex: 1 },
+  shotShow: { fontSize: 14, lineHeight: 19, color: ds.ink },
+  shotText: { fontSize: 13, lineHeight: 18, color: ds.text2, marginTop: 2 },
   flex: { flex: 1 },
   tlHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tlTitle: { fontSize: 16, fontWeight: '800', color: ds.ink },

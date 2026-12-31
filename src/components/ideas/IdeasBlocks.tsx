@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Pressable, ScrollView, StyleSheet, Platform, ActivityIndicator } from 'react-native';
+import { View, Pressable, ScrollView, StyleSheet, Platform, ActivityIndicator, Linking } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -53,6 +53,7 @@ export function ChipRow({
                 onToggle(it.id);
               }}
               accessibilityRole="checkbox"
+              accessibilityLabel={it.label}
               accessibilityState={{ checked: on }}
               style={({ pressed }) => [
                 styles.chip,
@@ -161,6 +162,7 @@ export function TopPickCard({
               <Text style={styles.whyText}>{idea.why}</Text>
             </View>
           )}
+          {!!idea.trend && <TrendNote trend={idea.trend} />}
           <View style={styles.meta}>
             <View style={styles.metaChip}>
               <Text style={styles.metaText}>{idea.format}</Text>
@@ -196,6 +198,27 @@ export function TopPickCard({
   );
 }
 
+// ─── What is trending, and where we found it ────────────────────────────────
+const siteOf = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0];
+
+export function TrendNote({ trend }: { trend: NonNullable<FeedIdea['trend']> }) {
+  return (
+    <View style={styles.why}>
+      <Text style={styles.whyLabel}>TRENDING THIS WEEK</Text>
+      <Text style={styles.whyText}>{trend.topic}</Text>
+      {!!trend.whyNow && <Text style={styles.trendWhy}>{trend.whyNow}</Text>}
+      <Pressable
+        onPress={() => void Linking.openURL(trend.sourceUrl).catch(() => {})}
+        hitSlop={8}
+        accessibilityRole="link"
+        accessibilityLabel={`Read about ${trend.topic} on ${siteOf(trend.sourceUrl)}`}
+      >
+        <Text style={styles.trendSource}>Source: {siteOf(trend.sourceUrl)}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 // ─── Idea row ───────────────────────────────────────────────────────────────
 export function IdeaRow({ idea, saved, onUse, onSave }: { idea: FeedIdea; saved: boolean; onUse: () => void; onSave: () => void }) {
   return (
@@ -213,7 +236,7 @@ function IdeaRowInner({ idea, saved, onSave, hover }: { idea: FeedIdea; saved: b
         <View style={styles.flex}>
           <Text style={styles.rowTitle}>{idea.title}</Text>
           <Text style={styles.rowMeta} numberOfLines={1}>
-            {[idea.format, idea.bestTime].filter(Boolean).join(' · ')}
+            {[idea.trend ? `Trending this week (${siteOf(idea.trend.sourceUrl)})` : '', idea.format, idea.bestTime].filter(Boolean).join(' · ')}
           </Text>
         </View>
         <SaveButton saved={saved} onPress={onSave} />
@@ -443,6 +466,8 @@ const styles = StyleSheet.create({
   why: { marginTop: 12, padding: 12, borderRadius: 14, backgroundColor: 'rgba(237, 233, 254, 0.6)' },
   whyLabel: { fontSize: 10.5, fontWeight: '800', letterSpacing: 1, color: ds.purple },
   whyText: { fontSize: 13.5, lineHeight: 19, color: ds.ink, marginTop: 3, fontWeight: '600' },
+  trendWhy: { fontSize: 13, lineHeight: 18, color: ds.text2, marginTop: 3 },
+  trendSource: { fontSize: 12.5, fontWeight: '700', color: ds.purple, marginTop: 6 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
   metaChip: { paddingHorizontal: 10, height: 26, justifyContent: 'center', borderRadius: 999, backgroundColor: 'rgba(23, 20, 32, 0.05)' },
   metaText: { fontSize: 12, fontWeight: '700', color: ds.text2 },

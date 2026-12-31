@@ -17,6 +17,7 @@ import { Text, TextInput } from '../components/ui/AppText';
 import { useQueue } from '../hooks/useQueue';
 import { useDrafts } from '../hooks/useDrafts';
 import { draftTitle } from '../api/drafts';
+import { scriptFromDraft, type SavedScript } from '../api/aiScript';
 import { labelFor } from '../api/posts';
 import { getVoiceCloneSummary, getRepurposeAllowance, getDrafts, subscribeToDrafts, draftAgo } from '../data';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
@@ -118,9 +119,9 @@ interface CreateScreenProps {
   onOpenSchedule?: () => void;
   onOpenJarvisPro?: () => void;
   onOpenIdeaDetail?: (ideaTitle?: string) => void;
-  onOpenPostComposer?: (prefillTitle?: string, prefillPlatform?: string) => void;
+  onOpenPostComposer?: (prefillTitle?: string, prefillPlatform?: string, caption?: string) => void;
   onOpenIdeaAngle?: () => void;
-  onOpenScript?: (ideaTitle?: string) => void;
+  onOpenScript?: (ideaTitle?: string, saved?: SavedScript & { draftId: string }) => void;
   onOpenCaption?: (ideaTitle?: string) => void;
   onOpenRepurpose?: (ideaTitle?: string) => void;
   onOpenMessages?: () => void;
@@ -141,6 +142,8 @@ interface CreateScreenProps {
 }
 
 interface DraftItem {
+  /** What a saved draft holds; missing on the sample ones */
+  content?: string;
   id: string;
   title: string;
   platform: string;
@@ -272,7 +275,8 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
       platform: d.platforms.length > 0 ? labelFor(d.platforms[0]) : 'Draft',
       editedTime: draftAgo(Date.parse(d.updated_at) || Date.now()),
       imageSource: undefined,
-      isScript: false,
+      isScript: scriptFromDraft(d.content) !== null,
+      content: d.content,
     })),
     ...storeDrafts.map((d) => ({
       id: d.id,
@@ -391,10 +395,11 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
 
   const openDraft = (draft: DraftItem) => {
     setSelectedDraft(draft);
+    const script = draft.content ? scriptFromDraft(draft.content) : null;
     if (draft.isScript && onOpenScript) {
-      onOpenScript(draft.title);
+      onOpenScript(script?.title || draft.title, script ? { ...script, draftId: draft.id } : undefined);
     } else if (onOpenPostComposer) {
-      onOpenPostComposer(draft.title, draft.platform === 'Draft' ? undefined : draft.platform.toLowerCase());
+      onOpenPostComposer(draft.title, draft.platform === 'Draft' ? undefined : draft.platform.toLowerCase(), draft.content);
     } else if (onOpenIdeaDetail) {
       onOpenIdeaDetail(draft.title);
     } else {

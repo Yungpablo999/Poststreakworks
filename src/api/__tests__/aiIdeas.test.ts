@@ -96,3 +96,14 @@ describe('describeIdeasError', () => {
     expect(describeIdeasError(new AiEmptyError())).toBe(AI_MESSAGES.empty);
   });
 });
+
+describe('what is trending', () => {
+  const trend = { topic: 'Hybrid training', whyNow: 'People ask how to run and lift', sourceUrl: 'https://news.example/x' };
+  it('keeps a trend with a source people can open, and only then', () => {
+    const idea = { title: 'T', angle: 'A', hook: 'H' };
+    expect(cleanIdeas([{ ...idea, trend }])[0].trend).toEqual(trend);
+    for (const bad of [null, 'x', { ...trend, sourceUrl: 'javascript:alert(1)' }, { ...trend, topic: '' }]) {
+      expect(cleanIdeas([{ ...idea, trend: bad }])[0]).toEqual(idea);
+    }
+  });
+});
