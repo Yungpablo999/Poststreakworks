@@ -30,6 +30,9 @@ export interface CheckInStreak {
   countedToday?: boolean;
 }
 
+/** The day a check-in counts for, as the backend dates it (YYYY-MM-DD, Africa/Lagos) */
+const lagosDate = (now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(now);
+
 const mondayFirstIndex = (date: Date) => (date.getDay() + 6) % 7;
 
 function initialCheckInStreak(persona: Persona): CheckInStreak {
@@ -51,10 +54,11 @@ function initialCheckInStreak(persona: Persona): CheckInStreak {
 const checkInStore: Partial<Record<Persona, CheckInStreak>> = {};
 const checkInListeners = new Set<() => void>();
 
-// Real mode: once the signed-in creator's streak is loaded (src/api/streak.ts), it replaces the sample
-// data above. The backend counts days with a PUBLISHED post, so a tap on "check in" without a post only
-// fills today's dot and cheers; it never adds a streak day.
-let real: (CheckInStreak & { today: string }) | null = null;
+// Real mode: once the signed-in creator's days are loaded (src/api/streak.ts), they replace the sample
+// data above. The card counts days they checked in or posted. The posting streak, which only a PUBLISHED
+// post extends, is separate (getStreakState().snapshot).
+type RealCheckIns = CheckInStreak & { today: string; /** Every day shown as done, YYYY-MM-DD */ days?: string[] };
+let real: RealCheckIns | null = null;
 let realView: CheckInStreak | null = null;
 let localCheckInDay: string | null = null;
 
@@ -66,12 +70,11 @@ function rebuildRealView() {
   const local = localCheckInDay === real.today && !real.checkedInToday;
   const week = [...real.week];
   if (local) week[real.todayIndex] = true;
-  realView = { currentDays: real.currentDays, week, todayIndex: real.todayIndex, checkedInToday: real.checkedInToday || local, countedToday: real.checkedInToday };
+  const done = real.checkedInToday || local;
+  realView = { currentDays: real.currentDays + (local ? 1 : 0), week, todayIndex: real.todayIndex, checkedInToday: done, countedToday: done };
 }
 
-export function setRealCheckInStreak(snapshot: CheckInStreak & { today: string }): void;
-export function setRealCheckInStreak(snapshot: null): void;
-export function setRealCheckInStreak(snapshot: (CheckInStreak & { today: string }) | null): void {
+export function setRealCheckInStreak(snapshot: RealCheckIns | null): void {
   real = snapshot;
   if (!snapshot) localCheckInDay = null;
   rebuildRealView();
@@ -97,12 +100,27 @@ export function checkInToday(persona: Persona): CheckInStreak {
     react('checkIn');
     return realView!;
   }
+  // Tapped before the real days have loaded: keep the tick when they arrive
+  localCheckInDay = lagosDate(new Date());
   const week = [...current.week];
   week[current.todayIndex] = true;
   checkInStore[persona] = { ...current, week, checkedInToday: true, currentDays: current.currentDays + 1 };
   checkInListeners.forEach((listener) => listener());
   react('checkIn');
   return checkInStore[persona]!;
+}
+
+/** Takes today's tick back when the check-in could not be saved */
+export function undoCheckInToday(): void {
+  localCheckInDay = null;
+  for (const persona of Object.keys(checkInStore) as Persona[]) delete checkInStore[persona];
+  rebuildRealView();
+  checkInListeners.forEach((listener) => listener());
+}
+
+/** A demo-mode tap was never saved: it must not show as done once someone signs in */
+export function forgetUnsavedTap(): void {
+  if (!real) localCheckInDay = null;
 }
 
 export function subscribeToCheckIns(listener: () => void): () => void {
@@ -383,6 +401,7 @@ export function getCalendarMonth(persona: Persona, year: number, month: number):
   const startOffset = mondayFirstIndex(first);
   // Days before today that count toward the current run of check-ins
   const priorRun = streak.currentDays - ((streak.countedToday ?? streak.checkedInToday) ? 1 : 0);
+  const realDays = real?.days ? new Set(real.days) : null;
 
   const days: CalendarDay[] = [];
   for (let d = 1; d <= daysCount; d++) {
@@ -391,7 +410,8 @@ export function getCalendarMonth(persona: Persona, year: number, month: number):
     const isToday = diff === 0;
     const isPast = diff < 0;
 
-    const checkedIn = isToday ? streak.checkedInToday : isPast && (persona === 'returning' || hasRealCheckInStreak()) && -diff <= priorRun;
+    // The phone's today can be a day behind the backend's (late evening west of Lagos): show either
+    const checkedIn = isToday ? streak.checkedInToday || !!realDays?.has(dayKey(date)) : isPast && (realDays ? realDays.has(dayKey(date)) : (persona === 'returning' || hasRealCheckInStreak()) && -diff <= priorRun);
 
     const posts: CalendarPost[] = [];
     if (persona === 'returning') {

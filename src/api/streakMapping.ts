@@ -39,6 +39,30 @@ const mondayFirst = (ymd: string) => (new Date(toUtc(ymd)).getUTCDay() + 6) % 7;
 
 const count = (n: number | null | undefined) => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
 
+/**
+ * What the check-in card shows: every day the creator showed up, by checking in (GET /api/checkin) or by
+ * publishing a post. `currentDays` is the run of such days ending today, or yesterday while today is still
+ * open. The posting streak itself (posts only) stays in the StreakSnapshot.
+ */
+export function checkInView(posts: StreakSnapshot, lastPostDate: string | null, checkIns: readonly string[]): CheckInStreak & { today: string; days: string[] } {
+  const { today, todayIndex } = posts;
+  const days = new Set(checkIns.map((d) => d.slice(0, 10)).filter((d) => d <= today));
+  if (lastPostDate) for (let i = 0; i < posts.currentDays; i++) days.add(addDays(lastPostDate, -i));
+
+  let currentDays = 0;
+  for (let day = days.has(today) ? today : addDays(today, -1); days.has(day); day = addDays(day, -1)) currentDays++;
+  const monday = addDays(today, -todayIndex);
+  return {
+    today,
+    todayIndex,
+    currentDays,
+    week: Array.from({ length: 7 }, (_, i) => days.has(addDays(monday, i))),
+    checkedInToday: days.has(today),
+    countedToday: days.has(today),
+    days: Array.from(days),
+  };
+}
+
 export function mapStreakRow(row: StreakRow | null, now: Date = new Date()): StreakSnapshot {
   const today = watDate(now);
   const todayIndex = mondayFirst(today);

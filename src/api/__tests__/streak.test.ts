@@ -4,17 +4,18 @@ const mockSelect = jest.fn();
 const mockFrom = jest.fn();
 const mockGetSession = jest.fn();
 const mockPost = jest.fn();
+const mockGet = jest.fn();
 
 jest.mock('../../auth/supabase', () => ({
   getSupabase: () => ({ from: mockFrom, auth: { getSession: mockGetSession } }),
 }));
 jest.mock('../authFetch', () => ({
-  api: { post: (...args: unknown[]) => mockPost(...args) },
+  api: { post: (...args: unknown[]) => mockPost(...args), get: (...args: unknown[]) => mockGet(...args) },
 }));
 jest.mock('../../mascot/mascot', () => ({ react: jest.fn() }));
 
 import { getCheckInStreak, checkInToday, hasRealCheckInStreak } from '../../data';
-import { checkInAndSync, getStreakState, sendCheckIn, refreshStreak, refreshStreakIfStale, resetStreak, watDate } from '../streak';
+import { checkInAndSync, checkInSaved, getStreakState, isStreakFromAnotherDay, sendCheckIn, refreshStreak, refreshStreakIfStale, resetStreak, watDate } from '../streak';
 
 function mockRow(data: unknown, error: { message: string } | null = null) {
   mockMaybeSingle.mockResolvedValue({ data, error });
@@ -30,9 +31,15 @@ const yesterdayRow = (cur: number) => ({
   total_posts: cur,
 });
 
+const daysAgo = (n: number) => watDate(new Date(Date.now() - n * 86400000));
+const flush = async () => {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   resetStreak();
+  mockGet.mockResolvedValue({ success: true, dates: [] });
   mockGetSession.mockResolvedValue({ data: { session: { user: { id: 'u1' } } } });
 });
 
@@ -86,14 +93,14 @@ describe('refreshStreak', () => {
 });
 
 describe('check-in without a post', () => {
-  it('fills today and cheers but never adds a streak day', async () => {
+  it('counts today on the check-in card, and leaves the posting streak alone', async () => {
     mockRow(yesterdayRow(5));
     await refreshStreak();
     expect(getCheckInStreak('new')).toMatchObject({ currentDays: 5, checkedInToday: false });
     const after = checkInToday('new');
     expect(after.checkedInToday).toBe(true);
-    expect(after.currentDays).toBe(5);
-    expect(after.countedToday).toBe(false);
+    expect(after.currentDays).toBe(6);
+    expect(getStreakState().snapshot).toMatchObject({ currentDays: 5, checkedInToday: false });
     expect(mockPost).not.toHaveBeenCalled();
   });
 
@@ -122,7 +129,7 @@ describe('check-in (separate from a post day)', () => {
     expect(await sendCheckIn()).toEqual({ ok: false, error: 'Request failed with status 404' });
   });
 
-  it('a signed-in tap cheers locally, sends the check-in once, and adds no streak day', async () => {
+  it('a signed-in tap shows at once, is sent once, and adds no posting day', async () => {
     mockRow(yesterdayRow(5));
     await refreshStreak();
     mockPost.mockResolvedValue({ success: true });
@@ -132,12 +139,14 @@ describe('check-in (separate from a post day)', () => {
     expect(mockPost).toHaveBeenCalledWith('/api/checkin', {});
     const s = getCheckInStreak('new');
     expect(s.checkedInToday).toBe(true);
-    expect(s.countedToday).toBe(false);
-    expect(s.currentDays).toBe(5);
+    expect(s.currentDays).toBe(6);
+    expect(getStreakState().snapshot?.currentDays).toBe(5);
   });
 
-  it('signed out or demo mode stays fully local', () => {
+  it('signed out or demo mode stays fully local', async () => {
+    mockGetSession.mockResolvedValue({ data: { session: null } });
     checkInAndSync('new');
+    await flush();
     expect(mockPost).not.toHaveBeenCalled();
     expect(getCheckInStreak('new').checkedInToday).toBe(true);
   });
@@ -148,5 +157,106 @@ describe('check-in (separate from a post day)', () => {
     mockPost.mockRejectedValue(new Error('offline'));
     expect(() => checkInAndSync('new')).not.toThrow();
     await Promise.resolve();
+  });
+});
+
+describe('check-ins are kept', () => {
+  it('a check-in from before the app was closed is still ticked, with no post at all', async () => {
+    mockRow(null);
+    mockGet.mockResolvedValue({ dates: [daysAgo(0), daysAgo(1), daysAgo(2)] });
+    await refreshStreak();
+    expect(mockGet).toHaveBeenCalledWith('/api/checkin');
+    expect(getCheckInStreak('new')).toMatchObject({ checkedInToday: true, currentDays: 3 });
+    expect(getStreakState().snapshot?.currentDays).toBe(0);
+  });
+
+  it('check-in days and posting days join into one run on the card', async () => {
+    mockRow({ current_streak: 2, longest_streak: 2, last_post_date: daysAgo(1), total_posts: 2 }); // yesterday and the day before
+    mockGet.mockResolvedValue({ dates: [daysAgo(0), daysAgo(3)] });
+    await refreshStreak();
+    expect(getCheckInStreak('new').currentDays).toBe(4);
+  });
+
+  it('a gap ends the run', async () => {
+    mockRow(null);
+    mockGet.mockResolvedValue({ dates: [daysAgo(0), daysAgo(2)] });
+    await refreshStreak();
+    expect(getCheckInStreak('new').currentDays).toBe(1);
+  });
+
+  it('keeps the check-ins it already had when reading them fails', async () => {
+    mockRow(null);
+    mockGet.mockResolvedValue({ dates: [daysAgo(0)] });
+    await refreshStreak();
+    mockGet.mockRejectedValue(new Error('offline'));
+    await refreshStreak();
+    expect(getCheckInStreak('new').checkedInToday).toBe(true);
+  });
+
+  it('a tap before the streak has loaded is still sent for a signed-in creator', async () => {
+    mockRow(null);
+    mockPost.mockResolvedValue({ success: true });
+    checkInAndSync('new');
+    await flush();
+    expect(mockPost).toHaveBeenCalledWith('/api/checkin', {});
+  });
+
+  it('a tap while the first load is on its way keeps its tick, even when that load read the days before it', async () => {
+    let row!: (v: unknown) => void;
+    mockRow(null);
+    mockMaybeSingle.mockReturnValue(new Promise((r) => (row = r)));
+    mockPost.mockResolvedValue({ success: true });
+    const loading = refreshStreak();
+    checkInAndSync('new');
+    row({ data: null, error: null });
+    await loading;
+    expect(getCheckInStreak('new').checkedInToday).toBe(true);
+  });
+
+  it('yesterday\'s tick is not today\'s: the days are read again after midnight', async () => {
+    mockRow(null);
+    await refreshStreak();
+    expect(isStreakFromAnotherDay()).toBe(false);
+    expect(isStreakFromAnotherDay(new Date(Date.now() + 86400000))).toBe(true);
+  });
+
+  it('whoever offered the tap can learn whether it saved', async () => {
+    mockRow(null);
+    await refreshStreak();
+    mockPost.mockResolvedValue({ success: true });
+    checkInAndSync('new');
+    expect(await checkInSaved()).toEqual({ ok: true });
+  });
+
+  it('tries again once, then takes the tick back and says so', async () => {
+    jest.useFakeTimers();
+    try {
+      mockRow(null);
+      await refreshStreak();
+      mockPost.mockRejectedValue(new Error('offline'));
+      checkInAndSync('new');
+      await flush();
+      expect(getCheckInStreak('new').checkedInToday).toBe(true);
+      jest.runAllTimers();
+      await flush();
+      expect(mockPost).toHaveBeenCalledTimes(2);
+      expect(getCheckInStreak('new').checkedInToday).toBe(false);
+      expect(getStreakState().checkInError).toMatch(/didn't save/i);
+      mockPost.mockResolvedValue({ success: true });
+      checkInAndSync('new');
+      await flush();
+      expect(getStreakState().checkInError).toBeNull();
+      expect(getCheckInStreak('new').checkedInToday).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('an answer for the last creator never lands on the next one', async () => {
+    mockRow(todayRow(9));
+    const loading = refreshStreak();
+    resetStreak();
+    await loading;
+    expect(hasRealCheckInStreak()).toBe(false);
   });
 });
