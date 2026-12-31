@@ -2,6 +2,7 @@ import { ApiError } from './authFetch';
 import { AiConsentDeclinedError, aiAuthFetch as realAuthFetch } from './aiFetch';
 import type { AuthFetch } from './createAuthFetch';
 import { createEventReader, type JarvisCard } from './jarvis';
+import { deviceZone } from '../utils/dayZone';
 
 // Jarvis on the real backend (no UI in here). Same Bearer auth as everything else (src/api/authFetch.ts).
 //
@@ -225,15 +226,6 @@ export interface AgentTurn {
   content: string;
 }
 
-/** The phone's own time zone, so "tomorrow at 6" means the creator's 6 */
-function deviceTimeZone(): string | undefined {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** The route keeps the last 20; sending less keeps requests small */
 export const AGENT_HISTORY_LIMIT = 12;
 
@@ -266,7 +258,7 @@ export async function askJarvis(
   if (!m) throw new AiInputError(AI_MESSAGES.noTopic);
   const res = await deps.authFetch('/api/agent', {
     method: 'POST',
-    body: { message: m, conversationHistory: trimHistory(history), format: 'cards', timeZone: deviceTimeZone(), ...(opts.chatId ? { chatId: opts.chatId } : {}) },
+    body: { message: m, conversationHistory: trimHistory(history), format: 'cards', timeZone: deviceZone() /* so "tomorrow at 6" means the creator's 6 */, ...(opts.chatId ? { chatId: opts.chatId } : {}) },
     headers: { Accept: 'application/x-ndjson, text/plain' },
     signal: opts.signal,
   });

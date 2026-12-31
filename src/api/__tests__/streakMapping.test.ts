@@ -1,6 +1,9 @@
-import { addDays, mapStreakRow, watDate } from '../streakMapping';
+import { addDays, checkInView, mapStreakRow } from '../streakMapping';
+import { setDayZone } from '../../utils/dayZone';
 
-// 2026-11-18 is a Wednesday (WAT). 12:00 UTC is 13:00 in Lagos.
+// 2026-11-18 is a Wednesday.
+beforeEach(() => setDayZone({ timezone: 'Europe/London' }));
+afterAll(() => setDayZone(null));
 const NOW = new Date('2026-11-18T12:00:00Z');
 const row = (last: string | null, cur = 3, longest = 9, total = 20) => ({
   current_streak: cur,
@@ -9,11 +12,11 @@ const row = (last: string | null, cur = 3, longest = 9, total = 20) => ({
   total_posts: total,
 });
 
-describe('watDate', () => {
-  it('uses the Lagos calendar day, not UTC', () => {
-    expect(watDate(new Date('2026-11-17T23:30:00Z'))).toBe('2026-11-18'); // 00:30 in Lagos
-    expect(watDate(new Date('2026-11-18T22:59:00Z'))).toBe('2026-11-18');
-    expect(watDate(new Date('2026-11-18T23:00:00Z'))).toBe('2026-11-19');
+describe('days', () => {
+  it('late on a Tuesday evening in London is still Tuesday on the check-in row', () => {
+    const lateTuesday = new Date('2026-12-29T23:30:00Z');
+    const card = checkInView(mapStreakRow(null, lateTuesday), null, ['2026-12-28', '2026-12-29']);
+    expect(card).toMatchObject({ today: '2026-12-29', todayIndex: 1, checkedInToday: true, currentDays: 2 });
   });
   it('adds days across month ends', () => {
     expect(addDays('2026-11-30', 1)).toBe('2026-12-01');

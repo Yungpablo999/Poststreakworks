@@ -1,6 +1,7 @@
 import { NICHES } from '../config/niches';
 import { react } from '../mascot/mascot';
 import { FREE_REPURPOSES_PER_WEEK } from '../config/features';
+import { dayIn } from '../utils/dayZone';
 
 // Single place screens get their data from.
 //
@@ -30,9 +31,6 @@ export interface CheckInStreak {
   /** True when today already counts toward `currentDays` (a real post today). Defaults to checkedInToday. */
   countedToday?: boolean;
 }
-
-/** The day a check-in counts for, as the backend dates it (YYYY-MM-DD, Africa/Lagos) */
-const lagosDate = (now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(now);
 
 const mondayFirstIndex = (date: Date) => (date.getDay() + 6) % 7;
 
@@ -102,7 +100,7 @@ export function checkInToday(persona: Persona): CheckInStreak {
     return realView!;
   }
   // Tapped before the real days have loaded: keep the tick when they arrive
-  localCheckInDay = lagosDate(new Date());
+  localCheckInDay = dayIn(new Date());
   const week = [...current.week];
   week[current.todayIndex] = true;
   checkInStore[persona] = { ...current, week, checkedInToday: true, currentDays: current.currentDays + 1 };

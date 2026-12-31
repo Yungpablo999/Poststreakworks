@@ -12,10 +12,13 @@ jest.mock('../../auth/supabase', () => ({
 jest.mock('../authFetch', () => ({
   api: { post: (...args: unknown[]) => mockPost(...args), get: (...args: unknown[]) => mockGet(...args) },
 }));
+const mockSyncZone = jest.fn(async () => undefined);
+jest.mock('../accountZone', () => ({ syncDayZone: () => mockSyncZone(), forgetDayZone: jest.fn() }));
 jest.mock('../../mascot/mascot', () => ({ react: jest.fn() }));
 
 import { getCheckInStreak, checkInToday, hasRealCheckInStreak } from '../../data';
-import { checkInAndSync, checkInSaved, getStreakState, isStreakFromAnotherDay, sendCheckIn, refreshStreak, refreshStreakIfStale, resetStreak, watDate } from '../streak';
+import { checkInAndSync, checkInSaved, getStreakState, isStreakFromAnotherDay, sendCheckIn, refreshStreak, refreshStreakIfStale, resetStreak } from '../streak';
+import { dayIn, setDayZone } from '../../utils/dayZone';
 
 function mockRow(data: unknown, error: { message: string } | null = null) {
   mockMaybeSingle.mockResolvedValue({ data, error });
@@ -23,15 +26,15 @@ function mockRow(data: unknown, error: { message: string } | null = null) {
   mockSelect.mockReturnValue({ eq: mockEq });
   mockFrom.mockReturnValue({ select: mockSelect });
 }
-const todayRow = (cur: number) => ({ current_streak: cur, longest_streak: cur, last_post_date: watDate(new Date()), total_posts: cur });
+const todayRow = (cur: number) => ({ current_streak: cur, longest_streak: cur, last_post_date: dayIn(new Date()), total_posts: cur });
 const yesterdayRow = (cur: number) => ({
   current_streak: cur,
   longest_streak: cur,
-  last_post_date: watDate(new Date(Date.now() - 86400000)),
+  last_post_date: dayIn(new Date(Date.now() - 86400000)),
   total_posts: cur,
 });
 
-const daysAgo = (n: number) => watDate(new Date(Date.now() - n * 86400000));
+const daysAgo = (n: number) => dayIn(new Date(Date.now() - n * 86400000));
 const flush = async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 };
@@ -199,6 +202,23 @@ describe('check-ins are kept', () => {
     checkInAndSync('new');
     await flush();
     expect(mockPost).toHaveBeenCalledWith('/api/checkin', {});
+  });
+
+  it('counts days in the zone the backend answers with, and tells it the zone before a first check-in', async () => {
+    const order: string[] = [];
+    mockSyncZone.mockImplementation(async () => { order.push('zone'); setDayZone({ timezone: 'Pacific/Kiritimati' }); return undefined; });
+    mockPost.mockImplementation(async (path: string) => { order.push(path); return {}; });
+    mockRow(null);
+    try {
+      checkInAndSync('new');
+      await flush();
+      expect(order.slice(0, 2)).toEqual(['zone', '/api/checkin']);
+      await refreshStreak();
+      expect(getStreakState().snapshot?.today).toBe(new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Kiritimati' }).format(new Date()));
+    } finally {
+      setDayZone(null);
+      mockSyncZone.mockImplementation(async () => undefined);
+    }
   });
 
   it('a tap while the first load is on its way keeps its tick, even when that load read the days before it', async () => {

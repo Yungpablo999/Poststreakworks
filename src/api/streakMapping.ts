@@ -1,11 +1,12 @@
 import type { CheckInStreak } from '../data';
+import { dayIn } from '../utils/dayZone';
 
 // Pure mapping from the backend's `user_streaks` row to what the check-in card shows.
 //
 // What the backend counts (poststreak-web src/lib/streak.ts): a streak day is a day with a
-// PUBLISHED post, not a check-in. `last_post_date` is the last such day, in WAT (Africa/Lagos),
-// and `current_streak` is the run of consecutive days ending there. The stored number goes
-// stale if no post happens: the backend only resets it on the next post, so a run whose
+// PUBLISHED post, not a check-in. `last_post_date` is the last such day, in the account's own
+// time zone (src/utils/dayZone.ts), and `current_streak` is the run of consecutive days ending
+// there. The stored number goes stale if no post happens: the backend only resets it on the next post, so a run whose
 // last day is before yesterday is shown as 0 here.
 
 export const STREAK_COLUMNS = 'current_streak, longest_streak, last_post_date, total_posts';
@@ -20,13 +21,8 @@ export interface StreakRow {
 export interface StreakSnapshot extends CheckInStreak {
   longestDays: number;
   totalPosts: number;
-  /** The WAT date (YYYY-MM-DD) this snapshot is for */
+  /** The date (YYYY-MM-DD) this snapshot is for, in the account's time zone */
   today: string;
-}
-
-/** A date as the backend counts it: YYYY-MM-DD in Africa/Lagos */
-export function watDate(now: Date): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(now);
 }
 
 const toUtc = (ymd: string) => {
@@ -64,7 +60,7 @@ export function checkInView(posts: StreakSnapshot, lastPostDate: string | null, 
 }
 
 export function mapStreakRow(row: StreakRow | null, now: Date = new Date()): StreakSnapshot {
-  const today = watDate(now);
+  const today = dayIn(now);
   const todayIndex = mondayFirst(today);
   const last = row?.last_post_date ? row.last_post_date.slice(0, 10) : null;
   const postedToday = last === today;
