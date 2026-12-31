@@ -4,7 +4,7 @@ import type { AuthFetch } from './createAuthFetch';
 // Every request that sends the creator's words to our AI partners goes through here, so the
 // app stores' rule holds everywhere: ask first (src/config/consent.ts), and send nothing if they say no.
 
-export const AI_CONSENT_MESSAGE = 'AI is switched off. Turn it on in Settings, under Privacy, to use this.';
+export const AI_CONSENT_MESSAGE = "This needs your OK to use AI. Try again and tap Continue when you're ready.";
 
 export class AiConsentDeclinedError extends Error {
   constructor() {
