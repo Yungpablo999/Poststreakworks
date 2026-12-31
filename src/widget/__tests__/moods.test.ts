@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { MILESTONE_DAYS } from '../../streak/milestones';
-import { watDate, addDays } from '../../api/streakMapping';
+import { addDays } from '../../api/streakMapping';
+import { dayIn, setDayZone } from '../../utils/dayZone';
 import { planWidget, widgetFace } from '../moods';
 
 const at = (h: number, day = 22) => new Date(2026, 11, day, h, 30);
-const streak = (currentDays: number, countedToday: boolean, now: Date, totalPosts = 40) => ({ currentDays, countedToday, today: watDate(now), totalPosts });
+const streak = (currentDays: number, countedToday: boolean, now: Date, totalPosts = 40) => ({ currentDays, countedToday, today: dayIn(now), totalPosts });
 
 describe('the ghost through the day', () => {
   it.each([[8, 'wave'], [14, 'idea'], [20, 'determined']])('not posted yet, %i:30 → %s', (h, art) => {
@@ -63,11 +64,21 @@ describe('the plan for the next days', () => {
     }
     expect(plan.length).toBeLessThan(20);
   });
+  it('turns to the new day at midnight in the account\'s own time zone', () => {
+    setDayZone({ timezone: 'America/New_York' });
+    try {
+      const now = new Date('2026-12-29T20:00:00Z');
+      const plan = planWidget(streak(12, true, now), now);
+      expect(plan.map((p) => p.date.toISOString())).toContain('2026-12-30T05:00:00.000Z');
+    } finally {
+      setDayZone(null);
+    }
+  });
   it('drops the number once a whole streak day has gone by with no post it knows of', () => {
     const now = at(8);
     const s = streak(12, true, now);
     for (const { date, face } of planWidget(s, now)) {
-      const alive = watDate(date) <= addDays(s.today, 1);
+      const alive = dayIn(date) <= addDays(s.today, 1);
       expect(face.title).toBe(alive ? '12 days' : 'Hey, you!');
     }
     expect(planWidget(s, now).at(-1)!.face.title).toBe('Hey, you!');

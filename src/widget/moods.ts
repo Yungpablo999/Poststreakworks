@@ -1,4 +1,5 @@
-import { addDays, watDate, type StreakSnapshot } from '../api/streakMapping';
+import { addDays, type StreakSnapshot } from '../api/streakMapping';
+import { dayIn, dayStart } from '../utils/dayZone';
 import { MILESTONE_DAYS, nextMilestone, type MilestoneDay } from '../streak/milestones';
 
 // What the home-screen widget says and shows, and when it changes. Pure: no phone code here.
@@ -60,7 +61,7 @@ type Streak = Pick<StreakSnapshot, 'currentDays' | 'countedToday' | 'today' | 't
 
 /** The widget at one moment, from the last streak the app knew about */
 export function widgetFace(s: Streak, at: Date): WidgetFace {
-  const today = watDate(at);
+  const today = dayIn(at);
   const last = s.currentDays > 0 ? (s.countedToday ? s.today : addDays(s.today, -1)) : null;
   const posted = last === today;
   if (last === null || (!posted && last !== addDays(today, -1))) {
@@ -99,8 +100,8 @@ export function planWidget(s: Streak, now: Date): { date: Date; face: WidgetFace
   const times = [now];
   for (let d = 0; d <= 3; d++) {
     for (const hour of Object.values(MOOD_HOURS)) times.push(new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, hour));
-    // The streak's own day ends at midnight in Lagos (UTC+1, no clock changes)
-    times.push(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + d, 23)));
+    // The streak's own day ends at midnight in the account's time zone, which can differ from the phone's
+    times.push(dayStart(addDays(dayIn(now), d + 1)));
   }
   const plan: { date: Date; face: WidgetFace }[] = [];
   for (const date of times.filter((t) => t >= now).sort((a, b) => a.getTime() - b.getTime())) {

@@ -2,7 +2,9 @@ import { api } from './authFetch';
 import { getSupabase } from '../auth/supabase';
 import { activeCreator } from '../creators/activeCreator';
 import { checkInToday, getCheckInStreak, hasRealCheckInStreak, setRealCheckInStreak, undoCheckInToday, forgetUnsavedTap, type CheckInStreak, type Persona } from '../data';
-import { checkInView, mapStreakRow, STREAK_COLUMNS, watDate, type StreakRow, type StreakSnapshot } from './streakMapping';
+import { forgetDayZone, syncDayZone } from './accountZone';
+import { checkInView, mapStreakRow, STREAK_COLUMNS, type StreakRow, type StreakSnapshot } from './streakMapping';
+import { dayIn } from '../utils/dayZone';
 
 export * from './streakMapping';
 
@@ -49,6 +51,7 @@ export function resetStreak() {
   lastLoadedAt = 0;
   run++;
   checkInDays = [];
+  forgetDayZone();
   setState(EMPTY);
   setRealCheckInStreak(null);
   undoCheckInToday(); // a tap made before signing in is not the next creator's
@@ -83,7 +86,7 @@ export function refreshStreak(): Promise<void> {
   inFlight = (async () => {
     try {
       const row = await fetchStreakRow();
-      const days = await fetchCheckInDays();
+      const [days] = await Promise.all([fetchCheckInDays(), syncDayZone()]);
       if (mine !== run) return;
       checkInDays = days;
       const snapshot = mapStreakRow(row);
@@ -100,7 +103,7 @@ export function refreshStreak(): Promise<void> {
 }
 
 /** True once the day has changed since the streak was loaded: yesterday's tick must not hide today's button */
-export const isStreakFromAnotherDay = (now: Date = new Date()): boolean => state.snapshot !== null && state.snapshot.today !== watDate(now);
+export const isStreakFromAnotherDay = (now: Date = new Date()): boolean => state.snapshot !== null && state.snapshot.today !== dayIn(now);
 
 /** Refreshes unless it was loaded in the last `maxAgeMs` (screens call this on mount) */
 export function refreshStreakIfStale(maxAgeMs = 60_000): Promise<void> {
@@ -136,6 +139,7 @@ async function saveCheckIn(): Promise<CheckInSyncResult> {
       forgetUnsavedTap();
       return { ok: true };
     } // demo mode: nothing to save it to
+    await syncDayZone(); // a new creator's first check-in lands on their own day
   }
   if (mine !== run) return { ok: true }; // a tap for the last creator is never saved under the next one
   let result = await sendCheckIn();
