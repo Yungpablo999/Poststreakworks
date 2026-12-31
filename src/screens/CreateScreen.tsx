@@ -18,7 +18,7 @@ import { useQueue } from '../hooks/useQueue';
 import { useDrafts } from '../hooks/useDrafts';
 import { draftTitle } from '../api/drafts';
 import { labelFor } from '../api/posts';
-import { getVoiceCloneSummary, getRepurposeAllowance, getDrafts, subscribeToDrafts, draftAgo } from '../data';
+import { getVoiceCloneSummary, getDrafts, subscribeToDrafts, draftAgo } from '../data';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { FloatingTabBar, TabType } from '../components/FloatingTabBar';
@@ -32,7 +32,7 @@ import { GlassBackdrop } from '../components/glass/GlassBackdrop';
 import { FitLines } from '../components/ui/FitLines';
 import { IdeaHeroCard } from '../components/create/IdeaHeroCard';
 import { usePlatforms } from '../hooks/usePlatforms';
-import { ToolTile, GlassRow, AllowanceMeter, DraftRow, DraftsEmpty, VoiceStudioProCard, VoiceStudioCard, UnlimitedChip, ProTag } from '../components/create/CreateBlocks';
+import { ToolTile, GlassRow, DraftRow, DraftsEmpty, VoiceStudioProCard, VoiceStudioCard, ProTag } from '../components/create/CreateBlocks';
 import { ds } from '../theme/colors';
 import { useStripPad } from '../components/glass/dialog';
 import { isHiddenScreen, PAYMENTS_ENABLED } from '../config/features';
@@ -255,9 +255,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
   const isNewUser = (userPersona || userProfile?.userPersona || 'new') === 'new';
   const schedule = useQueue(isNewUser ? 'new' : 'returning').summary;
   const isPro = tier === 'pro';
-  const repurpose = getRepurposeAllowance(isNewUser ? 'new' : 'returning', 'free');
   const voice = getVoiceCloneSummary(isNewUser ? 'new' : 'returning');
-  const repurposesLeft = Math.max(0, (repurpose.weeklyLimit ?? 0) - repurpose.usedThisWeek);
   const [activeTab, setActiveTab] = useState<TabType>('create');
   const [drafts, setDrafts] = useState<DraftItem[]>(INITIAL_DRAFTS);
   // Drafts saved from Script / the composer (shared store) come first
@@ -385,7 +383,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
     if (onOpenRepurpose) {
-      onOpenRepurpose('3 mistakes new creators make');
+      onOpenRepurpose();
     }
   };
 
@@ -605,7 +603,6 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
               title="Repurpose"
               subtitle="Turn an idea, a video or a link into more posts"
               onPress={openRepurpose}
-              extra={isPro ? <UnlimitedChip /> : <AllowanceMeter left={repurposesLeft} limit={repurpose.weeklyLimit ?? 0} />}
               icon={
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
                   <Path d="M21 2v6h-6M3 12a9 9 0 0115-6.7L21 8M3 22v-6h6M21 12a9 9 0 01-15 6.7L3 16" stroke={ds.purple} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" />
@@ -653,7 +650,7 @@ export const CreateScreen: React.FC<CreateScreenProps> = ({
                 }
               />
             )}
-            {onOpenAutopilot && (
+            {onOpenAutopilot && !isHiddenScreen('autopilot') && (
               <GlassRow
                 title="Autopilot"
                 subtitle="Pick topics and let Jarvis write your posts"

@@ -105,7 +105,8 @@ export function autoModeProblem(c: Pick<AutopilotConfig, 'platforms' | 'mode'>, 
 export const AUTOPILOT_MESSAGES = {
   signedOut: 'Your session has expired. Sign in again.',
   tooFast: 'Too many tries. Wait a minute and try again.',
-  capReached: "You've used today's AI allowance. It resets at midnight (WAT).",
+  capReached: "You've used today's AI allowance. It resets at midnight.",
+  creditsUsed: "You've used this month's AI credits. They reset on the 1st.",
   unavailable: "Couldn't check your AI allowance. Try again in a moment.",
   network: "Couldn't reach PostStreak. Check your connection and try again.",
   generic: "Couldn't do that. Try again in a moment.",
@@ -116,9 +117,13 @@ export function describeAutopilotError(e: unknown): string {
   if (e instanceof ApiError) {
     const body = (e.body ?? {}) as { error?: unknown; code?: unknown };
     if (e.status === 401) return AUTOPILOT_MESSAGES.signedOut;
-    if (e.status === 429) return body.code === 'ai_daily_cap' ? AUTOPILOT_MESSAGES.capReached : AUTOPILOT_MESSAGES.tooFast;
+    if (e.status === 429) {
+      if (body.code === 'credits_exhausted') return AUTOPILOT_MESSAGES.creditsUsed;
+      return body.code === 'ai_daily_cap' ? AUTOPILOT_MESSAGES.capReached : AUTOPILOT_MESSAGES.tooFast;
+    }
     if (e.status === 503 && body.code === 'ai_quota_unavailable') return AUTOPILOT_MESSAGES.unavailable;
-    if (e.status === 400 && typeof body.error === 'string' && body.error.trim()) return body.error.trim();
+    // The server's own sentence: a missing setup step, or the plan autopilot needs
+    if ((e.status === 400 || body.code === 'autopilot_plan_required') && typeof body.error === 'string' && body.error.trim()) return body.error.trim();
     return AUTOPILOT_MESSAGES.generic;
   }
   return AUTOPILOT_MESSAGES.network;

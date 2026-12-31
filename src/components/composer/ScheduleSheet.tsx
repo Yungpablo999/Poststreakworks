@@ -9,7 +9,6 @@ import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { Text } from '../ui/AppText';
 import { AppButton } from '../ui/AppButton';
-import { JarvisOrb } from '../JarvisOrb';
 import { ds } from '../../theme/colors';
 
 // Pick when a post goes out (or when to be reminded to film it).
@@ -91,12 +90,12 @@ export function ScheduleSheet({ visible, onClose, onConfirm, mode = 'schedule' }
   const days = useMemo(() => Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(today, i)), [today.getTime()]);
   const isPast = (dayIndex: number, minutes: number) => dayIndex === 0 && minutes <= nowMinutes + 5;
 
-  // Jarvis's picks: the next three "best" slots that haven't passed
+  // Quick picks: the next three "best" slots that haven't passed
   const picks = useMemo(() => {
     const out: { dayIndex: number; minutes: number; why: string }[] = [];
     for (let d = 0; d < 3 && out.length < 3; d++) {
       for (const m of [19 * 60 + 30, 11 * 60 + 30]) {
-        if (!isPast(d, m) && out.length < 3) out.push({ dayIndex: d, minutes: m, why: m === 19 * 60 + 30 ? 'Your audience is most active' : 'Strong lunchtime scroll' });
+        if (!isPast(d, m) && out.length < 3) out.push({ dayIndex: d, minutes: m, why: m === 19 * 60 + 30 ? 'A common evening time' : 'A common lunchtime slot' });
       }
     }
     return out.sort((a, b) => a.dayIndex * 1440 + a.minutes - (b.dayIndex * 1440 + b.minutes));
@@ -173,10 +172,9 @@ export function ScheduleSheet({ visible, onClose, onConfirm, mode = 'schedule' }
           </View>
 
           <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} bounces={false}>
-            {/* Jarvis's picks */}
+            {/* General advice, the same for everyone: not the creator's own numbers */}
             <View style={styles.pickHead}>
-              <JarvisOrb size={22} />
-              <Text style={styles.sectionLabel}>Jarvis picks</Text>
+              <Text style={styles.sectionLabel}>Quick picks</Text>
             </View>
             <View style={styles.picks}>
               {picks.map((p) => {
