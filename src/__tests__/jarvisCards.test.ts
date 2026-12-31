@@ -11,7 +11,7 @@ jest.mock('react-native-reanimated', () => ({
 }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null], loadAsync: async () => undefined, isLoaded: () => true }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: async () => true, getStringAsync: async () => '' }));
-jest.mock('../config/consent', () => ({ withAIConsent: (f: () => void) => f(), requireAIConsent: async () => true }));
+jest.mock('../config/consent', () => ({ ...jest.requireActual('../config/consent'), withAIConsent: (f: () => void) => f(), requireAIConsent: async () => true }));
 jest.mock('../api/ai', () => ({ ...jest.requireActual('../api/ai'), askJarvis: jest.fn() }));
 const mockSchedule = jest.fn();
 jest.mock('../api/posts', () => ({ ...jest.requireActual('../api/posts'), schedulePost: (...a: unknown[]) => mockSchedule(...a) }));

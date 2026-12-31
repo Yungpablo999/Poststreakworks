@@ -36,8 +36,9 @@ export function WebAuthHeader({
   /** 0-based sign-up step, or null on sign-in */
   step: number | null;
   onBack?: () => void;
-  switchLabel: string;
-  switchAction: string;
+  switchLabel?: string;
+  /** Leave out to show no link (a signed-in creator) */
+  switchAction?: string;
   onSwitch: () => void;
 }) {
   const total = ONBOARDING_STEPS.length;
@@ -65,9 +66,11 @@ export function WebAuthHeader({
             ) : null}
             <BrandLogo size="sm" />
           </View>
-          <Text style={[styles.switchLink, pointer]} onPress={onSwitch} accessibilityRole="link" accessibilityLabel={`${switchLabel} ${switchAction}`}>
-            {switchAction}
-          </Text>
+          {switchAction ? (
+            <Text style={[styles.switchLink, pointer]} onPress={onSwitch} accessibilityRole="link" accessibilityLabel={`${switchLabel} ${switchAction}`}>
+              {switchAction}
+            </Text>
+          ) : null}
         </View>
         {step !== null && (
           <View style={styles.compactStep} accessible accessibilityRole="progressbar" accessibilityLabel={`Step ${step + 1} of ${total}: ${ONBOARDING_STEPS[step]}`}>
@@ -109,12 +112,14 @@ export function WebAuthHeader({
               <Text style={styles.backText}>Back</Text>
             </Pressable>
           ) : null}
-          <Text style={styles.switchText}>
-            {switchLabel}{' '}
-            <Text style={[styles.switchLink, pointer]} onPress={onSwitch} accessibilityRole="link">
-              {switchAction}
+          {switchAction ? (
+            <Text style={styles.switchText}>
+              {switchLabel}{' '}
+              <Text style={[styles.switchLink, pointer]} onPress={onSwitch} accessibilityRole="link">
+                {switchAction}
+              </Text>
             </Text>
-          </Text>
+          ) : null}
         </View>
       </View>
     </View>

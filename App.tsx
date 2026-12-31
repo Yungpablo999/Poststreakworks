@@ -94,6 +94,8 @@ import { JarvisChatPanel, JarvisLauncher } from './src/components/jarvis/JarvisC
 import { GhostTour } from './src/components/tour/GhostTour';
 import { setTourNavigator, startTour } from './src/tour/tour';
 import { draftsStore } from './src/hooks/useDrafts';
+import { creatorBrain, saveCreatorBrain, useCreatorBrain } from './src/config/creatorBrain';
+import { requireAIConsent } from './src/config/consent';
 import { closeJarvis, forgetJarvis, setGhostHands, setJarvisContext, type GhostPlace } from './src/jarvis/chat';
 import { IS_WEB_APP, useBreakpoint, useWebSidebar } from './src/hooks/useBreakpoint';
 import { MobileWebBar } from './src/components/web/MobileWebBar';
@@ -200,7 +202,10 @@ export default function App() {
   }, []);
 
   // Creator Onboarding Data State
-  const [selectedNiches, setSelectedNiches] = useState<string[]>(kept.selectedNiches ?? []);
+  // The niches live in the Creator Brain (src/config/creatorBrain.ts), which keeps them with the account
+  const { niches: selectedNiches } = useCreatorBrain();
+  // A signed-in creator answering the "about you" questions: back and Continue lead Home, not to sign-up
+  const [teaching, setTeaching] = useState<boolean>(kept.teaching ?? false);
   const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>(kept.connectedPlatforms ?? []);
   const [authEmail, setAuthEmail] = useState('');
   const [authUsername, setAuthUsername] = useState('');
@@ -218,7 +223,7 @@ export default function App() {
   const trackedStart = React.useRef(false);
   const trackedOpen = React.useRef(false);
   React.useEffect(() => {
-    if (currentScreen === 'niche' && !trackedStart.current) {
+    if (currentScreen === 'niche' && !teaching && !trackedStart.current) {
       trackedStart.current = true;
       track('signup_started');
     }
@@ -342,6 +347,18 @@ export default function App() {
     else Alert.alert('Sign-in failed', message);
   };
 
+  // Left the questions, by finishing, going back or swiping: send what was answered
+  React.useEffect(() => {
+    if (!teaching || currentScreen === 'niche' || currentScreen === 'about') return;
+    setTeaching(false);
+    creatorBrain.sync();
+  }, [teaching, currentScreen]);
+
+  // The profile, and every ideas screen that reads it, uses the creator's own niches
+  React.useEffect(() => {
+    setUserProfile((prev) => ({ ...prev, niches: selectedNiches }));
+  }, [selectedNiches]);
+
   // Notifications that involve doing something open the right place
   const [showAccountsFromNote, setShowAccountsFromNote] = useState(false);
   // The profile sheet opened from the desktop side menu
@@ -349,6 +366,7 @@ export default function App() {
   React.useEffect(() => {
     const openPlace = (target: NoteTarget | GhostPlace) => {
       if (target === 'accounts') setShowAccountsFromNote(true);
+      else if (target === 'teach') startTeaching();
       else if (target === 'home') navigateTo('dashboard');
       else if (target === 'challenge') navigateTo('challenge-detail');
       else navigateTo(target);
@@ -372,9 +390,15 @@ export default function App() {
     }
   };
 
+  // A new sign-up starts with empty answers, whoever used this device before
+  const startSignUp = () => {
+    creatorBrain.signedOut();
+    navigateTo('niche');
+  };
+
   // Welcome Screen actions
   const handleGetStarted = () => {
-    navigateTo('niche');
+    startSignUp();
   };
 
   const handleOpenSignInFromWelcome = () => {
@@ -383,12 +407,21 @@ export default function App() {
 
   // Niche Selection actions (Step 1 of Onboarding - 25%)
   const handleBackFromNiche = () => {
-    setCurrentScreen('welcome');
+    setCurrentScreen(teaching ? 'dashboard' : 'welcome');
   };
 
   const handleNicheContinue = (niches: string[]) => {
-    setSelectedNiches(niches);
+    saveCreatorBrain({ niches }, { later: teaching });
     navigateTo('about');
+  };
+
+  const startTeaching = () => {
+    setTeaching(true);
+    navigateTo('niche');
+  };
+  const finishTeaching = () => {
+    navigateTo('dashboard');
+    void requireAIConsent(); // the answers are sent once the creator has said yes to AI
   };
 
   // "About you" (Creator Brain: topics, goal, voice), still step 1
@@ -509,7 +542,7 @@ export default function App() {
 
   // New here? Start sign-up from step 1 (topics), like Get started does
   const handleCreateAccountFromSignIn = () => {
-    navigateTo('niche');
+    startSignUp();
   };
 
   const handleSignInSubmit = async (_email: string) => {
@@ -589,6 +622,7 @@ export default function App() {
   const handleLogout = () => {
     // End the Supabase session (if any) on this device; mock sign-ins have none
     signOut().catch((err) => console.warn('[auth] sign-out:', err));
+    creatorBrain.signedOut();
     applySession(null); // clear the profile right away
     navigateTo(Platform.OS === 'web' ? 'signin' : 'welcome');
   };
@@ -618,6 +652,7 @@ export default function App() {
       resetStreak();
       forgetJarvis();
       draftsStore.reset(); // Jarvis can fill it before any screen has
+      setTeaching(false);
       setUserProfile((prev) => ({
         ...prev,
         name: '',
@@ -630,6 +665,8 @@ export default function App() {
       return;
     }
     void refreshStreak(); // the creator's real streak (the card also loads it on open)
+    // Sends the sign-up answers, or loads the account's; does nothing when both are in step
+    creatorBrain.signedIn(session.user.id);
     // Any account without an age confirmation (first Google sign-in, or an older account) waits on the age screen
     setAgeGate(needsAgeGate(session.user.user_metadata));
     const identity = profileFromUser(session.user);
@@ -667,8 +704,10 @@ export default function App() {
         applySession(session);
       })
       .catch((err) => console.error('[auth] could not read the profile:', err));
-    const stop = onAuthChange((session) => {
-      if (!cancelled) applySession(session);
+    const stop = onAuthChange((session, event) => {
+      if (cancelled) return;
+      if (event === 'SIGNED_OUT') creatorBrain.signedOut();
+      applySession(session);
     });
     return () => {
       cancelled = true;
@@ -776,6 +815,7 @@ export default function App() {
       case 'verify-code':
         return verifyMode === 'signup' ? 'signup' : 'signin';
       case 'niche':
+        if (teaching) return 'dashboard';
         return Platform.OS === 'web' ? null : 'welcome';
       case 'about':
         return 'niche';
@@ -854,7 +894,7 @@ export default function App() {
     signin: null, 'reset-password': null,
   };
   const showAuthHeader = (IS_WEB_APP || breakpoint === 'desktop') && currentScreen in AUTH_STEP;
-  const authStep = AUTH_STEP[currentScreen] ?? null;
+  const authStep = teaching ? null : AUTH_STEP[currentScreen] ?? null;
   const signingUp = authStep !== null;
   const authBack = getBackScreen(currentScreen);
 
@@ -1014,7 +1054,7 @@ export default function App() {
     if ((fontsLoaded || fontError) && !showSplash) NativeSplash.hide();
   }, [fontsLoaded, fontError, showSplash]);
 
-  Object.assign(kept, { showSplash, currentScreen, previousScreen, selectedNiches, connectedPlatforms, userPersona, userProfile });
+  Object.assign(kept, { showSplash, currentScreen, previousScreen, teaching, connectedPlatforms, userPersona, userProfile });
 
   // Hold on the brand background for the split second fonts take to load,
   // so text never flashes in the system font. On error, fall back gracefully.
@@ -1077,13 +1117,14 @@ export default function App() {
 
         {currentScreen === 'niche' && (
           <NicheSelectionScreen
-            onBack={Platform.OS === 'web' ? undefined : handleBackFromNiche}
+            onBack={Platform.OS === 'web' && !teaching ? undefined : handleBackFromNiche}
             onContinue={handleNicheContinue}
+            initial={selectedNiches}
           />
         )}
 
         {currentScreen === 'about' && (
-          <AboutYouScreen niches={selectedNiches} onBack={() => navigateTo('niche')} onContinue={handleAboutContinue} />
+          <AboutYouScreen niches={selectedNiches} onBack={() => navigateTo('niche')} onContinue={teaching ? finishTeaching : handleAboutContinue} />
         )}
 
         {currentScreen === 'platforms' && (
@@ -1644,7 +1685,7 @@ export default function App() {
     <GestureHandlerRootView style={styles.fill}>
     <TabRailHostContext.Provider value={railHost}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-    <AccountActionsContext.Provider value={{ onLogout: handleLogout, onDeleteAccount: handleDeleteAccount }}>
+    <AccountActionsContext.Provider value={{ onLogout: handleLogout, onDeleteAccount: handleDeleteAccount, onTeachJarvis: startTeaching }}>
       <View style={styles.container} onStartShouldSetResponderCapture={() => { if (Platform.OS !== 'web') mascotActivity(); return false; }}>
         <StatusBar style={isDark() ? 'light' : 'dark'} />
         <BrandToast message={connectNotice ?? planNotice ?? landingToast} />
@@ -1659,7 +1700,7 @@ export default function App() {
               if (ok) setAgeGate(false);
               return ok;
             }}
-            onDecline={() => void declineAge({ signOut }).then(() => { applySession(null); navigateTo(Platform.OS === 'web' ? 'signin' : 'welcome'); })}
+            onDecline={() => void declineAge({ signOut }).then(() => { creatorBrain.signedOut(); applySession(null); navigateTo(Platform.OS === 'web' ? 'signin' : 'welcome'); })}
           />
         ) : null}
 
@@ -1671,8 +1712,8 @@ export default function App() {
                 step={authStep}
                 onBack={authBack ? () => navigateTo(authBack) : undefined}
                 switchLabel={signingUp ? 'Already have an account?' : 'New here?'}
-                switchAction={signingUp ? 'Sign in' : 'Create an account'}
-                onSwitch={() => navigateTo(signingUp ? 'signin' : 'niche')}
+                switchAction={teaching ? undefined : signingUp ? 'Sign in' : 'Create an account'}
+                onSwitch={() => (signingUp ? navigateTo('signin') : startSignUp())}
               />
             )}
             {/* Tablet: the page sits in a centred column over the brand glows.

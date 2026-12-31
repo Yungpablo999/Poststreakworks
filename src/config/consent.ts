@@ -23,6 +23,10 @@ const subscribe = (l: () => void) => {
 };
 const get = () => state;
 
+/** For code outside React */
+export const subscribeConsent = subscribe;
+export const aiConsentGranted = () => state.ai === 'granted';
+
 export function useConsent() {
   return useSyncExternalStore(subscribe, get, get);
 }
@@ -68,6 +72,12 @@ export function answerAIConsent(ok: boolean, analytics: boolean) {
   const w = waiting;
   waiting = [];
   w.forEach((r) => r(ok));
+}
+
+/** The creator signed out: the next person on this device is asked for themselves */
+export function forgetAIConsent() {
+  set({ ai: 'unknown' });
+  save();
 }
 
 /** Privacy settings toggles */
