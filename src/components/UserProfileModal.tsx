@@ -29,6 +29,7 @@ import { setAIConsent, useConsent as useAIConsent } from '../config/consent';
 import { isDeleteConfirmed } from '../api/account';
 import { openLegalPage } from '../compliance/legal';
 import { AccountActionsContext } from './accountActions';
+import { JarvisMemory } from './jarvis/JarvisMemory';
 import { MAX_NICHES, NICHES, nicheId, nicheLabel } from '../config/niches';
 import { saveCreatorBrain, useCreatorBrain } from '../config/creatorBrain';
 import { DEMO_SCREENS_ENABLED, PAYMENTS_ENABLED, STAGE_2_ENABLED } from '../config/features';
@@ -929,6 +930,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ visible, onC
           value={learn}
           onChange={(v) => saveCreatorBrain({ learn: v })}
         />
+        <View style={styles.setLine} />
+        <JarvisMemory />
         <View style={styles.setLine} />
         <SettingRow
           title="Usage analytics"

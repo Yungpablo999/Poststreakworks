@@ -23,6 +23,12 @@ const subscribe = (l: () => void) => {
 };
 const get = () => state;
 
+/** Called when the creator says yes to AI, or switches it off in Settings. Not for "Not now", nor when a saved choice is loaded */
+let onAiChosen: ((allowed: boolean) => void) | null = null;
+export function setAiChosenHandler(fn: typeof onAiChosen) {
+  onAiChosen = fn;
+}
+
 /** For code outside React */
 export const subscribeConsent = subscribe;
 export const aiConsentGranted = () => state.ai === 'granted';
@@ -63,15 +69,19 @@ export function requireAIConsent(): Promise<boolean> {
   });
 }
 
-/** Called by the consent sheet */
+/**
+ * Called by the consent sheet. "Not now" only stops the action that asked: the next AI action asks again, and
+ * AI is not switched off for the account (that would stop Autopilot too). Settings has the real off switch.
+ */
 export function answerAIConsent(ok: boolean, analytics: boolean) {
-  set({ ai: ok ? 'granted' : 'declined', analytics, asking: false });
+  set({ ...(ok ? { ai: 'granted' as const } : {}), analytics, asking: false });
   save();
   // The usage-stats choice lives in the app's one consent store (src/consent), shared with Settings
   void consentStoreRef().set(analytics ? 'granted' : 'denied');
   const w = waiting;
   waiting = [];
   w.forEach((r) => r(ok));
+  if (ok) onAiChosen?.(true);
 }
 
 /** The creator signed out: the next person on this device is asked for themselves */
@@ -84,6 +94,7 @@ export function forgetAIConsent() {
 export function setAIConsent(ok: boolean) {
   set({ ai: ok ? 'granted' : 'declined' });
   save();
+  onAiChosen?.(ok);
 }
 export function setAnalyticsConsent(ok: boolean) {
   set({ analytics: ok });

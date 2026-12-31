@@ -733,33 +733,18 @@ export interface GoalCaption {
 }
 
 export function getGoalCaption(title: string, goal: IdeaGoal, hook?: string): GoalCaption {
-  const t = title.replace(/[“”"]/g, '').trim();
-  const h = hook ? hook.trim() : '';
+  // Only the idea's own opening line and a closing ask. The middle is the creator's to write (or Jarvis's
+  // when asked): a made-up story or tip here would go out under their name.
+  const opening = hook?.trim() || title.replace(/[“”"]/g, '').trim();
   switch (goal) {
     case 'saves':
-      return {
-        caption: `${t}\n\n1. Start small\n2. Do it the same time each day\n3. Keep it under 5 minutes\n\nSave this for later so you don't forget it.`,
-        tone: 'Helpful',
-        cta: 'Save Post',
-      };
+      return { caption: `${opening}\n\nSave this so you don't forget it.`, tone: 'Helpful', cta: 'Save Post' };
     case 'comments':
-      return {
-        caption: `${h || t}\n\nHonestly, this changed more than I expected.\n\nWhat would you add? Tell me in the comments.`,
-        tone: 'Story',
-        cta: 'Ask Question',
-      };
+      return { caption: `${opening}\n\nWhat would you add? Tell me in the comments.`, tone: 'Story', cta: 'Ask Question' };
     case 'often':
-      return {
-        caption: `${t}. That's it, that's the post.\n\nWhat's yours?`,
-        tone: 'Helpful',
-        cta: 'Ask Question',
-      };
+      return { caption: `${opening}\n\nWhat's yours?`, tone: 'Helpful', cta: 'Ask Question' };
     default:
-      return {
-        caption: `${h || t}\n\nIf this is you too, you're not alone.\n\nSend this to someone who needs to hear it.`,
-        tone: 'Viral',
-        cta: 'Share Thoughts',
-      };
+      return { caption: `${opening}\n\nSend this to someone who needs to hear it.`, tone: 'Viral', cta: 'Share Thoughts' };
   }
 }
 

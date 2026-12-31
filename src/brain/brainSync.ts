@@ -30,10 +30,14 @@ export interface BrainView {
   /** null: this creator has not answered yet */
   answers: ServerAnswers | null;
   learnFromPosts: boolean;
+  /** AI is off for this creator on the server too; missing from a backend that can't keep it yet */
+  aiPaused?: boolean;
 }
 export interface BrainApi {
   get: () => Promise<BrainView>;
   put: (body: { answers: ServerAnswers; learnFromPosts?: boolean }) => Promise<unknown>;
+  /** The switches on their own. Never makes the backend call AI. */
+  patch: (body: { learnFromPosts?: boolean; aiPaused?: boolean }) => Promise<unknown>;
 }
 
 export interface CreatorBrain {
@@ -56,12 +60,14 @@ export interface BrainState extends CreatorBrain {
   fresh: boolean;
   /** What was changed while signed in and not sent yet */
   edited: Field[];
+  /** AI switched off (true) or on (false) here, and the backend doesn't know yet */
+  aiPaused: boolean | null;
   /** The backend has been asked since sign-in */
   known: boolean;
 }
 
-const EMPTY: CreatorBrain & Pick<BrainState, 'owner' | 'fresh' | 'edited' | 'known'> = {
-  niches: [], topics: [], goal: null, voices: [], learn: null, owner: null, fresh: false, edited: [], known: false,
+const EMPTY: CreatorBrain & Pick<BrainState, 'owner' | 'fresh' | 'edited' | 'aiPaused' | 'known'> = {
+  niches: [], topics: [], goal: null, voices: [], learn: null, owner: null, fresh: false, edited: [], aiPaused: null, known: false,
 };
 
 // The backend refuses longer answers (BRAIN_LIMITS in PostIT-web src/lib/brain/types.ts)
@@ -139,6 +145,7 @@ export function createBrainSync(deps: {
         learn: typeof saved.learn === 'boolean' ? saved.learn : null,
         fresh: saved.fresh === true,
         edited: FIELDS.filter((f) => strings(saved.edited).includes(f)),
+        aiPaused: typeof saved.aiPaused === 'boolean' ? saved.aiPaused : null,
       };
       // Answers given while the file was being read win over it
       set({ ...(edits ? {} : fromDisk), owner, loaded: true, ...(edits && owner ? { fresh: false, edited: changed } : {}) });
@@ -153,7 +160,7 @@ export function createBrainSync(deps: {
   };
 
   async function pass() {
-    if (!state.owner || (state.known && !state.fresh && !state.edited.length)) return;
+    if (!state.owner || (state.known && !state.fresh && !state.edited.length && state.aiPaused === null)) return;
     const mine = person;
     try {
       const view = await deps.api.get();
@@ -162,6 +169,17 @@ export function createBrainSync(deps: {
       const mineOnly = Object.fromEntries(state.edited.map((f) => [f, state[f]])) as Partial<CreatorBrain>;
       if (server) set({ ...fromServer({ answers: server, learnFromPosts: view.learnFromPosts }), ...mineOnly, fresh: false, known: true });
       else set({ known: true });
+
+      // The creator's yes or no to AI, for work the server does on its own. Only a tap here is ever sent:
+      // what this device happens to remember must not undo a newer choice made on another one.
+      const choice = state.aiPaused;
+      if (choice !== null && (!server || choice === view.aiPaused)) set({ aiPaused: null });
+      else if (choice !== null && view.aiPaused !== undefined) {
+        const sent = await deps.api.patch({ aiPaused: choice }).then(() => true, () => false);
+        if (mine !== person) return;
+        // Failing holds nothing back; it is sent again at the next chance
+        if (sent && state.aiPaused === choice) set({ aiPaused: null });
+      }
       if (!state.fresh && !state.edited.length) return;
 
       const sent = edits;
@@ -171,10 +189,17 @@ export function createBrainSync(deps: {
         set({ edited: [] }); // switched and switched back
         return;
       }
+      if (learnOnly && view.aiPaused !== undefined) {
+        await deps.api.patch(learn);
+        if (mine === person && sent === edits) set({ edited: [] });
+        return;
+      }
       if (!deps.aiAllowed()) {
         // Nothing new goes to AI without a yes, but opting out of learning always goes through
         if (server && learn.learnFromPosts === false) {
-          await deps.api.put({ answers: server, ...learn });
+          // Saving answers would make the backend build a profile, so only an older one gets it that way
+          if (view.aiPaused !== undefined) await deps.api.patch(learn);
+          else await deps.api.put({ answers: server, ...learn });
           if (mine === person && sent === edits) set({ edited: state.edited.filter((f) => f !== 'learn') });
         }
         return;
@@ -209,6 +234,19 @@ export function createBrainSync(deps: {
   }
 
   return {
+    /** The creator switched AI on or off: tell the backend, and send what was waiting for a yes */
+    aiChosen(allowed: boolean) {
+      whenLoaded(() => {
+        if (state.owner) set({ aiPaused: !allowed });
+        sync();
+      });
+    },
+    /** Before signing out: gives a "no" to AI that is still on its way a moment to arrive */
+    async finishAiChoice(waitMs = 2500) {
+      if (state.aiPaused === null) return;
+      sync();
+      await Promise.race([running ?? Promise.resolve(), new Promise((r) => setTimeout(r, waitMs))]);
+    },
     get: () => state,
     subscribe: (l: () => void) => {
       listeners.add(l);
